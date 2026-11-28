@@ -298,6 +298,18 @@ async function fetchReaderBody(id: EntityId) {
   }
 }
 
+/** 按 id 取一条（返回 Card 全字段，含真实 feedId）。
+ *  给「只有条目 id、且这条多半不在任何已加载列表里」的入口用——探索页引用卡点开
+ *  直接进正文弹层。列表是时间分页的（频道动辄几千条），靠翻页按 id 定位走不通；
+ *  这里只要一次详情请求，深度无关。
+ *  被删 / 无权 → null；其它错误往上抛，由调用方给提示。 */
+export async function readerEntryCard(id: EntityId): Promise<Card | null> {
+  const res = await apiFetch('/api/entries/' + encodeURIComponent(id));
+  if (res.status === 404) return null;
+  if (!res.ok) throw await httpError(res);
+  return (await res.json()) as Card;
+}
+
 /** 单篇手动重新抓取的超时：RSS 回源 25s + 全文抓取 20s，给足余量但不无限挂。 */
 const ENTRY_REFRESH_TIMEOUT_MS = 120_000;
 

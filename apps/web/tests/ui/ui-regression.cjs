@@ -805,6 +805,14 @@ w.feedlore = {
   // 组件通过 core 调用（真实实现，桩只替换 apiFetch 这一层）
   submitAiJob: (body) => aiJobClient.submitAiJob(w.feedlore, body),
   pollAiJob: (id, opts) => aiJobClient.pollAiJob(w.feedlore, id, opts),
+  /* 探索引用卡按 id 取详情（与 core/reader.articles.ts#readerEntryCard 同口径）：
+     404 → null，其它错误抛出；请求本身仍走下面被记录的 apiFetch 桩。 */
+  readerEntryCard: async (id) => {
+    const res = await w.feedlore.apiFetch('/api/entries/' + encodeURIComponent(id));
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  },
   activeScrollTop: () => stubScrollTop,
   __setScrollTop: (v) => {
     stubScrollTop = Number(v) || 0;
@@ -6862,14 +6870,29 @@ const withEFP = (el, fn) => {
     if (!Q('.ex-row-me') || !Q('.ex-answer')) throw new Error('切回后会话历史丢了');
     if (Q('.ex-suggest-btn')) throw new Error('不该回到空态着陆页');
   });
+  const detailBefore = callsOf('apiFetch').filter((c) => c[1] === '/api/entries/e1').length;
   const jumpBefore = callsOf('jumpToFeed').length;
   const refGo = QA('.ex-ref-go');
   if (!refGo.length) throw new Error('切换后未保留引用卡');
   refGo[refGo.length - 1].click();
-  await sleep(30);
-  t('探索问答：引用卡「读文章」调用 jumpToFeed 打开条目', () => {
-    if (callsOf('jumpToFeed').length <= jumpBefore) throw new Error('未跳转文章');
+  const bodyReady = await waitReady('.modal-mask [role="dialog"] .art-inner', 3000);
+  t('探索问答：引用卡「读文章」按 id 取详情并开正文弹层（不依赖文章页列表）', () => {
+    const got = callsOf('apiFetch').filter((c) => c[1] === '/api/entries/e1').length;
+    if (got <= detailBefore) throw new Error('未按 id 拉详情');
+    if (callsOf('jumpToFeed').length > jumpBefore)
+      throw new Error('不该再跳文章页（列表按时间分页，深度目标定位不到）');
+    if (!document.querySelector('.modal-mask [role="dialog"]')) throw new Error('未打开正文弹层');
+    if (!bodyReady)
+      throw new Error(
+        '弹层没有正文：' +
+          (document.querySelector('.modal-mask [role="dialog"]')?.innerHTML || '').slice(0, 160),
+      );
   });
+  // 关掉弹层，后面的 tab 切换 / 容器结构断言在干净 DOM 上跑
+  document.querySelector('.ex-pane [aria-label="关闭详情"]')?.click();
+  // 只认探索面板里这一个弹层：别处可能还挂着隐藏的遮罩（设置弹层常驻挂载）
+  if (!(await waitGone('.ex-pane .cd-modal')))
+    throw new Error('正文弹层关闭后未卸载（会干扰后续用例）');
   t('探索移动端协调：引用卡日期走 fmtDate 不再露 ISO 原值', () => {
     const src = fs
       .readFileSync(path.join(__dirname, '..', '..', 'src', 'ai', 'ExplorePane.tsx'), 'utf8')
@@ -7481,6 +7504,9 @@ const withEFP = (el, fn) => {
   w.feedlore.state.feedList = w.feedlore.state.feedList.map((f) =>
     f.id === '1' ? Object.assign({}, f, { unreadCount: 1 }) : f,
   );
+  /* 本次点击前的已读记账条数：探索页那条用例也会按 id 打开一次详情，
+     绝对计数不能再当成「只记了一次」，这里改成增量口径。 */
+  const readsBeforeCardOpen = callsOf('cardsDetailRead').length;
   C('#grid .card[data-id="e1"] .card-desc').dispatchEvent(
     new w.MouseEvent('click', { bubbles: true }),
   );
@@ -7542,8 +7568,8 @@ const withEFP = (el, fn) => {
   C('#grid .card[data-id="e1"] .btn-copy').click();
   await sleep(30);
   t('点卡内复制按钮不应再触发弹窗', () => {
-    if (callsOf('cardsDetailRead').length !== 1)
-      throw new Error('卡内按钮被劫持：' + callsOf('cardsDetailRead').length);
+    const reads = callsOf('cardsDetailRead').length - readsBeforeCardOpen;
+    if (reads !== 1) throw new Error('卡内按钮被劫持：本次多记了 ' + reads + ' 次');
   });
   const detailGets = () => callsOf('apiFetch').filter((c) => c[1] === '/api/entries/e1').length;
   const getsBefore = detailGets();
@@ -7551,7 +7577,8 @@ const withEFP = (el, fn) => {
   await sleep(40);
   t('列表重绘不应让弹窗重复拉正文 / 重复记已读', () => {
     if (detailGets() !== getsBefore) throw new Error('重复拉正文');
-    if (callsOf('cardsDetailRead').length !== 1) throw new Error('重复记已读');
+    if (callsOf('cardsDetailRead').length - readsBeforeCardOpen !== 1)
+      throw new Error('重复记已读');
   });
   await clickReady('.modal .art-actions .btn-jump');
   await sleep(40);

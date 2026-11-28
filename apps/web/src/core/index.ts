@@ -223,6 +223,7 @@ export const core = {
   readerReload: R.readerReload,
   readerRefreshEntry: R.readerRefreshEntry,
   readerRetryBody: R.readerRetryBody,
+  readerEntryCard: R.readerEntryCard,
   readerRetryMore: R.readerRetryMore,
   readerSetTag: R.readerSetTag,
   // 旧入口保留兼容：就地筛选，不再跳卡片页（见 reader.js#readerSetTag）

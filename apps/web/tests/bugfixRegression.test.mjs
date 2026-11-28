@@ -88,3 +88,22 @@ test('单篇刷新后端：复用解析链但只写当前条目，不触发整�
     '用户标记 / 标题 / 发布时间不在写回字段里',
   );
 });
+
+test('探索页引用卡：按 id 开正文弹层，不再用 feedId=0 跳文章页', () => {
+  const ex = read('apps/web/src/ai/ExplorePane.tsx');
+  assert.ok(
+    !/jumpToFeed\(/.test(ex),
+    '探索页不许再用 jumpToFeed（引用卡拿不到 feedId，0 会落进空频道）',
+  );
+  assert.ok(ex.includes('readerEntryCard(hit.id)'), '引用卡必须按 id 向服务端取这条的详情');
+  assert.ok(ex.includes('<CardDetail'), '打开正文复用卡片页那套弹层');
+  assert.ok(ex.includes('if (openingRef.current) return;'), '连点只能发一次请求');
+  const core = read('apps/web/src/core/reader.articles.ts');
+  const fn = core.slice(
+    core.indexOf('export async function readerEntryCard'),
+    core.indexOf('/** 单篇手动重新抓取的超时'),
+  );
+  assert.ok(fn.includes("'/api/entries/'"), '走详情接口');
+  assert.ok(fn.includes('res.status === 404'), '被删的条目要返回 null，让调用方提示「已不存在」');
+  assert.ok(!/rdEntries|rdExpanded|jumpToFeed/.test(fn), '不许顺带改动文章页列表状态');
+});

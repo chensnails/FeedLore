@@ -9,12 +9,12 @@
  */
 
 import { core } from '@core';
-import type { ExploreHistoryTurn, ExploreRef, ExploreResult } from '@feedlore/contract';
+import type { Card, ExploreHistoryTurn, ExploreRef, ExploreResult } from '@feedlore/contract';
 import { type HTMLAttributes, type SyntheticEvent, useEffect, useRef, useState } from 'react';
-import type { EntityId } from '../core/types.ts';
 import { isImgFailed, markImgFailed } from '../imgFail.ts';
 import { widthVariant, withRetryParam } from '../imgSrc.ts';
 import { Icon } from '../ui/Icon.tsx';
+import { CardDetail } from '../views/CardDetail.tsx';
 
 const S = () => core;
 
@@ -81,9 +81,8 @@ const hhmm = (ts?: string | number | null) => {
     : d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
 };
 
-/** 一条引用条目：缩略图 + 来源 + 标题 + 跳文章。 */
-function RefCard({ ref: hit }: { ref: ExploreRef }) {
-  const s = S();
+/** 一条引用条目：缩略图 + 来源 + 标题 + 打开正文。 */
+function RefCard({ ref: hit, onOpen }: { ref: ExploreRef; onOpen: (ref: ExploreRef) => void }) {
   const [imgFailed, setImgFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const triedRef = useRef(false);
@@ -114,14 +113,10 @@ function RefCard({ ref: hit }: { ref: ExploreRef }) {
       </div>
     );
   const openArticle = () => {
-    // 引用卡只有条目 id，没有 feedId：先用 id 在已加载的条目里找频道，找不到也能让
-    // jumpToFeed 走「全部」范围按 id 定位（focusReaderArt 会翻页找目标）。
-    let feedId: EntityId | null = null;
-    const all = (s.state && (s.state.entries || s.state.rdEntries)) || [];
-    const found = all.find((e) => String(e.id) === String(hit.id));
-    if (found && found.feedId != null) feedId = found.feedId;
-    // 找不到频道时沿用「全部」定位：Number(null)===Number(0)===0，行为不变。
-    if (typeof s.jumpToFeed === 'function') s.jumpToFeed(feedId ?? 0, hit.id);
+    /* 引用卡只有条目 id，且探索检索的是全历史：这条常常不在文章页当前列表里，
+       而列表按时间分页（频道动辄几千条），靠翻页按 id 定位根本走不到。
+       所以直接按 id 取详情、用卡片页那套正文弹层打开——与列表深度无关。 */
+    onOpen(hit);
   };
   return (
     <div className="ex-ref">
@@ -138,7 +133,7 @@ function RefCard({ ref: hit }: { ref: ExploreRef }) {
           <button
             className="ex-ref-go"
             type="button"
-            title="在文章页打开并展开这篇"
+            title="打开这篇文章"
             aria-label={`读文章：${hit.name || ''}`}
             onClick={openArticle}
           >
@@ -164,7 +159,13 @@ function MeBubble({ turn }: { turn: ExploreTurn }) {
 }
 
 /** AI 消息气泡（左侧）：排队/生成中显示输入动画，成功显示答案 + 引用卡，失败显示错误 + 重试。 */
-function AiBubble({ turn }: { turn: ExploreTurn }) {
+function AiBubble({
+  turn,
+  onOpenRef,
+}: {
+  turn: ExploreTurn;
+  onOpenRef: (ref: ExploreRef) => void;
+}) {
   const busy = turn.status === 'queued' || turn.status === 'running';
   return (
     <div className="ex-row ex-row-ai">
@@ -206,7 +207,7 @@ function AiBubble({ turn }: { turn: ExploreTurn }) {
               {turn.refs && turn.refs.length ? (
                 <div className="ex-refs">
                   {turn.refs.map((hit, i) => (
-                    <RefCard ref={hit} key={hit.id || i} />
+                    <RefCard ref={hit} key={hit.id || i} onOpen={onOpenRef} />
                   ))}
                 </div>
               ) : null}
@@ -232,6 +233,30 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
   const aliveRef = useRef(true);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [tick, setTick] = useState(0);
+  /* 引用卡打开的正文弹层（卡片页同款）。存的是一条完整 Card：按 id 现取，
+     带真实 feedId / 收藏态，弹层里的「在文章页查看」才不会指向空频道。 */
+  const [detail, setDetail] = useState<Card | null>(null);
+  const openingRef = useRef(false);
+
+  /** 点引用卡：按 id 取详情再开弹层。
+   *  不依赖文章页列表（探索检索的是全历史，目标常常远在时间分页之外），
+   *  也不改当前视图——关掉弹层还在原来的对话里。 */
+  const openRef = async (hit: ExploreRef) => {
+    if (openingRef.current) return; // 连点只发一次请求
+    openingRef.current = true;
+    try {
+      const card = await s.readerEntryCard(hit.id);
+      if (!card) {
+        s.toast('这条内容已不存在', false);
+        return;
+      }
+      setDetail(card);
+    } catch (err) {
+      s.toast('打开失败：' + s.errText(err, '请稍后重试'), false);
+    } finally {
+      openingRef.current = false;
+    }
+  };
 
   /* 「+」= 开始新一轮对话：与顶栏那枚按钮同一语义（重挂载整个面板、清空内存历史），
    * 不是只把草稿清掉 —— 两个入口长得一样，行为也得一样。 */
@@ -422,6 +447,7 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
                     ...t,
                     elapsed: t.startedAt ? Math.round((Date.now() - t.startedAt) / 1000) : 0,
                   }}
+                  onOpenRef={openRef}
                 />
               </div>
             ),
@@ -473,6 +499,9 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
         </form>
         <footer className="foot">答案由模型生成，可能不准确，请以引用条目的原文为准</footer>
       </div>
+      {/* 正文弹层与卡片页同一套（Radix Dialog 自带滚动锁 / Esc / 焦点陷阱），
+          关掉就回到这轮对话，不动视图也不动列表。 */}
+      {detail ? <CardDetail e={detail} onClose={() => setDetail(null)} /> : null}
     </section>
   );
 }

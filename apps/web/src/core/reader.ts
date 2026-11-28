@@ -18,6 +18,7 @@ export {
   markEntryRead,
   readerAccordionOn,
   readerCollapseAll,
+  readerEntryCard,
   readerMarkUnread,
   readerRefreshEntry,
   readerReload,
