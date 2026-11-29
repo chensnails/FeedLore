@@ -26,7 +26,10 @@ test('会话缓存与查询索引配置齐全', () => {
     'utf8',
   );
   assert.match(auth, /cookieCache:\s*\{\s*enabled:\s*true/);
-  assert.match(auth, /prefs:\s*\{\s*type:\s*'json'/);
+  /* prefs 不许挂成 additionalField：cookieCache 会把整包偏好写进 session_data Cookie，
+   * 登录响应头涨到 4.7KB，nginx 默认 4k 缓冲直接 502。
+   * 首屏布局改由 app.ts 查 users.prefs（见 static-headers.test.ts）。 */
+  assert.doesNotMatch(auth, /^\s*prefs:\s*\{/m);
   const journal = readFileSync(
     new URL('../../../../packages/db/drizzle/meta/_journal.json', import.meta.url),
     'utf8',

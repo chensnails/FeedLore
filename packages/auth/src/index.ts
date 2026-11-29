@@ -147,13 +147,15 @@ export function createAuth(opts: CreateAuthOptions) {
           defaultValue: false,
           input: false,
         },
-        /* 布局偏好随 session 一起带回：首页 HTML 注入不必再单独查一次 users.prefs。
-         * input:false 与 mustChangePassword 同理，客户端不能借更新用户接口改它。 */
-        prefs: {
-          type: 'json',
-          required: false,
-          input: false,
-        },
+        /* ⚠️ 不要把 users.prefs 挂成 additionalField。
+         *
+         * cookieCache 会把 session.user 整包写进 `better-auth.session_data` Cookie：
+         * 偏好里带着 filters / watchRules / groupOrder / appearance，序列化后 3.7KB 起步，
+         * 登录响应头合计超过 4KB —— nginx 默认 `proxy_buffer_size 4k` 直接
+         * `upstream sent too big header` 返回 502（表现为「密码对但登录不了」），
+         * 而且浏览器的单 Cookie 4KB 上限也随时会被撑爆。
+         * 首屏需要的只是 layout，由 app.ts 在注入 `window.__LAYOUT__` 时查一次
+         * users.prefs 即可（仅 HTML 文档请求，API 不受影响）。 */
       },
     },
     /* 登录统一走 /api/login（外层已按客户端 IP 限流），直连 /api/auth/sign-in/*

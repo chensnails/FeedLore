@@ -13,8 +13,9 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AuthInstance } from '@feedlore/auth';
-import type { Db } from '@feedlore/db';
+import { type Db, users } from '@feedlore/db';
 import { serveStatic } from '@hono/node-server/serve-static';
+import { eq } from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { compress } from 'hono/compress';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -172,8 +173,15 @@ export async function injectBootLayout(
   const session = await deps.auth.api.getSession({ headers: c.req.raw.headers }).catch(() => null);
   if (!session) return html;
 
-  // prefs 已作为 additionalFields 随 session 带回，首页不必再查一次 users 表。
-  const prefs = (session.user as { prefs?: Record<string, unknown> | null }).prefs ?? null;
+  // prefs 不再随 session Cookie 带回（整包偏好会把响应头撑到 4KB+，默认 4k/8k
+  // 缓冲的反代会 502）；首屏只缺 layout，这里按用户查一次，仅 HTML 文档请求触发。
+  const rows = await deps.db
+    .select({ prefs: users.prefs })
+    .from(users)
+    .where(eq(users.id, session.user.id))
+    .limit(1)
+    .catch(() => [] as { prefs: unknown }[]);
+  const prefs = (rows[0]?.prefs ?? null) as Record<string, unknown> | null;
 
   /* `<` 转义：分组名是用户输入，直接拼进 <script> 会提前闭合标签。 */
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');

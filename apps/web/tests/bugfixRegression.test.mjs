@@ -107,3 +107,17 @@ test('探索页引用卡：按 id 开正文弹层，不再用 feedId=0 跳文章
   assert.ok(fn.includes('res.status === 404'), '被删的条目要返回 null，让调用方提示「已不存在」');
   assert.ok(!/rdEntries|rdExpanded|jumpToFeed/.test(fn), '不许顺带改动文章页列表状态');
 });
+
+test('会话 Cookie 不许带 prefs：整包偏好会把登录响应头顶过 4KB 被反代打成 502', () => {
+  const auth = read('packages/auth/src/index.ts');
+  const fields = auth.slice(auth.indexOf('additionalFields:'), auth.indexOf('plugins: ['));
+  assert.ok(
+    !/^\s*prefs:\s*\{/m.test(fields),
+    'additionalFields 里不许再挂 prefs —— cookieCache 会把它整包写进 session_data Cookie',
+  );
+  const app = read('apps/server/src/app.ts');
+  assert.ok(
+    app.includes('select({ prefs: users.prefs })'),
+    '首屏 __LAYOUT__ 注入必须改查 users.prefs，否则摘了字段就静默回默认布局',
+  );
+});

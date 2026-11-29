@@ -89,3 +89,31 @@ test('布局注入容忍 manifest link 的额外属性，插在标签之后', as
     '注入位置应在 manifest link 标签闭合之后',
   );
 });
+
+/* prefs 不再塞进会话 Cookie（整包偏好 3.7KB，会把登录响应头撑过 nginx 默认 4k 缓冲
+ * → 502）。首屏 layout 必须改从 users.prefs 查库拿，这条守着「摘了字段但忘了补查询」
+ * 导致的静默回默认布局。 */
+test('布局注入从 users.prefs 查库取值，不依赖会话里的 prefs', async () => {
+  const { injectBootLayout } = await import('./app.js');
+  const html = '<html><head><link rel="manifest" href="/manifest.json"></head><body></body></html>';
+  const c = { req: { raw: { headers: new Headers() } } };
+  let queriedId = '';
+  const deps = {
+    // 会话里**故意不带** prefs：真实实现也不再把它挂进 session
+    auth: { api: { getSession: async () => ({ user: { id: 'u42' } }) } },
+    db: {
+      select: () => ({
+        from: () => ({
+          where: (cond: unknown) => {
+            queriedId = String(cond);
+            return { limit: async () => [{ prefs: { layout: { view: 'list', sort: 'old' } } }] };
+          },
+        }),
+      }),
+    },
+  };
+  const out = await injectBootLayout(html, c as never, deps as never);
+  assert.ok(out.includes('window.__LAYOUT__'), '布局没注入');
+  assert.ok(out.includes('"view":"list"'), '首屏布局必须来自 users.prefs 查询结果');
+  assert.ok(queriedId.length > 0, '必须按会话用户过滤 users 表再取 prefs');
+});
