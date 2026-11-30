@@ -20,7 +20,9 @@ import { toEntryDetail } from './dto';
 import { CARD_COLUMNS } from './entriesQuery';
 import { type LoadedFeed, loadFeed } from './fetchNetwork';
 import { enhanceWithFullText } from './fulltext';
+import { type NormalizedItem, normalizeItem } from './rss';
 import { getSource } from './settings';
+import { fetchTelegramPost, parseTelegramPostUrl } from './telegramPost';
 import { assertResponse } from './validate';
 
 /** 同一 (用户, 条目) 的并发刷新合并成一次，防多标签页 / 双击把源站打穿。 */
@@ -141,25 +143,31 @@ async function doRefresh(db: Db, uid: string, id: number): Promise<EntryRefreshR
   }
   if (loaded.notModified) throw new ApiException('E_FETCH_FAILED', { detail: 'unexpected 304' });
 
-  // guid 是入库时的主键口径；guid 变更的源再按链接兜底匹配一次，找不到就原地失败。
+  // guid 是入库时的主键口径；guid 变更的源再按链接兜底匹配一次。
   const item =
     loaded.items.find((it) => it.guid === row.guid) ??
     loaded.items.find((it) => Boolean(row.link) && it.link === row.link);
-  if (!item) throw new ApiException('E_ENTRY_NOT_IN_FEED');
 
+  /* 频道型订阅（Telegram）只给最近约 20 条，老帖会滚出窗口 —— 这时按 guid 一定
+   * 找不到，但帖子本身没消失，guid 就是可以直连的永久链接。这里绕过窗口回源单帖，
+   * 拿不到就落回原来的「不在订阅源中」。 */
   let fresh = item;
+  if (!fresh) {
+    fresh = (await loadOutOfWindowPost(row, cfg.timeoutSeconds)) ?? undefined;
+    if (!fresh) throw new ApiException('E_ENTRY_NOT_IN_FEED');
+  }
+
   if (row.fullText) {
     try {
-      const enhanced = await enhanceWithFullText(db, [item], {
+      const enhanced = await enhanceWithFullText(db, [fresh], {
         siteUrl: loaded.siteUrl,
         timeoutMs: Math.min(cfg.timeoutSeconds * 1000, 20_000),
         maxFetches: 1,
         force: true, // 手动刷新不吃 7 天全文缓存
       });
-      fresh = enhanced[0] ?? item;
+      fresh = enhanced[0] ?? fresh;
     } catch (e) {
       // 全文增强是可选增益，失败就退回订阅自带正文（与整轮刷新同口径）。
-      fresh = item;
       void e;
     }
   }
@@ -206,7 +214,45 @@ async function doRefresh(db: Db, uid: string, id: number): Promise<EntryRefreshR
   );
 }
 
-/** 手动刷新单篇。并发去重只作用于这一条，不占用整轮抓取的运行期槽位。 */
+/**
+ * 订阅窗口里已经没有这条时，按永久链接直接回源单帖（目前只有 Telegram 频道适用）。
+ *
+ * 返回 null 表示「这条确实取不回来了」：不是频道帖子、帖子已删、网络失败 ——
+ * 三种情况在用户看来都是「刷不出来」，统一落回 `E_ENTRY_NOT_IN_FEED`。
+ */
+async function loadOutOfWindowPost(
+  row: CurrentEntryRow,
+  timeoutSeconds: number,
+): Promise<NormalizedItem | null> {
+  // guid 是入库时的永久链接口径；个别源把消息号放在 link 里，两处都认一次。
+  const ref = parseTelegramPostUrl(row.guid) ?? parseTelegramPostUrl(row.link);
+  if (!ref) return null;
+
+  const post = await fetchTelegramPost(ref, {
+    timeoutMs: Math.min(Math.max(timeoutSeconds, 5) * 1000, 20_000),
+  });
+  if (!post) return null;
+
+  /* 走与入库时同一条解析链（normalizeItem），标题 / 网盘口令 / 大小 / 标签 /
+   * 链接集合 / 正文块全部按原口径重新推导，不在这里另写一套提取逻辑。
+   * title 传空串：mergeEntryRefreshContent 本来就不碰标题列，标题留在库里那一条，
+   * 不会因为帖子改过标题或解析不到「名称：」而被改写。 */
+  return normalizeItem(
+    {
+      guid: row.guid,
+      title: '',
+      url: post.postUrl,
+      content: post.html,
+      enclosure: null,
+      mediaImages: post.images,
+      dateStr: post.publishedAt?.toISOString() ?? '',
+    },
+    '',
+    { siteUrl: row.feedSiteUrl },
+  );
+}
+
+/** 手动刷新单篇。并发去重只作用于这一条，不占用整轮抓取的运行槽位。 */
 export function refreshSingleEntry(db: Db, uid: string, id: number): Promise<EntryRefreshResponse> {
   const key = `${uid}:${id}`;
   const running = inFlight.get(key);
