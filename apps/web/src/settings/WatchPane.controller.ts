@@ -81,9 +81,10 @@ export function useWatchController(onDirtyChange?: (dirty: boolean) => void) {
   }, [prefsQuery.data, prefsQuery.isPending, prefsQuery.isError, prefsQuery.error]);
 
   // 频道清单只有适用范围选择器用得到，失败时选择器里只剩「全部频道」（原 loadPrefs 后半段）。
+  // force：走缓存的话 30s 内重试会拿回同一份旧清单，重试等于没点。
   const loadFeeds = async () => {
     try {
-      const data = await s.loadFeeds();
+      const data = await s.loadFeeds({ force: true });
       setFeedsList((data && data.feeds) || []);
       setGroupOrder(data && Array.isArray(data.groupOrder) ? data.groupOrder : []);
     } catch (_) {
@@ -239,8 +240,8 @@ export function useWatchController(onDirtyChange?: (dirty: boolean) => void) {
         ok: true,
         msg: `已回溯：重新判定 ${d.tagged} 篇，关注命中 ${d.watching} 篇、屏蔽命中 ${d.blocked} 篇（清除旧标记 ${d.cleared} 条）。`,
       });
-      // 侧栏的关注 / 屏蔽计数变了，让频道栏重新拉一遍
-      if (s.loadFeeds) await s.loadFeeds();
+      // 侧栏的关注 / 屏蔽计数变了，让频道栏重新拉一遍（force：绕开 feeds 的 30s 缓存）
+      if (s.loadFeeds) await s.loadFeeds({ force: true });
     } catch (err) {
       setResult({ ok: false, msg: '应用失败：' + String((err && err.message) || err) });
     } finally {

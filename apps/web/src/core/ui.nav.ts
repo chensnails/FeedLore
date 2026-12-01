@@ -5,7 +5,7 @@
 import { clearImgFail } from '../imgFail.ts';
 import { get, isOn } from '../kernel/bridge.ts';
 import { EVENT, emit } from '../kernel/events.ts';
-import { drop, qk } from '../kernel/query.ts';
+import { drop } from '../kernel/query.ts';
 import { hideNewPill } from './autorefresh.ts';
 import { loadFeeds, loadPage, render, setCardsDrawer, TABS } from './feeds.ts';
 import {
@@ -56,9 +56,10 @@ export async function refreshFeeds() {
     const r = await apiFetch('/api/feeds/refresh', { method: 'POST', timeoutMs: 60000 });
     if (!r.ok) throw await httpError(r);
     const data = await r.json();
-    // V4.2：写操作后清掉服务端状态缓存，保证紧随其后的 loadFeeds() 真正重取。
-    await drop(qk.feeds, ['entries']);
-    await loadFeeds();
+    // 写操作后清掉服务端状态缓存，保证紧随其后的取数真正重取。
+    // entries 用 drop 清掉即可（列表走 loadPage 自取）；feeds 走 force 统一入口。
+    await drop(['entries']);
+    await loadFeeds({ force: true });
     state.tag = null;
     // 阅读页有自己的列表，也一起刷新（顺带更新左侧频道计数）
     renderReaderChannels();

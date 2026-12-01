@@ -77,8 +77,11 @@ export function useSourceController(admin: boolean, onDirtyChange?: (dirty: bool
   // 配置 Query（仅管理员拉）+ 回填 + 统计，副作用自洽
   useSourceConfigQuery({ admin, cfgGuard, setCfg, setSavedCfg, setCfgLoaded, setImgStats });
 
+  /* 所有写订阅源之后的统一重取。必须走 force：
+   * feeds 缓存 staleTime 30s，普通 loadFeeds 会命中旧缓存 —— 开了卡片开关但频道栏
+   * 不变，就是这条路径漏了「先清缓存」。 */
   const reloadFeeds = useCallback(async () => {
-    await S().loadFeeds();
+    await S().loadFeeds({ force: true });
     bump();
     pushSummary();
   }, [bump, pushSummary]);

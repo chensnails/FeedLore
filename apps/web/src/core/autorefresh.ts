@@ -156,7 +156,8 @@ export function applyFresh({ view, data }: Pick<PendingFresh, 'view' | 'data'>) 
   hideNewPill();
   // 新条目会改变侧栏的未读计数与频道角标：只换列表不刷频道，数字会停在旧值。
   // loadFeeds 只发 __cardsTick，阅读页侧栏另需一次 __readerTick 才会重读 state。
-  loadFeeds()
+  // force：自动刷新本来就是为了「拿到最新」，吃到 feeds 的 30s 缓存等于没刷。
+  loadFeeds({ force: true })
     .then(() => {
       if (view === 'reader') renderReader();
     })

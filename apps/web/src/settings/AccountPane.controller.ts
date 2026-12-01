@@ -430,7 +430,8 @@ export function useAccountController(onDirtyChange?: (dirty: boolean) => void) {
       else if (data.llm === 'already-configured') parts.push('本账号已有模型配置，包内那份未覆盖');
       else if (data.llm === 'url-blocked') parts.push('包里的模型地址指向内网，已跳过');
       setImportMsg({ ok: true, msg: '导入完成：' + parts.join('，') + '。' });
-      await s.loadFeeds().catch(() => {
+      // 导入会新增/改动订阅源：force 重取，否则 30s 内频道栏读到的还是旧列表
+      await s.loadFeeds({ force: true }).catch(() => {
         /* 侧栏刷新失败不影响已入库的数据 */
       });
     } catch (err) {

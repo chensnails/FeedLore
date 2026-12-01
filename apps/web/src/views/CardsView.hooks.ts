@@ -6,10 +6,11 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   SyntheticEvent as ReactSyntheticEvent,
 } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppState, Card as CardData, EntityId } from '../core/types.ts';
 import { provide, revoke } from '../kernel/bridge.ts';
 import { EVENT, on } from '../kernel/events.ts';
+import { useFeedsVersion } from '../kernel/useFeeds.ts';
 import { useNoAutofillName } from '../ui/noAutofill.ts';
 import type { ChannelGroup } from './ChannelList.tsx';
 import type { DropdownOption } from './Dropdown.tsx';
@@ -72,13 +73,19 @@ export function useCardsVm() {
   }, [st.q]);
 
   const feeds = st.feedList || [];
+  // 订阅 feeds 变更：开/关卡片开关、改分组、改名后，频道栏与侧栏必须立刻跟着变。
+  // 依赖它而不是只依赖 tick —— tick 由各写路径自己 bump，漏一处就停在旧列表上。
+  const feedsVersion = useFeedsVersion();
   const list = s && s.filterEntries ? s.filterEntries() : st.entries || [];
   const view = st.view || 'grid';
   const noEntries = (st.entries || []).length === 0;
 
   const cardFeeds = feeds.filter((f) => f.cardEnabled);
-  const groups: ChannelGroup[] =
-    s && s.groupFeeds ? s.groupFeeds(cardFeeds) : [{ name: '', feeds: cardFeeds }];
+  const groups: ChannelGroup[] = useMemo(
+    () => (s && s.groupFeeds ? s.groupFeeds(cardFeeds) : [{ name: '', feeds: cardFeeds }]),
+    // feedsVersion 参与依赖：feeds 换新列表时必须重算分组
+    [s, feeds, feedsVersion],
+  );
   const hasGroups = groups.length > 1 || !!(groups[0] && groups[0].name);
   const collapsedGroups =
     s && s.readerCollapsedGroups ? s.readerCollapsedGroups() : new Set<string>();

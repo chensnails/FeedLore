@@ -121,7 +121,8 @@ export function DigestPane({ onDirtyChange }: { onDirtyChange?: (dirty: boolean)
     setFeedsLoading(true);
     setFeedsError('');
     try {
-      const data = await S().loadFeeds();
+      // force：自定义范围里的频道清单必须是新的，否则刚加/删的频道不出现在选择器里。
+      const data = await S().loadFeeds({ force: true });
       setFeedsList((data && data.feeds) || []);
     } catch (err) {
       setFeedsError('频道列表读取失败：' + String((err && err.message) || err));

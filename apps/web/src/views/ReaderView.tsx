@@ -8,6 +8,7 @@
 import { core } from '@core';
 import { memo, type ReactNode, useCallback, useMemo, useRef } from 'react';
 import type { EntityId, EntryDetail } from '../core/types.ts';
+import { useFeedsVersion } from '../kernel/useFeeds.ts';
 import { useTopbarHeight } from '../shell/useTopbarHeight.ts';
 import { ChannelTabs } from '../ui/ChannelTabs.tsx';
 import { ArtActions } from '../ui/EntryActions.tsx';
@@ -110,10 +111,12 @@ export function ReaderView() {
   const headRef = useRef<HTMLDivElement | null>(null);
   useTopbarHeight(headRef);
 
-  // 频道栏：分组与折叠状态一次算好，头部「全部折叠」按钮与列表必须同源
+  // 频道栏：分组与折叠状态一次算好，头部「全部折叠」按钮与列表必须同源。
+  // feedsVersion 让「开卡片开关 / 改名 / 改分组」后频道栏立刻重算，不必等下一次 tick。
+  const feedsVersion = useFeedsVersion();
   const grouped: ChannelGroup[] = useMemo(
     () => (s.groupFeeds ? s.groupFeeds(vm.feeds) : [{ name: '', feeds: vm.feeds }]),
-    [st.feedList],
+    [s, vm.feeds, feedsVersion],
   );
   const collapseKey = JSON.stringify(st.rdCollapsedGroups || []);
   const collapsed = useMemo(

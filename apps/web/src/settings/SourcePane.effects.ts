@@ -26,7 +26,9 @@ export function useSourcePanelEffects(opts: {
     (async () => {
       setFeedsLoading(true);
       try {
-        await S().loadFeeds();
+        // force：频道管理面板进场必须看到最新列表（别处刚改过名 / 开关 / 分组），
+        // 吃 30s 缓存会出现「进了面板还是旧状态」。
+        await S().loadFeeds({ force: true });
         if (cancelled) return;
         setLoadError('');
       } catch (err) {

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EntityId, EntryDetail, ReaderScope, WatchFilter } from '../core/types.ts';
 import { provide, revoke } from '../kernel/bridge.ts';
 import { EVENT, on } from '../kernel/events.ts';
+import { useFeedsVersion } from '../kernel/useFeeds.ts';
 import { useNoAutofillName } from '../ui/noAutofill.ts';
 
 const S = () => core;
@@ -75,7 +76,10 @@ export function useReaderVm() {
 
   const st = (s && s.state) || {};
   const writable = !!(s && s.isWritable ? s.isWritable() : true);
-  const feeds = st.feedList || [];
+  // 订阅 feeds：频道清单变了（开卡片开关 / 改名 / 改分组）后，标题与频道栏要立刻跟上，
+  // 不能只等 tick —— tick 靠各写路径自己 bump，漏一处就停在旧频道名上。
+  const feedsVersion = useFeedsVersion();
+  const feeds = useMemo(() => st.feedList || [], [st.feedList, feedsVersion]);
   const entries = st.rdEntries || [];
   const rawFlags = st.rdFlags || { total: 0, unread: 0, favorite: 0 };
   const flagsKey = `${rawFlags.total}|${rawFlags.unread}|${rawFlags.favorite}|${rawFlags.watching ?? ''}|${rawFlags.blocked ?? ''}`;

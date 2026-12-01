@@ -286,7 +286,7 @@ async function undoReadAll(scope: Record<string, unknown>, at: unknown) {
     if (!res.ok) throw await httpError(res);
     const d = await res.json();
     toast(d.reverted ? `已恢复 ${d.reverted} 篇未读` : '没有可撤销的标记');
-    await loadFeeds();
+    await loadFeeds({ force: true });
     renderReader();
     loadReader({ reset: true });
     if ((state.entries || []).length) loadPage(true);
@@ -364,7 +364,7 @@ export async function readerReadAll() {
         ? { action: () => undoReadAll(scope, undoAt), actionText: '撤销', ms: 6000 }
         : undefined,
     );
-    await loadFeeds();
+    await loadFeeds({ force: true });
     renderReader();
     loadReader({ reset: true });
     // 批量操作无法逐条同步到卡片列表：已拉过的卡片重新取一遍，圆点与计数才对得上

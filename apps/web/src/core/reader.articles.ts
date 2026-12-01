@@ -4,6 +4,9 @@
  * ============================================================ */
 
 import { EVENT, emit, on } from '../kernel/events.ts';
+import { readFeedsQuery, writeFeedsQuery } from '../kernel/query.ts';
+// feeds.ts 只依赖 state / util / kernel，不反向 import 本文件，无循环依赖
+import { render } from './feeds.ts';
 import {
   findArtItemEl,
   loadReader,
@@ -313,9 +316,68 @@ export async function readerEntryCard(id: EntityId): Promise<Card | null> {
 /** 单篇手动重新抓取的超时：RSS 回源 25s + 全文抓取 20s，给足余量但不无限挂。 */
 const ENTRY_REFRESH_TIMEOUT_MS = 120_000;
 
+/** 卡面上属于「内容」的字段：单篇重抓后要跟着换，标记与顺序不在其列。 */
+const CARD_CONTENT_FIELDS = [
+  'name',
+  'desc',
+  'size',
+  'tags',
+  'aiTags',
+  'link',
+  'pwd',
+  'links',
+  'image',
+  'images',
+  'bodyJson',
+  'bodyVersion',
+  'sourceUrl',
+  'date',
+  'feedId',
+  'feedName',
+] as const;
+
 /**
- * 单篇「重新抓取」：服务端只改这一条的内容字段，这里只替换当前正文缓存。
- * 不刷新列表、不改 rdEntries，避免标题 / 时间 / 排序在用户眼前跳动。
+ * 刷新返回的详情 → 覆盖两页列表里同 id 卡片的「内容类」字段。
+ *
+ * 为什么不是重拉列表：列表是时间分页的（频道动辄几千条），重拉会丢掉用户已经
+ * 翻出来的位置，也会把点开即已读这类乐观更新冲掉。这里只按 id 找到那一个对象、
+ * 展开覆盖内容字段，数组顺序与下标完全不动。
+ * 标记态（已读 / 收藏）一律以列表现值为准 —— 列表可能刚做过乐观更新还没回写，
+ * 拿服务端详情覆盖会闪一下。
+ */
+function replaceCardFieldsInLists(id: EntityId, detail: Record<string, unknown>): void {
+  const key = String(id);
+
+  const patch: Record<string, unknown> = {};
+  for (const f of CARD_CONTENT_FIELDS) if (f in detail) patch[f] = detail[f];
+
+  const swap = (list: Card[]): { next: Card[]; changed: boolean } => {
+    const idx = list.findIndex((x) => String(x.id) === key);
+    if (idx < 0) return { next: list, changed: false };
+    const cur = list[idx]!;
+    // 所有内容字段都相等就不换引用，避免无意义重渲染
+    const same = Object.keys(patch).every(
+      (k) => JSON.stringify((cur as Record<string, unknown>)[k]) === JSON.stringify(patch[k]),
+    );
+    if (same) return { next: list, changed: false };
+    const arr = list.slice();
+    arr[idx] = { ...cur, ...patch } as Card;
+    return { next: arr, changed: true };
+  };
+
+  const rd = swap(state.rdEntries);
+  if (rd.changed) state.rdEntries = rd.next;
+  const cards = swap(state.entries);
+  if (cards.changed) state.entries = cards.next;
+}
+
+/**
+ * 单篇「重新抓取」：服务端只改这一条的内容字段。
+ * 这里做两件事：
+ *  1) 换掉正文缓存（当前展开的那篇立刻显示新正文）；
+ *  2) **按 id 原位替换两页列表里的那张卡片**（封面图 / 摘要 / 大小 / 标签 / 链接），
+ *     否则刷新完回到列表，卡面还是旧图 —— 用户会以为没生效。
+ * 顺序（数组下标）与已读 / 收藏等标记都不动：只换那一个对象的字段，不重排也不重拉列表。
  * 服务端已对同一 (用户, 条目) 做并发去重，前端按钮仍会独立防重复点击。
  */
 export async function readerRefreshEntry(id: EntityId) {
@@ -330,7 +392,11 @@ export async function readerRefreshEntry(id: EntityId) {
   const detail = payload.entry;
   state.rdBody.set(id, detail);
   state.rdBodyErr.delete(id);
+  // 列表卡片按 id 原位换字段（见 replaceCardFieldsInLists：只换那一个对象的字段，
+  // 不重排顺序、不重拉列表、不碰已读与收藏）。
+  replaceCardFieldsInLists(id, detail);
   renderReader();
+  render(); // 卡片墙也要跟着重绘，否则切回卡片页看到的是旧封面
   return payload as {
     ok: true;
     id: string;
@@ -511,6 +577,16 @@ function bumpFeedUnread(feedId: EntityId, delta: number) {
   const arr = list.slice();
   arr[idx] = Object.assign({}, f, { unreadCount: next });
   state.feedList = arr;
+  // 同步回 Query 缓存：feeds 的真源在缓存里，只在 state 上改的话，下一次
+  // 读缓存（切视图 / 自动刷新取数）会把未读数盖回旧值，角标又跳回去。
+  syncFeedMirrorToQuery();
+}
+
+/** 把 state 里的订阅源镜像写回 Query 缓存（乐观更新后调用，保持两者一致）。 */
+export function syncFeedMirrorToQuery() {
+  const base = readFeedsQuery();
+  if (!base || !Array.isArray(state.feedList)) return;
+  writeFeedsQuery({ ...base, feeds: state.feedList });
 }
 
 /** 文章页与卡片页各持一份条目列表（state.rdEntries / state.entries），同一行在两边

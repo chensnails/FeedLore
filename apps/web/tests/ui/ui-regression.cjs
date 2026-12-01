@@ -10126,8 +10126,9 @@ const withEFP = (el, fn) => {
         throw new Error('state 缺 activeScrollEl 滚动桥');
       if (!/export function scrollActiveTop/.test(st))
         throw new Error('state 缺 scrollActiveTop 滚动桥');
-      // 自动刷新后频道计数要重读一遍；阅读页只认 __readerTick，loadFeeds 那一次不够
-      if (!/loadFeeds\(\)[\s\S]{0,200}renderReader\(\)/.test(ar))
+      // 自动刷新后频道计数要重读一遍；阅读页只认 __readerTick，loadFeeds 那一次不够。
+      // 这里必须清缓存重取（force: true）—— 30s staleTime 内复用缓存会拿回旧计数。
+      if (!/loadFeeds\(\{\s*force:\s*true\s*\}\)[\s\S]{0,200}renderReader\(\)/.test(ar))
         throw new Error('自动刷新后阅读页侧栏计数不会刷新');
     });
     t('冒烟：探索页常驻——关掉日报 switchView(ai) 仍可进入（日报只影响页内 tab）', () => {

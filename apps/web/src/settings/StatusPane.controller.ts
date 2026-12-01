@@ -115,7 +115,8 @@ export function useStatusController() {
       const er = (d.result && d.result.error) || d.error;
       if (!res.ok || er) throw new Error(s.errText(er, 'HTTP ' + res.status));
       s.toast('抓取成功，新增 ' + ((d.result && d.result.added) || 0) + ' 条');
-      if (s.loadFeeds) await s.loadFeeds();
+      // 刚抓过一轮，未读计数变了：force 重取，别吃到 feeds 的 30s 缓存
+      if (s.loadFeeds) await s.loadFeeds({ force: true });
       await statusQuery.refetch(); // 刷新快照（不置刷新按钮忙碌态，与旧 load() 无参一致）
     } catch (e) {
       s.toast('重试失败：' + ((e && e.message) || e), false);

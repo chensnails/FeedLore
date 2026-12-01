@@ -152,7 +152,7 @@ export function useAiVm() {
     }
     setDates(ds);
     try {
-      const data = (await s.loadFeeds()) as FeedsListResponse;
+      const data = (await s.loadFeeds({ force: true })) as FeedsListResponse;
       const list: Feed[] = (data && data.feeds) || [];
       setFeedsInfo({
         total: list.length,

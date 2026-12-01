@@ -93,3 +93,49 @@ function clone<T>(v: T): T {
     return v;
   }
 }
+
+/* ----------------------------------------------------------------------------
+ * feeds：服务端订阅源列表的单一真源
+ * --------------------------------------------------------------------------
+ * 历史包袱：`loadFeeds()` 曾经用 cachedGet 包一层，30s staleTime 内再调只会拿回
+ * 缓存 —— 于是「开了卡片开关 / 改了频道名」之后只 bump 重绘，`state.feedList`
+ * 还是旧的，频道栏与侧栏看不到变化（用户感知为「必须刷新页面才出来」）。
+ *
+ * 这里的做法是把 feeds 提升为一等 query：
+ *  - 读：`readFeedsQuery()` 同步取缓存快照（core 层各处同步读取照旧）；
+ *  - 订阅：`useFeedsQuery()` 给组件用，失效后自动重渲染；
+ *  - 写后：`invalidateFeeds()` 标脏 + 立刻重取，UI 不会先闪一帧旧数据。
+ * state.feedList 退化为**同步镜像**，由 core 在取数后回填 —— 既保住 core 里
+ * 那些同步读 state 的地方，也不改变测试桩直接操作 state 的既有口径。
+ */
+
+/** 同步读 feeds 缓存快照；没取过时返回 undefined。 */
+export function readFeedsQuery(): FeedsPayload | undefined {
+  return queryClient.getQueryData<FeedsPayload>(qk.feeds);
+}
+
+/** 写 feeds 缓存（core 取数 / 乐观更新后回填镜像用）。 */
+export function writeFeedsQuery(data: FeedsPayload): void {
+  queryClient.setQueryData(qk.feeds, data);
+}
+
+/**
+ * 写操作后让 feeds 失效并立刻重取。
+ *
+ * 为什么不是单纯 `invalidateQueries`：它只标脏，`fetchQuery` 仍会先返回旧值
+ * 再后台刷新 —— 频道栏会先闪一帧旧数据。这里 remove + 立即 fetch，配合
+ * 「有订阅者时自动重渲染」，用户点完开关就是新状态。
+ */
+export async function invalidateFeeds(loader: () => Promise<FeedsPayload>): Promise<FeedsPayload> {
+  await queryClient.removeQueries({ queryKey: qk.feeds });
+  const data = await queryClient.fetchQuery({ queryKey: qk.feeds, queryFn: loader });
+  return data;
+}
+
+/** feeds 响应的最小形状（避免 kernel 依赖 core 的 types 造成反向依赖）。 */
+export interface FeedsPayload {
+  feeds: unknown[];
+  groupOrder?: unknown;
+  flags?: unknown;
+  [key: string]: unknown;
+}

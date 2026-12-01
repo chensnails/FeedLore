@@ -6,7 +6,7 @@
  * ============================================================ */
 
 import { EVENT, emit } from '../kernel/events.ts';
-import { cachedGet, qk } from '../kernel/query.ts';
+import { cachedGet, type FeedsPayload, invalidateFeeds, qk } from '../kernel/query.ts';
 import { rememberChannelDrawerScroll, restoreChannelDrawerScroll } from './channelDrawerScroll.ts';
 import {
   forgetViewScroll,
@@ -16,7 +16,7 @@ import {
   state,
   unlockPageScroll,
 } from './state.ts';
-import type { Feed, ViewMode } from './types.ts';
+import type { Feed, FeedsListResponse, ViewMode } from './types.ts';
 import {
   apiFetch,
   emitShell,
@@ -126,20 +126,36 @@ export function currentTab() {
 }
 
 /* ---------------- 数据加载 ---------------- */
-export async function loadFeeds() {
-  // V4.2：请求段交给 Query 去重 / 缓存（queryFn 内部仍是 apiFetch，弱网语义不变），
-  // state 写入与返回结构逐字保持原样。写操作后由 invalidateFeeds() 让这里重新取数。
-  const data = await cachedGet(qk.feeds, async () => {
+/**
+ * 拉一次订阅源列表。
+ *
+ * 数据真源是 Query 里的 `qk.feeds`（见 kernel/query.ts 的 feeds 段）：这里负责
+ * 「发请求 + 把结果回填到 state 镜像 + 兜底修正筛选」。写操作后必须先
+ * `invalidateFeeds()`（走下面的 reloadFeeds），否则 30s staleTime 内再取只会命中
+ * 旧缓存 —— 那正是「开了卡片开关，频道栏不更新」的根因。
+ *
+ * @param opts.force 忽略缓存强制重取（写操作后用；默认 false 保持读路径的缓存语义）
+ */
+export async function loadFeeds(opts: { force?: boolean } = {}): Promise<FeedsListResponse> {
+  const loader = async (): Promise<FeedsPayload> => {
     const res = await apiFetch('/api/feeds');
     if (!res.ok) throw await httpError(res);
-    return res.json();
-  });
-  state.feedList = data.feeds || [];
-  state.feedMeta = data;
+    return (await res.json()) as FeedsPayload;
+  };
+
+  const data = opts.force
+    ? await invalidateFeeds(loader)
+    : await cachedGet(qk.feeds, loader).then((d) => {
+        // 读路径命中缓存时也要保证 Query 里有这份数据（首次由 cachedGet 写入）
+        return d as FeedsPayload;
+      });
+
+  state.feedList = (data.feeds as typeof state.feedList) || [];
+  state.feedMeta = data as unknown as typeof state.feedMeta;
   state.groupOrder = Array.isArray(data.groupOrder) ? (data.groupOrder as string[]) : [];
   state.collapsedGroups = loadCollapsedGroups();
   // 侧栏「全部 / 未读 / 收藏」的计数跟频道一起回来，省一次请求
-  if (data.flags) state.rdFlags = data.flags;
+  if (data.flags) state.rdFlags = data.flags as typeof state.rdFlags;
   // 之前筛选的频道被关掉卡片开关 / 删掉了，回落到全部（旧 renderFeedSelect 的兜底职责）
   if (
     state.feedFilter != null &&
@@ -160,7 +176,17 @@ export async function loadFeeds() {
     state.cardGroup = null;
   }
   render();
-  return data;
+  return data as unknown as FeedsListResponse;
+}
+
+/**
+ * 写操作（任何一个改订阅源 / 分组 / 卡片开关的请求）之后的统一重取入口。
+ *
+ * 与 `loadFeeds()` 的差别只有一点：**先清缓存**。少了这一步，30 秒内的重取会
+ * 直接返回旧列表，开关点了等于没点。设置面板里所有 `reloadFeeds()` 都走它。
+ */
+export async function reloadFeeds() {
+  return loadFeeds({ force: true });
 }
 
 /**
