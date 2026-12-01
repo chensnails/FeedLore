@@ -10,7 +10,16 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { drop, invalidate, peek, qk, queryClient } from '../src/kernel/query.ts';
+import {
+  drop,
+  invalidate,
+  invalidateFeeds,
+  peek,
+  qk,
+  queryClient,
+  readFeedsQuery,
+  writeFeedsQuery,
+} from '../src/kernel/query.ts';
 import { matchViewHash, ROUTES, viewHash } from '../src/kernel/router.ts';
 import { bridgeDelete, bridgeGet, bridgeSet, bridgeStore } from '../src/kernel/store.ts';
 import { appStore, readApp, state } from '../src/store/app.ts';
@@ -67,6 +76,32 @@ test('V4.2/Query：drop 后缓存清空，invalidate 保留数据', async () => 
   assert.deepEqual(peek(key), { v: 1 }, 'invalidate 不清数据');
   await drop(key);
   assert.equal(peek(key), undefined, 'drop 清空缓存');
+});
+
+test('V4.2/Query：invalidateFeeds 写后必须真的重发请求（不吃 30s 缓存）', async () => {
+  /* 这是「开了卡片开关 / 改了频道名，频道栏不刷新」的根因守卫。
+   * cachedGet 走 staleTime 30s 的读缓存；写后如果还走它，第二次拿到的是旧列表，
+   * UI 永远慢一拍。invalidateFeeds 必须先 remove 再 fetch，loader 才会真的被调用。 */
+  let calls = 0;
+  const loader = async () => {
+    calls += 1;
+    return { feeds: [{ id: calls }], groupOrder: [] };
+  };
+
+  const first = await invalidateFeeds(loader);
+  assert.equal(calls, 1, '第一次要发请求');
+  assert.equal(first.feeds[0].id, 1);
+
+  const second = await invalidateFeeds(loader);
+  assert.equal(calls, 2, '写后重取必须再发一次请求，命中缓存就等于没刷新');
+  assert.equal(second.feeds[0].id, 2, '返回的必须是新数据');
+
+  // 缓存里也是新的：组件层订阅到的就是它
+  assert.deepEqual(peek(qk.feeds), { feeds: [{ id: 2 }], groupOrder: [] });
+  // 读快照与写回是同一份，core 的 state 镜像才对得上
+  writeFeedsQuery({ feeds: [{ id: 9 }], groupOrder: [] });
+  assert.deepEqual(readFeedsQuery(), { feeds: [{ id: 9 }], groupOrder: [] });
+  await drop(qk.feeds);
 });
 
 // ---- 3. Zustand ----

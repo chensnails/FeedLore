@@ -75,6 +75,53 @@ test('单篇刷新：入口锚在发布时间行，只替换正文缓存且按�
   assert.ok(btn.includes("disabled={status === 'loading'}"), '加载中必须禁用按钮');
 });
 
+test('单篇刷新：卡面内容字段按 id 原位同步，不重排、不碰标记、不重拉列表', () => {
+  /* 正文换了但卡面还是旧封面 —— 用户会以为刷新没生效。修法是按 id 找到那一个对象、
+   * 展开覆盖内容字段。这里钉住三件事：换哪些字段、怎么换、绝不能做什么。 */
+  const core = read('apps/web/src/core/reader.articles.ts');
+  const fn = core.slice(
+    core.indexOf('function replaceCardFieldsInLists'),
+    core.indexOf('/** 正文加载失败的「重试」'),
+  );
+  assert.ok(fn.length > 0, '必须有 replaceCardFieldsInLists');
+
+  // 换哪些：卡面可见的内容字段都得在清单里（常量定义在函数之前，从整份文件里取）
+  const fieldStart = core.indexOf('const CARD_CONTENT_FIELDS');
+  assert.ok(fieldStart > 0, '必须有 CARD_CONTENT_FIELDS 常量');
+  const fields = core.slice(fieldStart, core.indexOf('] as const', fieldStart));
+  for (const f of ['name', 'desc', 'size', 'tags', 'image', 'images', 'link', 'date', 'feedId']) {
+    assert.ok(new RegExp(`'${f}'`).test(fields), `内容字段清单缺 ${f}，卡面会留旧值`);
+  }
+
+  // 怎么换：切片后按下标赋值，数组身份与顺序都不变
+  assert.ok(/list\.slice\(\)/.test(fn), '必须 slice 后改副本，不能原地改共享数组');
+  assert.ok(/arr\[idx\]\s*=/.test(fn), '只按 idx 换那一个元素');
+  // 绝不能做：重排 / 过滤 / 拼接 / 重拉
+  for (const bad of [/\.sort\(/, /\.filter\(/, /\.splice\(/, /\.unshift\(/, /\.push\(/]) {
+    assert.ok(!bad.test(fn), `不许 ${bad} —— 会打乱用户已经翻出来的位置`);
+  }
+  assert.ok(!/loadReader|loadPage/.test(fn), '不许重拉列表');
+
+  // 两页都要同步：文章页与卡片页是两份列表
+  assert.ok(/state\.rdEntries/.test(fn) && /state\.entries/.test(fn), '两页列表都要同步');
+
+  // 标记不许被覆盖
+  assert.ok(
+    !/isRead|isFavorite|favoritedAt/.test(
+      fn.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''),
+    ),
+    '已读 / 收藏不在同步字段里（列表可能有未回写的乐观更新）',
+  );
+
+  // 入口必须真的调用它，并且触发卡片墙重绘（helper 在入口之前，切片要从入口往后取）
+  const entry = core.slice(
+    core.indexOf('export async function readerRefreshEntry'),
+    core.indexOf('/** 正文加载失败的「重试」'),
+  );
+  assert.ok(entry.includes('replaceCardFieldsInLists(id, detail)'), '刷新后必须同步卡面');
+  assert.ok(/render\(\)/.test(entry), '必须触发卡片墙重绘，否则切回去还是旧卡面');
+});
+
 test('单篇刷新后端：复用解析链但只写当前条目，不触发整轮订阅刷新', () => {
   const s = read('apps/server/src/lib/entryRefresh.ts');
   assert.ok(s.includes('loadFeed('), '必须真的回源拉订阅');
