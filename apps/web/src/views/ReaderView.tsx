@@ -10,7 +10,6 @@ import { memo, type ReactNode, useCallback, useMemo, useRef } from 'react';
 import type { EntityId, EntryDetail } from '../core/types.ts';
 import { useFeedsVersion } from '../kernel/useFeeds.ts';
 import { useTopbarHeight } from '../shell/useTopbarHeight.ts';
-import { ChannelTabs } from '../ui/ChannelTabs.tsx';
 import { ArtActions } from '../ui/EntryActions.tsx';
 import { EntryAiBar } from '../ui/EntryAiBar.tsx';
 import { EntryRefreshButton, type EntryRefreshPayload } from '../ui/EntryRefreshButton.tsx';
@@ -245,19 +244,6 @@ export function ReaderView() {
               readerState={{ accordionOn, hasUnread, anyExpanded }}
             />
           </div>
-          {/* 窄屏第二行：横滑频道条（桌面 display:none，仍走常驻侧栏）。 */}
-          <ChannelTabs
-            variant="reader"
-            groups={grouped}
-            activeScope={st.rdScope}
-            activeFeedId={st.rdFeedId}
-            activeGroup={st.rdGroup}
-            activeWatch={st.rdWatch}
-            onScope={cbScope}
-            onFeed={cbFeed}
-            onWatch={cbWatch}
-            onManage={() => s.readerToggleDrawer && s.readerToggleDrawer()}
-          />
         </div>
 
         {(q || st.rdTag || st.rdAiTag) && entries.length > 0 ? (

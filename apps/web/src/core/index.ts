@@ -141,7 +141,7 @@ export const core = {
   },
   cardsFilterFeed: (v: EntityId | null) => {
     const next = v ? v : null;
-    // 再点同一频道不重拉：ChannelTabs / 侧栏的 retap 会平滑回顶，重拉只会白闪骨架。
+    // 再点同一频道不重拉：侧栏 / 抽屉的 retap 会平滑回顶，重拉只会白闪骨架。
     // 频道 id 有 number / string 两种来源（标签条传 id、下拉传 String(id)），按串比。
     // 挂着分组筛选时点频道是「换筛选」，仍要重置。
     const same =

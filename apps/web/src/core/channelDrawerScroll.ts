@@ -22,7 +22,7 @@ const positions = new Map<Variant, number>();
 /**
  * 纯函数：算「让某元素完整可见」需要的 scrollTop；已经完整可见返回 null（不动）。
  *
- * 几何口径与横滑条 ChannelTabs 一致，只是换了纵轴：
+ * 几何口径与纵向侧栏 ChannelList 一致，只是换了容器：
  *   elTop = 元素相对可视区顶部的距离（getBoundingClientRect 的差值），
  *   加上当前 scrollTop 才是它在整段内容里的绝对位置。
  * clamp 到 [0, scrollHeight - clientHeight]，短列表（不可滚）自然返回 0。

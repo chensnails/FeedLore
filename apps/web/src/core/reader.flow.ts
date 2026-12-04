@@ -274,10 +274,10 @@ function trackReaderHeadChange(main: HTMLElement) {
 
 /** 吸顶头部的真实高度：置顶时要让出它，否则新文章的第一行正好被盖住。
  *
- *  不要再读静态 `--head-h`：窄屏的吸顶头部是两行（工具行 44 + 频道条 44 = 88），
+ *  不要再读静态 `--head-h`：窄屏的吸顶头部会换行（工具行 + 搜索框等），
  *  而令牌仍写 44。390×844 真机尺寸下浏览器实测：展开后标题被头部盖住 35px，
  *  只露出下半截，看起来就是「标题被划过头 / 划掉了」。
- *  这里直接量当前布局里 sticky 头部的底边，频道条出现、横屏压缩、搜索框换行、
+ *  这里直接量当前布局里 sticky 头部的底边，横屏压缩、搜索框换行、
  *  密度变化都自动跟随，不必再为每个断点补一个魔数。
  *  结果写回 `--reader-sticky-offset`，让 CSS 的 scroll-margin-top 与这里同源。 */
 function readerHeadOffset() {
@@ -290,7 +290,7 @@ function readerHeadOffset() {
   trackReaderHeadChange(main);
   const mainTop = main.getBoundingClientRect().top;
   let bottom = 0;
-  for (const sel of ['.reader-head', '.chan-tabs', '.view-toolbar']) {
+  for (const sel of ['.reader-head', '.view-toolbar']) {
     for (const el of main.querySelectorAll(sel)) {
       const r = el.getBoundingClientRect();
       if (r.height <= 0) continue;

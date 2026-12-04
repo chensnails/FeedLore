@@ -6,7 +6,6 @@ import { memo, useEffect, useRef } from 'react';
 import { registerSentinelCheck } from '../core/scrollSentinel.ts';
 import { EVENT, on } from '../kernel/events.ts';
 import { useTopbarHeight } from '../shell/useTopbarHeight.ts';
-import { ChannelTabs } from '../ui/ChannelTabs.tsx';
 import { NO_AUTOFILL_PROPS } from '../ui/noAutofill.ts';
 import { OverflowMenu } from '../ui/OverflowMenu.tsx';
 import { ViewNav } from '../ui/ViewNav.tsx';
@@ -283,16 +282,6 @@ export function CardsView() {
             <ViewNav />
             <OverflowMenu view="cards" cardControls sortValue={st.sort} viewMode={view} />
           </div>
-          <ChannelTabs
-            variant="cards"
-            groups={groups}
-            activeFeedId={st.feedFilter}
-            activeGroup={st.cardGroup}
-            onFeed={pickFeed}
-            onManage={() => {
-              if (s.cardsToggleDrawer) s.cardsToggleDrawer();
-            }}
-          />
         </div>
       </div>
 

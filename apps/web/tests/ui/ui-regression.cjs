@@ -8493,37 +8493,13 @@ const withEFP = (el, fn) => {
     if (!it1.querySelector('.art-sum')) throw new Error('摘要未回来');
   });
 
-  // 横滑频道条：与抽屉同一份筛选状态，只多了「一级频道一步可达」
-  t('频道条：全部 / 未读 / 收藏 / 关注 + 频道 +「完整列表」', () => {
-    const tabs = R('.chan-tabs');
-    if (!tabs) throw new Error('文章页头部缺横滑频道条');
-    const labels = RA('.chan-tabs .chan-tab').map((b) => b.textContent);
-    if (labels.slice(0, 5).join(',') !== '全部,未读,收藏,关注,例子星球')
-      throw new Error('标签: ' + labels.join(','));
-    const on = R('.chan-tabs .chan-tab.active');
-    if (!on || on.textContent !== '全部') throw new Error('默认应选中「全部」');
-    if (!R('.chan-tabs .chan-tabs-more')) throw new Error('缺「完整频道列表」入口');
+  // 横滑频道条已移除：手机端的频道树只在抽屉里，头部不再铺标签带
+  t('频道条已移除：文章页头部不再渲染 .chan-tabs', () => {
+    if (R('.chan-tabs')) throw new Error('文章页仍渲染横滑频道条');
   });
-  t('频道条：点「未读」走 readerSetScope（不另起筛选状态）', () => {
-    RA('.chan-tabs .chan-tab')[1].click();
-    if (!callsOf('readerSetScope').some((c) => c[1] === 'unread'))
-      throw new Error('未读标签没走 readerSetScope');
+  t('频道条已移除：卡片页头部也不再渲染 .chan-tabs', () => {
+    if (document.querySelectorAll('.chan-tabs').length !== 0) throw new Error('仍有横滑频道条残留');
   });
-  // 复原筛选，别把状态漏给后面的用例
-  w.feedlore.state.rdScope = 'all';
-  w.feedlore.state.rdFeedId = null;
-  readerTick();
-  await waitFor(() => (R('.chan-tabs .chan-tab.active') || {}).textContent === '全部');
-  t('频道条：点频道走 readerSetFeed', () => {
-    RA('.chan-tabs .chan-tab')[4].click();
-    if (!callsOf('readerSetFeed').some((c) => String(c[1]) === '1'))
-      throw new Error('频道标签没走 readerSetFeed');
-  });
-  w.feedlore.state.rdFeedId = null;
-  w.feedlore.state.rdGroup = null;
-  w.feedlore.state.rdScope = 'all';
-  readerTick();
-  await waitFor(() => (R('.chan-tabs .chan-tab.active') || {}).textContent === '全部');
 
   // 已读回退：只有已读条目出现「标为未读」，未读条目不重复给入口
   t('标为未读入口只出现在已读条目', () => {
@@ -9364,19 +9340,9 @@ const withEFP = (el, fn) => {
     if (!/\.art-meta \{[\s\S]{0,160}font-size:\s*var\(--fs-sm\)/.test(css))
       throw new Error('元信息第二档字阶丢失');
   });
-  t('响应式：阅读态频道条降噪但 44px 命中与几何不变', () => {
+  t('响应式：横滑频道条样式已彻底移除', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
-    if (
-      !/\.reader-main:has\(\.art-item\.open\) \.chan-tab:not\(\.active\) \{ color: var\(--text-faint\)/.test(
-        css,
-      )
-    )
-      throw new Error('阅读态未给未选中频道降噪');
-    // 不能出现压缩高度的规则（会破坏 44px 命中与偏移契约）
-    if (/reader-main:has\(\.art-item\.open\) \.chan-tabs \{[^}]*height:/.test(css))
-      throw new Error('阅读态频道条不应改几何，44px 命中与偏移契约优先');
-    if (!/\.chan-tab \{[\s\S]{0,120}min-height:\s*44px/.test(css))
-      throw new Error('频道标签 44px 命中区丢失');
+    if (/\.chan-tab(?:s|-)/.test(css)) throw new Error('style.css 仍残留横滑频道条样式');
   });
   t('操作流程：AI 写入型动作（标签）与只读生成分组', () => {
     const comp = fs.readFileSync(
@@ -11306,47 +11272,14 @@ const withEFP = (el, fn) => {
   });
 
   // ============ v2.5.0 资讯流改版 ============
-  t('源码：横滑频道条只有一份实现，两页共用 ChannelTabs', () => {
+  t('源码：横滑频道条已移除，两页都不再引用 ChannelTabs', () => {
     const root = path.join(__dirname, '..', '..');
-    const compPath = path.join(root, 'src', 'ui', 'ChannelTabs.tsx');
-    const comp = fs.readFileSync(compPath, 'utf8');
-    if (!/className=\{'chan-tabs'/.test(comp)) throw new Error('ChannelTabs 未渲染 .chan-tabs');
-    // 横滑可发现性 + 键盘漫游：渐隐 / roving tabindex / 方向键三件套不能只剩一半
-    if (!/atEnd \? ' at-end' : ''/.test(comp))
-      throw new Error('ChannelTabs 缺滚到末尾时撤掉渐隐的 at-end 态');
-    if (!/tabIndex=\{key === rovingKey \? 0 : -1\}/.test(comp))
-      throw new Error('ChannelTabs 缺 roving tabindex');
-    if (!/ArrowLeft[\s\S]{0,80}ArrowRight/.test(comp)) throw new Error('ChannelTabs 缺方向键切换');
-    // 再点当前频道 = 回到列表顶部（与底栏 retap 同一套手感），不能点第二下毫无反应
-    if (!/api\.scrollTop/.test(comp))
-      throw new Error('ChannelTabs 再点当前项应调用 scrollTop 回顶');
-    // 切换后的自动居中只许滚标签条自己，且目标已完整可见时不许动。
-    // 用 scrollIntoView 会连带祖先滚动，并和手指甩动的惯性互抢（卡片页「切换后频道条疯滚」）。
-    // 注释里会提到 scrollIntoView（说明为什么不用），只查真实调用。
-    const compCode = comp.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    if (/scrollIntoView/.test(compCode)) {
-      throw new Error('频道条居中不应再用 scrollIntoView（会连带滚动祖先并与惯性互抢）');
-    }
-    if (!/left >= viewLeft && right <= viewRight/.test(compCode)) {
-      throw new Error('频道条居中前要先判断选中项是否已完整可见（可见就不动，避免和甩动惯性打架）');
-    }
-    if (
-      !/nav\.scrollLeft = Math\.max\(0, Math\.min\(nav\.scrollWidth - nav\.clientWidth/.test(
-        compCode,
-      )
-    ) {
-      throw new Error('频道条居中只能改自己的 scrollLeft，并夹在可滚范围内');
-    }
+    if (fs.existsSync(path.join(root, 'src', 'ui', 'ChannelTabs.tsx')))
+      throw new Error('ChannelTabs.tsx 仍存在');
     for (const v of ['ReaderView.tsx', 'CardsView.tsx']) {
       const src = fs.readFileSync(path.join(root, 'src', 'views', v), 'utf8');
-      if (!/import \{ ChannelTabs \} from '\.\.\/ui\/ChannelTabs(?:\.tsx)?'/.test(src))
-        throw new Error(v + ' 未引用 ChannelTabs');
-      if (!/<ChannelTabs\s/.test(src)) throw new Error(v + ' 未渲染 ChannelTabs');
+      if (/ChannelTabs|chan-tabs/.test(src)) throw new Error(v + ' 仍引用横滑频道条');
     }
-    // 不许在别处再造一条标签带（两份实现必然各自演化）。
-    // 只拦「真的渲染了第二份频道条」的代码：`core/reader.ts` 里的 `.chan-tabs`
-    // 是量吸顶头部高度的**选择器字符串**，不是另一份 UI；用宽泛的 /chan-tab/
-    // 全文匹配会把这种合法引用误报成重复实现（11-07 实测踩过）。
     const files = [];
     const walk = (dir) => {
       for (const name of fs.readdirSync(dir)) {
@@ -11355,38 +11288,21 @@ const withEFP = (el, fn) => {
           walk(p);
           continue;
         }
-        if (/\.(js|jsx)$/.test(name)) files.push(p);
+        if (/\.(js|jsx|ts|tsx)$/.test(name)) files.push(p);
       }
     };
     walk(path.join(root, 'src'));
-    const dup = files.filter(
-      (p) =>
-        p !== compPath &&
-        /(?:className|classList|createElement)[^\n]*chan-tab/.test(fs.readFileSync(p, 'utf8')),
+    const dup = files.filter((p) =>
+      /(?:className|classList|createElement)[^\n]*chan-tab/.test(fs.readFileSync(p, 'utf8')),
     );
     if (dup.length)
-      throw new Error('频道条出现第二份实现：' + dup.map((p) => path.relative(root, p)).join(', '));
+      throw new Error('仍存在横滑频道条实现：' + dup.map((p) => path.relative(root, p)).join(', '));
   });
 
-  t('style.css：≤720 频道条可横滑、独占第二行、选中态是短下划线', () => {
-    const css = fs
-      .readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8')
-      .replace(/\r\n/g, '\n');
-    if (!/^\.chan-tabs \{ display: none; \}$/m.test(css))
-      throw new Error('桌面必须藏起频道条（侧栏仍在）');
-    const block = (css.match(/@media \(max-width: 720px\)[\s\S]*?\n\}\n/g) || []).join('\n');
-    const nav = block.match(/\.chan-tabs \{([^}]*)\}/);
-    if (!nav) throw new Error('≤720 缺 .chan-tabs 规则');
-    if (!/display: flex/.test(nav[1]) || !/overflow-x: auto/.test(nav[1]))
-      throw new Error('频道条要横向滚动');
-    if (!/flex: 1 0 100%/.test(nav[1])) throw new Error('频道条要独占第二行（flex: 1 0 100%）');
-    // 头部基础规则是 nowrap：不放开换行，这条会把标题 / 工具挤出屏幕
-    if (!/\.reader-head:has\(\.chan-tabs\) \{ flex-wrap: wrap/.test(block)) {
-      throw new Error('文章页头部未放开换行：频道条会撑出屏幕');
-    }
-    if (!/\.chan-tab\.active::after \{[^}]*background: var\(--accent\)/.test(block))
-      throw new Error('选中态缺主色短下划线');
-    if (!/\.chan-tabs-more/.test(block)) throw new Error('缺「完整频道列表」入口样式');
+  t('style.css：横滑频道条样式已清除', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
+    if (/\.chan-tab(?:s|-)/.test(css))
+      throw new Error('style.css 仍残留 .chan-tabs / .chan-tab 规则');
   });
 
   t('style.css：文章列表是圆角卡片行（面板底 + 细边 + 轻阴影 + 展开箭头）', () => {
@@ -12510,12 +12426,10 @@ const withEFP = (el, fn) => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const combo = '@media (max-width: 720px), (max-height: 500px) and (pointer: coarse)';
     if (css.split(combo).length - 1 < 4)
-      throw new Error('移动降级主断点未覆盖粗指针矮屏（抽屉 / 频道条 / 底栏 / 密度至少 4 处）');
+      throw new Error('移动降级主断点未覆盖粗指针矮屏（抽屉 / 底栏 / 密度至少 4 处）');
     const land = css.match(/@media \(max-height: 500px\) and \(pointer: coarse\) \{([\s\S]*?)\n\}/);
     if (!land) throw new Error('缺横屏专属密度块');
     if (!/--head-h: 38px/.test(land[1])) throw new Error('横屏未压缩头部高度');
-    if (!/\.chan-tab \{ min-height: 44px/.test(land[1]))
-      throw new Error('横屏压头部时把触屏命中也压掉了');
     if (!/\.reader-side, \.cards-side \{ width: min\(272px, 40vw\)/.test(land[1]))
       throw new Error('横屏抽屉仍会盖住整屏');
   });
@@ -12531,8 +12445,8 @@ const withEFP = (el, fn) => {
       throw new Error('≤400px 不该改网格列数（仓库要求两栏）');
   });
 
-  /* 设置脏态常驻 + 两页频道条同一基线：浏览器量到卡片页曾比文章页低 8px。 */
-  t('设置：未保存提示常驻动作栏；两页频道条同一基线', () => {
+  /* 设置脏态常驻 + 吸顶头部内距共用同一变量。 */
+  t('设置：未保存提示常驻动作栏；头部内距共用 --sticky-pad', () => {
     const root = path.join(__dirname, '..', '..', 'src');
     const prim = fs.readFileSync(path.join(root, 'settings', 'primitives.tsx'), 'utf8');
     if (!/export function PaneFoot\(\{[^}]*dirty/.test(prim))
@@ -12547,21 +12461,11 @@ const withEFP = (el, fn) => {
     if (/<PaneFoot dirty=/.test(model)) throw new Error('ModelPane 已是即时生效，不该再带整页脏态');
     const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
     if (!/\.pane-foot\.is-dirty \{/.test(css)) throw new Error('缺动作栏脏态样式');
-    if (!/\.cards-sticky:has\(\.chan-tabs\) \{ row-gap: 0; \}/.test(css))
-      throw new Error('卡片页频道条未消掉 flex 行间距');
-    const cardTabs = css.match(/\.cards-sticky \.chan-tabs \{([^}]*)\}/);
-    if (!cardTabs) throw new Error('缺卡片页频道条水平铺满规则');
-    if (/border-bottom/.test(cardTabs[1]))
-      throw new Error('卡片页频道条仍多一条下边框，与文章页不一致');
-    if (
-      !/margin: var\(--sp-1\) calc\(var\(--sticky-pad, var\(--sp-4\)\) \* -1\) 0/.test(cardTabs[1])
-    )
-      throw new Error('卡片页频道条仍用负下外距，会把基线拉偏');
     if (
       !/--sticky-pad: var\(--sp-4\)/.test(css) ||
       !/\.cards-sticky \{ --sticky-pad: var\(--sp-3\)/.test(css)
     ) {
-      throw new Error('头部内距与频道条负外距必须共用 --sticky-pad，否则 ≤480 档左右各溢出 4px');
+      throw new Error('吸顶头部内距必须共用 --sticky-pad，否则 ≤480 档左右各溢出 4px');
     }
   });
 
@@ -12846,11 +12750,11 @@ const withEFP = (el, fn) => {
     if (!fn) throw new Error('readerHeadOffset 不见了');
     const body = fn[0];
     if (!/getBoundingClientRect/.test(body))
-      throw new Error('必须实测吸顶头部高度，静态 --head-h 少算频道条那一行');
-    if (!/\.reader-head/.test(body) || !/\.chan-tabs/.test(body))
-      throw new Error('工具行与频道条都要计入吸顶高度');
+      throw new Error('必须实测吸顶头部高度，静态 --head-h 会少算换行后的工具行');
+    if (!/\.reader-head/.test(body) || !/\.view-toolbar/.test(body))
+      throw new Error('工具行要计入吸顶高度');
     if (!/--reader-sticky-offset/.test(body)) throw new Error('实测值要写回令牌，CSS 才能同源');
-    // 每帧重算：正文异步到达 / 频道条换行都会改头部高度
+    // 每帧重算：正文异步到达 / 搜索框换行都会改头部高度
     const place = reader.match(/const place = \(\) => \{[\s\S]*?\n {2}\};/);
     if (!place || !/const headOff = readerHeadOffset\(\)/.test(place[0])) {
       throw new Error('headOff 必须在每帧的 place() 里重算，不能只量一次');
@@ -12863,7 +12767,7 @@ const withEFP = (el, fn) => {
     if (!/r\.height \+ Math\.max\(0, r\.top - mainTop\)/.test(body)) {
       throw new Error('头部高度要按「自身高度 + 偏移（不取负）」量，收展过程中都稳定');
     }
-    // 搜索展开 / 频道条换行 / 转屏都会改头部高度，只量一次会让标题行停在旧深度
+    // 搜索展开 / 工具行换行 / 转屏都会改头部高度，只量一次会让标题行停在旧深度
     if (!/new ResizeObserver\(/.test(reader) || !/headRO\.observe\(head\)/.test(reader)) {
       throw new Error('头部尺寸变化要用 ResizeObserver 重写吸顶高度（否则标题行比头部低一截）');
     }

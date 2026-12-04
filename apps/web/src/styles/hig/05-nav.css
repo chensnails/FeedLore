@@ -16,19 +16,6 @@
   box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent);
 }
 
-/* 频道条：选中项的短下划线改成更圆润的胶囊条；焦点环改实色 */
-.chan-tab { border-radius: var(--radius-sm); }
-.chan-tab:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--hig-tint);
-}
-.chan-tab.active { color: var(--hig-tint-text); }
-.chan-tab.active::after {
-  width: 20px; height: 3px;
-  border-radius: 999px;
-  background: var(--hig-tint);
-}
-
 /* 移动端底栏：半径、描边、按压。
    **必须写在同一个断点里**：style.css 的 `.mobile-tabbar .viewnav` 在
    `@media (max-width:720px), (max-height:500px) and (pointer:coarse)` 内，
