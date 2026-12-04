@@ -1,140 +1,46 @@
-# 笺川 · FeedLore
+# 笺川 · FeedLore 自托管的内容聚合器，同一份订阅提供列表与卡片两种视图，基于 Hono 与 React/TypeScript。
 
-> 自托管的内容聚合器。一份订阅，两种看法 —— **列表用来读，卡片用来看**。
+![preview](docs/screenshots/03-cards.png)
 
-多用户 · 无广告 · 无遥测 · 数据存于自己的 PostgreSQL
+**当前版本 3.0.5** · [更新日志](CHANGELOG.md) · [MCP 接入](docs/MCP.md) · [在线演示](https://feedlore.669600.xyz)（`demo` / `demo`）
 
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+## Features
 
-[在线演示](https://feedlore.669600.xyz)（`demo` / `demo`）· [更新日志](CHANGELOG.md) · [MCP 接入](docs/MCP.md)
+- 两种浏览形态：时间列表与封面卡片墙，同一份订阅共用已读与收藏状态
+- 频道级卡片开关：由频道自己决定进列表还是进卡片墙，改完即时生效
+- 资源卡片：自动识别网盘分享链接、提取码、文件名与大小，一键复制
+- 图集与灯箱：单篇最多收录 60 张配图，灯箱查看原图并可直接下载
+- 图片代理：绕过源站防盗链，被拒绝时自动升级 Referer 与 UA 重试
+- 列表就地展开：点标题在当前位置铺开全文，不跳页、不丢滚动位置
+- 手风琴模式：同一时间只展开一篇，长列表扫读不越铺越长
+- 全文抓取：源站只给摘要时，可抓取完整正文与配图入库
+- 订阅管理：RSS / Atom、OPML 导入导出、分组与拖拽排序
+- 频道级设置：每个订阅可单独指定刷新频率、是否抓全文、是否进卡片页
+- 规则引擎：关键词 / 正则过滤，关注与屏蔽规则，可按频道生效
+- 批量操作：按频道或全部标记已读、撤销已读
+- 命令面板：`Ctrl` / `⌘` + `K` 切换视图、跳转频道、切换主题、导出 OPML
+- 四档主题：跟随系统 / 浅色 / 暖灰 / GitHub，外观只保存在本机
+- 布局跟随账号：视图、排序、折叠状态与栏宽存于服务端，换设备保持一致
+- 多用户：管理员 / 普通用户 / 只读成员，订阅与已读记录互相隔离
+- MCP 服务器：Claude Desktop、Cherry Studio、Cline 等客户端可直接查询订阅内容
+- 可选 AI：日报、摘要、翻译、自动打标签，可按任务分别指定模型
+- 响应式：桌面与移动端同一套界面，底栏随滚动收起
+- 深链：`#reader/art/<id>`、`#cards` 可直接定位到具体文章或视图
+- PostgreSQL 存储，结构迁移在启动时自动完成
+- 一条命令部署：Docker Compose 拉起应用、PostgreSQL 与 Watchtower
 
-**当前版本：3.0.5**
+## Usage
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/02-reader.png" alt="列表视图"></td>
-    <td width="50%"><img src="docs/screenshots/03-cards.png" alt="卡片视图"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>列表</b>：点标题就地展开全文</td>
-    <td align="center"><b>卡片</b>：图片与资源铺成一面墙</td>
-  </tr>
-</table>
+### 在线演示
 
-## 为什么要两种视图
+https://feedlore.669600.xyz 提供一个公开实例，账号 `demo`，密码 `demo`。无广告、无遥测，
+数据不进第三方。该账号是只读成员，可以浏览、检索与切换布局，写入操作不可用；
+完整能力请自行部署。
 
-大多数阅读器只有一种形态。要么是一列标题，读长文很顺，碰到图集、影视更新、网盘分享就不够用了：
-封面看不见，文件多大不知道，提取码要回原文里翻。要么反过来是一堵瀑布流，看图很爽，
-可你想读完一篇三千字的文章，只能在卡片间反复点进点出。
+### Docker
 
-FeedLore 让同一份订阅**同时**有两种呈现，共用同一份数据、同一套已读与收藏：
-
-- **列表**负责「读」。点标题就在原位铺开全文，不跳页。
-- **卡片**负责「看」。封面铺成网格，资源信息直接解析到卡面上。
-- **进哪一边由频道自己决定**。正文博客只进列表，图集与资源类频道开了卡片才进墙。
-
-切换是换一种看法，不是换一个应用。
-
-## 用起来是什么样
-
-### 读长文：点开就在原位
-
-标题点一下，全文在当前位置铺开。不跳页、不丢滚动位置、不回顶部。读到一半想找上一篇，
-往上滚就行，不用「返回列表」再重新定位。
-
-开了手风琴模式后，同一时间只展开一篇，扫读时列表不会越铺越长。底栏会随滚动收起，
-手机上一屏能多显示小半篇正文。
-
-### 看图集：一堵墙，点开就是原图
-
-卡片页把封面铺成网格，网格和紧凑列表随时切换 —— 看图多用网格，扫标题用紧凑列表。
-点开一张进入灯箱，左右翻页，单篇最多收录 60 张。
-
-灯箱取的是服务端透传的原图，不压缩、不重新编码，也可以直接下载。图片统一走服务端代理，
-源站防盗链挡得住浏览器挡不住它；被拒绝时会自动换 Referer 和 UA 再试一次。
-
-### 拿资源：提取码不用回原文找
-
-识别到网盘链接时，卡面直接标出提取码和文件大小。点一次复制，链接和提取码一起到手，
-不用点进正文从头翻到尾。
-
-单篇点「重新抓取」后，正文与卡面上的封面、摘要、大小、标签会一起更新，
-两处始终是同一份内容。
-
-### 改设置：立刻生效
-
-给频道开卡片开关、改频道名、挪分组，频道栏、侧栏和卡片页当场就变，不需要刷新页面。
-界面上看到的始终是服务端此刻的状态，改完就是改完。
-
-### 换设备：还是上次那个样子
-
-视图模式、当前页面、分组折叠、手风琴开关、排序方式、频道栏宽度，全部按账号存在服务端。
-换一台电脑或手机打开，还是上次那个布局。首屏初值由服务端直接注入，打开就是你的样子。
-
-### 网络不好：不会卡在原地
-
-列表请求 8 秒没响应会自动重试一次；写操作给 30 秒且不重试，避免重复提交。
-首屏不会阻塞在列表数据上，另有 20 秒超时兜底。
-
-界面本身也做了防抖：滚动时不加过渡动画，快速翻页不拖影；某一块内容出错时局部提示，
-不会整页白屏。
-
-### 几处容易被忽略的细节
-
-- 刷新内容不会打乱列表顺序，也不会碰你的已读与收藏标记。
-- 深链可以直接分享：`#reader/art/<文章ID>`、`#cards` 能定位到具体那篇或那个视图。
-- 搜索在桌面是常驻的胶囊框，窄屏收进放大镜；展开时独占一行，不挤压正文。
-- 布局按账号隔离，同一个实例上多人共用也不会互相改到对方的界面。
-
-## 其它功能
-
-### 订阅与规则
-
-- RSS / Atom 订阅，支持 OPML 批量导入导出。
-- 频道分组、拖拽排序，每个频道可单独设置刷新频率、是否抓全文、是否进卡片页。
-- 关键词 / 正则过滤，可对指定频道生效；支持关注与屏蔽规则。
-- 批量已读与撤销，按频道或全部标记。
-- 源站只给摘要时，可对指定频道开启全文抓取，正文与配图一并入库。
-
-### 多用户与权限
-
-- 角色分管理员、普通用户、只读成员；只读成员可浏览，不能改动数据。
-- 每个账号拥有独立的订阅、已读、收藏、规则与布局偏好。
-- 默认关闭公开注册，由管理员在「设置 → 账号」中添加成员。
-- 空站点首次启动创建 `admin`，初始密码公开，登录后强制修改。
-
-### 部署与运维
-
-- 一条 `docker compose up -d` 拉起应用、PostgreSQL 与 Watchtower，首次启动零配置可用。
-- 健康检查端点 `/api/health`；容器内 `doctor` 可跑只读部署自检。
-- 支持 Watchtower 自动升级，或在「设置 → 关于」点「一键更新」。
-- 结构化日志，可切换为人类可读格式；支持启动严格模式。
-
-### 可选：AI 与 MCP
-
-两者都可选，不配置完全不影响阅读、订阅与卡片。
-
-- **AI**：日报、单篇摘要 / 翻译 / 打标签。支持多家 OpenAI 兼容服务商，可按任务分别指定模型。
-  没配模型时相关入口提示未启用。
-- **MCP**：内置 MCP 服务器，Claude Desktop、Cherry Studio、Cline 等客户端可直接查询订阅内容。
-  端点为 `<站点地址>/mcp`，独立令牌鉴权，与网页登录态完全隔离。详见 [MCP 接入文档](docs/MCP.md)。
-
-## 快速开始
-
-### 环境要求
-
-| 项目 | 要求 |
-| --- | --- |
-| Docker | 24 或更高 |
-| Docker Compose | v2 |
-| 端口 | 默认 `3210`，可通过 `HOST_PORT` 修改 |
-| 资源 | 1 核 1 GB 起步；磁盘占用取决于保留策略与是否抓全文 |
-
-### 安装
-
-compose 文件存成默认名 `docker-compose.yml`，之后的命令都不用再写 `-f`。
-
-**海外网络**
+Docker 是最快的上手方式。镜像同时提供 `amd64` 与 `arm64`，compose 文件存成默认名
+`docker-compose.yml`，之后的命令都不用再写 `-f`。
 
 ```bash
 mkdir -p feedlore && cd feedlore
@@ -142,7 +48,7 @@ curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/chensnails/Fe
 V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.5 docker compose up -d
 ```
 
-**国内网络**（compose 走 gh-proxy，镜像走南京大学镜像站）
+国内网络把 compose 下载地址换成 gh-proxy，镜像换成南京大学镜像站：
 
 ```bash
 mkdir -p feedlore && cd feedlore
@@ -150,104 +56,73 @@ curl -fsSL -o docker-compose.yml 'https://gh-proxy.org/https://raw.githubusercon
 V2_IMAGE=ghcr.nju.edu.cn/chensnails/feedlore:3.0.5 docker compose up -d
 ```
 
-### 首次登录
+三个容器（`feedlore`、`feedlore-db`、`feedlore-watchtower`）起来后，浏览器打开
+`http://<主机地址>:3210`，用 `admin` / `Admin2026` 登录。**首次登录必须先改密码**，
+未修改前除改密接口外一律返回 403。
 
-浏览器打开 `http://<主机地址>:3210`。
+资源占用：1 核 1 GB 起步，磁盘取决于保留策略与是否开启全文抓取。
 
-| 字段 | 值 |
-| --- | --- |
-| 用户名 | `admin` |
-| 初始密码 | `Admin2026` |
+### 从源码构建
 
-**首次登录必须先改密码**，改完才能使用其它功能。初始密码是公开值，未修改前除改密接口外
-一律返回 403。
-
-### 确认运行状态
+需要 Node.js 22 与 pnpm（通过 corepack 启用）。
 
 ```bash
-docker compose ps
-curl -s http://127.0.0.1:3210/api/health
+git clone https://github.com/chensnails/FeedLore.git
+cd FeedLore
+corepack pnpm install
+corepack pnpm build
 ```
 
-三个容器（`feedlore`、`feedlore-db`、`feedlore-watchtower`）均为 `Up`，应用为 `healthy`
-即部署完成。
+产物在 `apps/web/dist` 与 `apps/server/dist`。也可以用仓库根的 `Dockerfile` 自行构建镜像，
+构建上下文是仓库根目录。
 
-## 使用方法
+### 发行方式
 
-### 1. 添加订阅
+只提供 Docker 镜像与源码两种形态，没有预编译的二进制包。版本标签与 `latest` 同源，
+想固定版本就在 compose 里写明确标签。
 
-进入「设置 → 数据源」，粘贴 RSS / Atom 地址，或导入 OPML 文件。新频道默认只进列表。
+## Configuration
 
-### 2. 让该进卡片的频道进卡片
-
-在「设置 → 数据源」里打开频道的**卡片开关**，开关一按，频道栏与卡片页立刻更新。
-图集、影视更新、资源分享类频道适合打开；纯文字博客留在列表更好读。
-
-### 3. 切换视图
-
-每个视图的顶栏右侧都有常驻的三段导航：
-
-- **列表**：按时间阅读，点标题就地展开全文。
-- **卡片**：网格浏览封面与资源，点卡片看详情。
-- **探索**：检索自己的订阅内容。
-
-选中的视图下次打开还是它。
-
-### 4. 调成自己顺手的样子
-
-卡片页可在**网格**与**紧凑列表**之间切换；频道栏宽度可拖；列表页可开关手风琴、
-切换排序与范围。这些都会跟着账号走。
-
-### 5. 使用资源卡片
-
-识别到网盘链接时，卡面会标出提取码与文件大小。点复制一次拿到链接与提取码；
-点开详情看完整正文与图集，图片可进灯箱看原图、下载。
-
-### 6.（可选）配置 AI
-
-进入「设置 → 模型」，添加服务商与密钥，然后为各任务选择模型。配置后可在探索页查看日报、
-在文章页做摘要与翻译、用自然语言提问。
-
-### 7.（可选）接入 MCP
-
-1. 打开「设置 → MCP 接口」，创建令牌（明文只显示一次）。
-2. 在 AI 客户端中添加 HTTP / Streamable HTTP 类型的 MCP 服务器：
-   - 地址：`https://你的域名/mcp`
-   - 请求头：`Authorization: Bearer flm_你的令牌`
-3. 客户端中会出现 7 个 `feedlore_*` 工具，可直接对话查询。
-
-### 8. 添加成员
-
-「设置 → 账号」中新建用户并指定角色。只读成员适合分享给他人浏览；普通成员的数据
-与管理员互不可见。需要开放自助注册时设置 `ALLOW_SIGNUP=1`，对外网实例请谨慎。
-
-## 配置
-
-全新安装不需要 `.env`，所有项都有可用默认值。需要改端口、走 HTTPS 反代或固定账号时，
-把 [`.env.example`](.env.example) 复制成 `.env`，修改后 `docker compose up -d`。
+全新安装不需要任何配置，容器启动即用。需要改端口、接 HTTPS 反代或固定账号时，
+把 `.env.example` 复制成 `.env`，修改后 `docker compose up -d`。
 
 常用变量：
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `HOST_PORT` | `3210` | 对外映射端口 |
-| `V2_IMAGE` | `ghcr.io/chensnails/feedlore:3.0.5` | 镜像标签；设为 `latest` 可跟随滚动升级 |
+| `V2_IMAGE` | `ghcr.io/chensnails/feedlore:3.0.5` | 镜像标签，设为 `latest` 跟随滚动升级 |
 | `PG_PASSWORD` | `feedlore` | 数据库密码，共享主机建议修改 |
 | `PG_DB` | `feedlore_v2` | 库名，升级时须沿用原值 |
-| `AUTH_BASE_URL` | 空 | 实际访问地址；反代改写 Host 时建议显式填写 |
-| `AUTH_SECURE_COOKIES` | `0` | 前面是 HTTPS 反代时设为 `1` |
-| `ADMIN_PASS` | 空 | 替换初始管理员密码；留空则用 `Admin2026` |
+| `AUTH_BASE_URL` | 空 | 实际访问地址，反代改写 Host 时建议填写 |
+| `AUTH_SECURE_COOKIES` | `0` | 前面是 HTTPS 反代时设 `1` |
+| `ADMIN_PASS` | 空 | 替换初始管理员密码，留空则用 `Admin2026` |
 | `PROXY_URL` | 空 | 抓取与模型调用的 HTTP(S) 代理 |
 | `ALLOW_PRIVATE_HOSTS` | 空 | 允许访问内网地址（自建 FreshRSS、本机 Ollama 等）时设 `1` |
 | `MCP_ENABLED` | `1` | 设为 `0` 关闭 MCP 端点 |
 | `STRICT_BOOT` | 空 | 设 `1` 时结构迁移失败即拒绝启动 |
 | `LOG_LEVEL` | `info` | `trace` / `debug` / `info` / `warn` / `error` / `fatal` |
 
-完整说明见 [`.env.example`](.env.example) 内的逐项注释。
+逐项注释见 `.env.example`。这些变量也可以直接写进 compose 的 `environment`，效果等同。
 
-> **时区是硬约束**：容器固定 `TZ=UTC`。数据库时间列按 UTC 壁钟存值，改动会让历史时间整体偏移。
+### 反向代理
 
-## 升级
+反代需要转发 `Host` 与 `X-Forwarded-*`。前面是 HTTPS 时设 `AUTH_SECURE_COOKIES=1`；
+反代改写了 Host 时填 `AUTH_BASE_URL`。
+
+若反代返回 502 且日志出现 `upstream sent too big header`，把 `proxy_buffer_size`
+调到 `32k` 或更高 —— 登录响应头会带上一段用户偏好，默认 4k 缓冲区不够。
+
+### 时区
+
+容器固定 `TZ=UTC`，数据库时间列按 UTC 壁钟存储，展示时由前端转成浏览器本地时间。
+不要改容器时区，否则历史时间会整体偏移。
+
+### 更新
+
+订阅 [releases.atom](https://github.com/chensnails/FeedLore/releases.atom) 可收到新版本通知。
+
+升级只需重新拉取 compose 文件并重启：
 
 ```bash
 cd feedlore
@@ -255,22 +130,16 @@ curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/chensnails/Fe
 V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.5 docker compose up -d
 ```
 
-国内用户把下载命令换成 gh-proxy 版本，镜像名换成
-`ghcr.nju.edu.cn/chensnails/feedlore:3.0.5`。
+使用 Watchtower 或在「设置 → 关于」点「一键更新」的站点无需手动操作。升级不改动账号、
+密码与数据，结构迁移在启动时自动完成。
 
-升级不会改动账号、密码与数据，登录状态与站点设置全部沿用。结构迁移由应用启动时自动完成。
-使用 Watchtower 或「一键更新」的站点无需手动操作。
-
-> 想固定版本，把 `V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.5` 写进 `.env`；
-> 不写则下次 `docker compose up -d` 会回到 compose 文件内的默认标签。
-
-升级前建议先备份：
+### 备份
 
 ```bash
 docker exec feedlore-db pg_dump -U feedlore -d feedlore_v2 > feedlore-$(date +%F).sql
 ```
 
-恢复时先停应用，再导入：
+恢复时先停应用，再导入，最后启动：
 
 ```bash
 docker compose stop feedlore
@@ -278,9 +147,14 @@ cat feedlore-2026-12-04.sql | docker exec -i feedlore-db psql -U feedlore -d fee
 docker compose start feedlore
 ```
 
-## 常见问题
+## FAQ
 
-**忘记密码怎么办？**
+### 卡片页是空的，或者某个频道只有列表没有卡片
+
+卡片的显示由频道级开关控制。到「设置 → 数据源」里打开该频道的卡片开关，之后新抓到的
+内容会进入卡片墙。历史条目不会自动补进卡片，需要的话对单篇点「重新抓取」。
+
+### 忘记密码怎么办
 
 ```bash
 docker exec -it feedlore initial-password --reset
@@ -288,48 +162,76 @@ docker exec -it feedlore initial-password --reset
 
 密码重置为 `Admin2026`，该账号的旧会话全部失效，登录后仍需先改密。
 
-**卡片页是空的 / 某个频道只有列表没有卡片？**
+### 反代之后登录不上
 
-卡片的显示由频道级开关控制。到「设置 → 数据源」里打开该频道的卡片开关即可，
-开启后新抓到的内容会进入卡片墙。
+确认 `AUTH_SECURE_COOKIES` 与实际协议一致（HTTPS 反代设 `1`，纯 HTTP 设 `0`），
+反代改写 Host 时填写 `AUTH_BASE_URL`。若响应 502 且日志出现
+`upstream sent too big header`，调大 `proxy_buffer_size`。
 
-**反代之后登录不上？**
+### 升级后登录不上，像进了空站点
 
-确认 `AUTH_SECURE_COOKIES` 与实际协议一致（HTTPS 反代设 `1`，纯 HTTP 设 `0`）；
-反代改写 Host 时填写 `AUTH_BASE_URL`。若反代返回 502 且日志出现
-`upstream sent too big header`，把 `proxy_buffer_size` 调到 `32k`。
+多半是连到了错误的库。沿用原来的 `PG_DB`（通常是 `feedlore_v2`）与 `PG_PASSWORD`，
+不要在新 compose 里改成默认值后直接启动。升级前先 `pg_dump` 备份一份。
 
-**升级时怎么保住原有数据？**
+### 图片显示不出来
 
-沿用原来的 `PG_DB`（通常是 `feedlore_v2`）与 `PG_PASSWORD`，不要在新 compose 里改成默认值；
-升级前先 `pg_dump` 备份一份。账号、密码、订阅与已读记录都在库里，库对上了就都在。
-
-**图片显示不出来？**
-
-多为源站防盗链或网络不通。检查服务器能否直连图片域名；需要代理时设置 `PROXY_URL`。
+多为源站防盗链或网络不通。先确认服务器能否直连图片域名；需要代理时设 `PROXY_URL`。
 自建图床或内网地址需要 `ALLOW_PRIVATE_HOSTS=1`。
 
-**时间显示不对？**
+### 订阅内网里的源被拒绝
 
-容器必须保持 `TZ=UTC`，时区展示由前端按浏览器本地时间处理，改容器时区会让历史时间错位。
+出于 SSRF 防护，默认禁止访问内网地址。确认你信任这个实例的所有使用者后，
+设 `ALLOW_PRIVATE_HOSTS=1` 可以放行。
 
-**能开放注册吗？**
+### 能开放注册吗
 
 可以，设 `ALLOW_SIGNUP=1`。对外网实例不建议开启，任何拿到网址的人都能建号并消耗
-带宽与模型额度。
+带宽与模型额度。日常更推荐在「设置 → 账号」里逐个添加成员。
 
-## 技术栈
+## Local development
 
-| 层 | 选型 |
+### 环境
+
+| 项目 | 要求 |
 | --- | --- |
-| 前端 | React 19 · TypeScript · Vite |
-| 服务端 | Node.js 22 · Hono |
-| 数据库 | PostgreSQL 18 · Drizzle ORM |
-| 鉴权 | better-auth（会话 Cookie 与 MCP 令牌分离） |
-| 校验 | Zod |
-| 扩展 | OpenAI 兼容接口 · MCP（Streamable HTTP） |
-| 部署 | Docker Compose（应用 + PostgreSQL + Watchtower） |
+| Node.js | 22 或更高 |
+| pnpm | 通过 corepack 启用 |
+| PostgreSQL | 18，或用 Docker 起一个 |
+| 端口 | 应用默认 `3210` |
 
-## 许可证
+### 启动
+
+```bash
+corepack pnpm install
+corepack pnpm dev
+```
+
+前后端由 turbo 同时拉起，前端带热更新。需要 `DATABASE_URL` 指向一个可写的 PostgreSQL
+实例；首次启动会自动完成结构迁移并创建初始管理员。
+
+### 守门
+
+提交前跑一遍，CI 也是这套：
+
+```bash
+corepack pnpm -r typecheck                                   # 类型检查
+./node_modules/.bin/biome check .                            # 代码风格
+DATABASE_URL='' corepack pnpm -r test                        # 单元测试与 UI 回归
+corepack pnpm --filter @feedlore/web build                   # 前端构建
+node scripts/verify-dist.mjs                                 # 产物完整性
+corepack pnpm run css:check                                  # CSS 分片一致性
+```
+
+### 部署自检
+
+容器内提供只读自检命令，排查部署问题时用：
+
+```bash
+docker exec feedlore pnpm --filter @feedlore/server run doctor
+```
+
+检查数据库连通性、迁移状态、索引健康度与目录权限，不写入任何数据。
+
+## License
 
 [GPL-3.0](LICENSE)
