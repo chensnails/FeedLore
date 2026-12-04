@@ -10495,71 +10495,46 @@ const withEFP = (el, fn) => {
       }
     });
 
-    // 阅读页头部收展（v2.5.0）：判据与底部标签栏同一套，但类挂在 .reader-main 上。
-    // 模块在 core 顶层安装，这里直接派发真实 scroll 事件来验运行时行为。
+    // 阅读页顶栏常驻（与卡片页一致）：任何滚动都不该给 .reader-main 挂 head-tucked。
+    // 模块在 core 顶层加载，这里派发真实 scroll 事件确认没有残留的收展监听器。
     {
       const c2 = sw.__coreForTest;
       const doc = sw.document;
       const prevTab = c2.state.tab;
       c2.state.tab = 'reader';
-      doc.dispatchEvent(new sw.Event('wheel')); // 清掉可能残留的置顶（会强制展开）
+      doc.dispatchEvent(new sw.Event('wheel')); // 清掉可能残留的置顶
       const el = doc.createElement('div');
       el.className = 'reader-main';
       Object.defineProperty(el, 'scrollHeight', { value: 5000, configurable: true });
       Object.defineProperty(el, 'clientHeight', { value: 800, configurable: true });
       Object.defineProperty(el, 'scrollTop', { value: 0, writable: true, configurable: true });
       doc.body.appendChild(el);
-      const tucked = () => el.classList.contains('head-tucked');
+      const seen = [];
       const scroll = (top) => {
         el.scrollTop = top;
         el.dispatchEvent(new sw.Event('scroll'));
+        seen.push(el.classList.contains('head-tucked'));
       };
-      const seen = [];
       try {
-        // 前面的用例可能刚触发过一次收起：先让 120ms 冷却过去，第一次下滚才不被压住
+        // 保留原有节奏：后面的用例依赖这里让旧的收起冷却 / 置顶定时器自然收口。
         await sleep(140);
         scroll(100);
-        seen.push(['baseline', tucked()]);
         scroll(140);
-        seen.push(['down40', tucked()]);
         scroll(4200);
-        seen.push(['bottom', tucked()]); // 贴底强制展开
         scroll(3000);
-        seen.push(['jump', tucked()]); // 一帧跨屏：只更新基准
-        await sleep(140); // 收起冷却只压「再次收起」
+        await sleep(140);
         scroll(3030);
-        seen.push(['down30', tucked()]); // 累计 30 < 32：还不够收
         scroll(3035);
-        seen.push(['down35', tucked()]);
         scroll(3029);
-        seen.push(['up6', tucked()]);
         await sleep(140);
         scroll(3105);
-        seen.push(['down76', tucked()]);
         sw.dispatchEvent(new sw.Event('resize'));
-        seen.push(['resize', tucked()]);
       } finally {
         el.remove();
         c2.state.tab = prevTab;
       }
-      t('阅读头部收展：下滚收起、上滚 6px 立刻回、贴底与改尺寸强制展开', () => {
-        const want = {
-          baseline: false,
-          down40: true,
-          bottom: false,
-          jump: false,
-          down30: false,
-          down35: true,
-          up6: false,
-          down76: true,
-          resize: false,
-        };
-        for (const [key, got] of seen) {
-          if (got !== want[key])
-            throw new Error(
-              `${key}: 期望 ${want[key] ? '收起' : '展开'}，实际 ${got ? '收起' : '展开'}`,
-            );
-        }
+      t('阅读页顶栏常驻：下滚 / 贴底 / 跨屏都不隐藏', () => {
+        if (seen.some(Boolean)) throw new Error('顶栏仍在滚动时收起');
       });
     }
 
@@ -12158,7 +12133,7 @@ const withEFP = (el, fn) => {
     // 不能只靠 requestAnimationFrame —— 必须有定时器重试，且用户动手可停。
     const fn = r.slice(
       r.indexOf('function restoreReaderOffset'),
-      r.indexOf('/* ---------- 窄屏阅读头部收展'),
+      r.indexOf('/* ---------- 文章展开 / 置顶'),
     );
     if (
       !/for \(const delay of \[[^\]]+\]\)[\s\S]{0,160}setTimeout\([\s\S]{0,80}place\(\)/.test(fn)
@@ -12212,59 +12187,24 @@ const withEFP = (el, fn) => {
     }
   });
 
-  t('窄屏吸顶头部随滚动收展：阈值 / 断点隔离 / 置顶前先复位头部', () => {
+  t('阅读页顶栏常驻：收展实现与样式契约已移除，置顶落点仍按真实头部高度', () => {
     const root = path.join(__dirname, '..', '..');
     const r = fs
       .readFileSync(path.join(root, 'src', 'core', 'reader.flow.ts'), 'utf8')
       .replace(/\r\n/g, '\n');
-    if (!/const HEAD_HIDE_AFTER = 32/.test(r) || !/const HEAD_SHOW_AFTER = 6/.test(r)) {
-      throw new Error('头部收起阈值必须大于展开阈值（否则来回闪）');
+    if (/installReaderHeadTuck|HEAD_HIDE_AFTER|head-tucked|head-instant|readerHeadReveal/.test(r)) {
+      throw new Error('阅读页顶栏不应再随滚动收起');
     }
-    if (!/const HEAD_EDGE = 24/.test(r)) throw new Error('贴顶 / 贴底必须强制展开');
-    if (!/Math\.abs\(dy\) > el\.clientHeight/.test(r))
-      throw new Error('一帧跨屏的跳转不能当作下滑');
-    // 置顶 / 恢复期间头部必须展开：收起后的 rect 少一个头部高度，落点会偏
     const pin = r.slice(
       r.indexOf('function scrollReaderToArt'),
       r.indexOf('/* ---------- 篇内阅读位置'),
     );
-    const revealAt = pin.indexOf('readerHeadReveal();');
-    const measureAt = pin.indexOf('const headOff = readerHeadOffset();');
-    if (revealAt < 0 || measureAt < 0 || revealAt > measureAt) {
-      throw new Error('scrollReaderToArt 必须先复位头部再量高度');
-    }
-    if (!/main\.classList\.add\('head-instant'\)/.test(pin)) {
-      throw new Error('复位头部这一步要不播过渡，否则量到过渡中间的位置');
+    if (!/const headOff = readerHeadOffset\(\)/.test(pin)) {
+      throw new Error('置顶落点仍要按吸顶头部的真实高度计算');
     }
     const css = fs.readFileSync(path.join(root, 'src', 'style.css'), 'utf8').replace(/\r\n/g, '\n');
-    if (
-      !/\.reader-main\.head-tucked \.reader-head \{ transform: translateY\(-100%\); \}/.test(css)
-    ) {
-      throw new Error('缺头部落下规则');
-    }
-    if (!/\.reader-main\.head-instant \.reader-head \{ transition: none; \}/.test(css)) {
-      throw new Error('缺 head-instant 的免过渡规则');
-    }
-    // 头部滑走后，展开文章的标题行必须跟着贴顶：否则它悬在头部原来的高度上，
-    // 上方那条空档里滚过正文（真机截图症状：标题像飘在正文中间）。
-    if (!/\.art-item\.open \.art-row \{ transition: top var\(--dur-med\)/.test(css)) {
-      throw new Error('标题行跟随头部收展要走同一条过渡');
-    }
-    // 但不能贴死屏顶：贴住时卡片顶部的圆角和留白全被切掉，看起来像「卡片不完整」。
-    // 留 8px + 安全区，缝隙由头部 ::after 用页面底色盖住，否则正文会从缝里滚过去。
-    if (
-      !/\.reader-main\.head-tucked \.art-item\.open \.art-row \{ top: calc\(env\(safe-area-inset-top, 0px\) \+ 8px\); \}/.test(
-        css,
-      )
-    ) {
-      throw new Error('头部收起时标题行要上移，但留 8px 呼吸缝 + 安全区');
-    }
-    if (
-      !/\.reader-main\.head-tucked \.reader-head::after \{[^}]*top: 100%;[^}]*height: calc\(env\(safe-area-inset-top, 0px\) \+ 8px\);[^}]*background: var\(--bg\);/s.test(
-        css,
-      )
-    ) {
-      throw new Error('标题行上移后上方缝隙要用页面底色盖住（否则内容从缝里滚过）');
+    if (/\.reader-main\.head-tucked|head-instant/.test(css)) {
+      throw new Error('生成样式里仍有顶栏收起规则');
     }
     // 正文滑到吸顶的标题行底下时只会在行底边被切一刀，半截字贴分隔线很扎眼；
     // 行底边要有渐隐遮罩，让它淡出。必须是渐变到透明，不能是实色（实色等于把切口下移）。
@@ -12275,17 +12215,12 @@ const withEFP = (el, fn) => {
     ) {
       throw new Error('标题行底边要有 8px 渐隐遮罩（柔化正文切口）');
     }
-    const hig = fs.readFileSync(path.join(root, 'src', 'hig.css'), 'utf8').replace(/\r\n/g, '\n');
-    if (!/\.new-pill, \.reader-head,/.test(hig)) throw new Error('减少动效时头部收展必须直接切换');
-    if (!/\.art-row,/.test(hig)) throw new Error('减少动效时标题行跟随收展也必须直接切换');
-    // 断点只准存在于 CSS：桌面宽度下这个类不该改变任何像素
-    if (
-      /matchMedia/.test(
-        r.slice(r.indexOf('function installReaderHeadTuck'), r.indexOf('installReaderHeadTuck();')),
-      )
-    ) {
-      throw new Error('头部收展不该在 JS 里判断点');
+    if (!/scroll-margin-top: var\(--reader-sticky-offset,/.test(css)) {
+      throw new Error('scroll-margin-top 要跟 JS 实测同源');
     }
+    const hig = fs.readFileSync(path.join(root, 'src', 'hig.css'), 'utf8').replace(/\r\n/g, '\n');
+    if (!/\.new-pill, \.reader-head,/.test(hig)) throw new Error('减少动效时顶栏不能做位移动画');
+    if (!/\.art-row,/.test(hig)) throw new Error('减少动效时标题行也不能做位移动画');
   });
 
   /* 折叠状态必须能从 state 读到（1.7.2 回归，症状：点分组行毫无反应）。
@@ -12765,7 +12700,7 @@ const withEFP = (el, fn) => {
     }
     // 收起的头部 rect 整体上移：不能只认 bottom，否则收起时量成 0 / 落下再弹回
     if (!/r\.height \+ Math\.max\(0, r\.top - mainTop\)/.test(body)) {
-      throw new Error('头部高度要按「自身高度 + 偏移（不取负）」量，收展过程中都稳定');
+      throw new Error('头部高度要按「自身高度 + 偏移（不取负）」量，宿主 inset 下也稳定');
     }
     // 搜索展开 / 工具行换行 / 转屏都会改头部高度，只量一次会让标题行停在旧深度
     if (!/new ResizeObserver\(/.test(reader) || !/headRO\.observe\(head\)/.test(reader)) {

@@ -1,4 +1,4 @@
-/* 笺川核心逻辑 · 文章页：加载 / 置顶 / 滚动定位 / 窄屏头部收展 / 自动翻页。
+/* 笺川核心逻辑 · 文章页：加载 / 置顶 / 滚动定位 / 自动翻页。
  * 从 reader.ts 抽出：这几件事强耦合——翻页追加与正文异步到达都会改列表高度，
  * 必须在同一次布局动作里重校置顶；置顶失效判据（时间窗 + 用户接管）共用一份状态。
  * ============================================================ */
@@ -23,11 +23,8 @@ import { apiFetch, httpError, NET_TIMEOUT_MS, noteListStale } from './util.ts';
 
 const PIN_WINDOW_MS = 800;
 
-/* 窄屏吸顶头部收展（实现见 installReaderHeadTuck）。
- * 类名与复位钩子放在置顶逻辑旁边：scrollReaderToArt 量落点之前必须先展开头部，
- * 否则 head-tucked 的 translateY(-100%) 会让吸顶条底边量成 0，文章标题埋进头部。 */
-const HEAD_TUCK_CLASS = 'head-tucked';
-let readerHeadReveal = () => {};
+/* 窄屏顶栏常驻：与卡片页一致，滚动时不收起。
+ * 置顶落点仍按吸顶头部的真实底边计算；头部不再有位移，测量不必再复位。 */
 
 /** 只有刚发生的布局动作才值得重校；过期后列表再变一律不动滚动。 */
 function pinAlive() {
@@ -294,9 +291,8 @@ function readerHeadOffset() {
     for (const el of main.querySelectorAll(sel)) {
       const r = el.getBoundingClientRect();
       if (r.height <= 0) continue;
-      /* 头部收起时 .reader-head 被 translateY(-100%)，bottom 落到滚动区上方，
-         只认「自身高度 + 相对滚动区顶的偏移（不取负）」：展开、收起量到的高度
-         一致，收展到一半时也不会量成 0 把标题行顶进头部。 */
+      /* 只认「自身高度 + 相对滚动区顶的偏移（不取负）」：即使头部因抽屉态、
+         安全区或宿主 WebView 的 inset 有额外偏移，也不会把标题行顶进头部。 */
       bottom = Math.max(bottom, r.height + Math.max(0, r.top - mainTop));
     }
   }
@@ -340,16 +336,8 @@ export function scrollReaderToArt(id: EntityId) {
 
   const place = () => {
     if (takenOver()) return true;
-    // 头部处于收起态时它的 rect 是平移后的，量出的落点会少一个头部高度：
-    // 先复位再量。复位时不播过渡（head-instant），否则测量落在动画中间。
-    if (main.classList.contains(HEAD_TUCK_CLASS)) {
-      main.classList.add('head-instant');
-      main.classList.remove(HEAD_TUCK_CLASS); // 直接摘，别依赖收展闭包跟踪的是哪个容器
-      readerHeadReveal(); // 同步闭包状态，避免下次下滚时 early-return
-    }
     // 每帧重算：正文异步到达 / 频道条换行都会改吸顶头部高度，静态量一次会偏
     const headOff = readerHeadOffset();
-    main.classList.remove('head-instant');
     // 页面级滚动一并归零：窄屏抽屉态等没有独立滚动容器的场合，
     // 窗口残留的偏移会让「置顶」看起来没生效。
     if (window.scrollY > 0 || document.documentElement.scrollTop > 0) window.scrollTo(0, 0);
@@ -375,94 +363,6 @@ export function scrollReaderToArt(id: EntityId) {
 }
 
 /* ---------- 篇内阅读位置（记录 / 恢复在 reader.articles.ts） ---------- */
-
-/* ---------- 窄屏阅读头部收展（v2.5.0） ----------
- * 手机上吸顶头部是两行（工具行 + 横滑频道条），390×844 下长期占掉 88px。
- * 判据与底部标签栏同一套：向下累计 32px 才收、向上 6px 立刻回、贴顶贴底
- * 强制展开、一帧跨屏（拖滚动条 / 置顶）只更新基准不判方向。
- * 置顶/恢复期间自动展开：readerHeadOffset 量的是头部底边，藏着量会算错落点。 */
-const HEAD_HIDE_AFTER = 32;
-const HEAD_SHOW_AFTER = 6;
-const HEAD_EDGE = 24;
-
-function installReaderHeadTuck() {
-  let main: HTMLElement | null = null;
-  let lastTop = 0;
-  let acc = 0;
-  let tucked = false;
-  let lastFlip = 0;
-
-  const reveal = () => {
-    acc = 0;
-    if (main && tucked) {
-      tucked = false;
-      main.classList.remove(HEAD_TUCK_CLASS);
-    }
-  };
-  readerHeadReveal = reveal;
-  const hide = () => {
-    if (!main || tucked) return;
-    tucked = true;
-    lastFlip = Date.now();
-    main.classList.add(HEAD_TUCK_CLASS);
-  };
-
-  document.addEventListener(
-    'scroll',
-    (ev) => {
-      if (state.tab !== 'reader') return;
-      const el = ev.target instanceof HTMLElement ? ev.target : null;
-      if (!el || !el.matches('.reader-main')) return;
-      if (el !== main) {
-        main = el;
-        lastTop = el.scrollTop;
-        acc = 0;
-        if (tucked) {
-          tucked = false;
-          el.classList.remove(HEAD_TUCK_CLASS);
-        }
-        return;
-      }
-      const top = el.scrollTop;
-      const dy = top - lastTop;
-      lastTop = top;
-      // 置顶 / 恢复正在写 scrollTop：这不是用户滚动，露出头部让落点测量准确
-      if (readerPinnedId != null) {
-        reveal();
-        return;
-      }
-      const max = el.scrollHeight - el.clientHeight;
-      if (top <= HEAD_EDGE || top >= max - HEAD_EDGE) {
-        reveal();
-        return;
-      }
-      if (Math.abs(dy) > el.clientHeight) {
-        acc = 0;
-        return;
-      }
-      // 翻转后必须清零累计：否则收起时留下的正累计要向上翻过它才回弹，
-      // 「往回 6px 立刻展开」就变成「先抵消 30 多像素」。
-      if (tucked) {
-        acc = dy < 0 ? acc + dy : 0;
-        if (-acc >= HEAD_SHOW_AFTER) {
-          acc = 0;
-          reveal();
-        }
-      } else {
-        acc = dy > 0 ? acc + dy : 0;
-        if (acc >= HEAD_HIDE_AFTER && Date.now() - lastFlip >= 120) {
-          acc = 0;
-          hide();
-        }
-      }
-    },
-    { capture: true, passive: true },
-  );
-
-  on(EVENT.VIEW, reveal);
-  window.addEventListener('resize', reveal, { passive: true });
-}
-installReaderHeadTuck();
 
 /* 侧滑出手势已抽到 src/core/drawer.js（文章页与卡片页共用同一套）。 */
 

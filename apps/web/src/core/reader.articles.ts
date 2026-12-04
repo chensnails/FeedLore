@@ -254,7 +254,7 @@ function restoreReaderOffset(id: EntityId, offset: number) {
   timers.push(setTimeout(cleanup, 3000));
 }
 
-/* ---------- 窄屏阅读头部收展（实现在 reader.flow.ts） ---------- */
+/* ---------- 文章展开 / 置顶 ---------- */
 
 export async function expandReaderArt(id: EntityId) {
   /* 手风琴（默认开启）：展开这一条之前会把其它展开的收掉。
