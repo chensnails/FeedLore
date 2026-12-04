@@ -6598,6 +6598,10 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
 
   /* 顶部安全区：PWA / 刘海屏里，吸顶头部不再贴住状态栏。
      写在密度段末尾，才盖得住上面 .cards-sticky 的 padding 简写。 */
+  /* 手机上不能再留桌面那 16px 顶部内边距：安全区（或套壳 App 的状态栏占位）
+     已经给足了抬头空间，两段叠起来就成了「状态栏下面一大片空白」。
+     顶部留白统一由 .reader-head 的 4px + 安全区负责。 */
+  .reader { padding-top: 0; }
   .reader-head { padding-top: calc(4px + env(safe-area-inset-top, 0px)); }
   .cards-sticky { padding-top: calc(4px + env(safe-area-inset-top, 0px)); }
   .ai-head { padding-top: calc(var(--sp-3) + env(safe-area-inset-top, 0px)); }
