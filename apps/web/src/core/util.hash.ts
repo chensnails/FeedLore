@@ -1,10 +1,12 @@
 /* 地址栏 hash：进入文章的深链。从 util.ts 抽出（深度重组），
- * util.ts 通过 export * 保持外部链不变。仅 replaceState，绝不 pushState。 */
+ * util.ts 通过 export * 保持外部链不变。视图 / 文章只写 replaceState，不 pushState；
+ * 唯一的 pushState 在 ui.backstack.ts（移动端浮层借历史给返回手势）。 */
 
 import { matchViewHash } from '../kernel/router.ts';
 
 /* ---------------- 地址栏 hash（进入文章的深链） ----------------
  * 策略：笺川**不把文章写进浏览器历史**（只用 replaceState，不 push）——
+ * 浮层是唯一例外（见 ui.backstack.ts：借一条历史让返回手势先关弹层）——
  * 否则读完点 20 次「下一篇」之后，按一次后退要按 20 次才能离开，
  * 那不是「后退」，是罚站。地址栏只留当前状态（视图 / 当前篇），
  * 刷新或从别处回来时按它恢复，并统一滚到该篇顶部。

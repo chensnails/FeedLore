@@ -275,3 +275,24 @@ test('844×390 粗指针横屏：复用移动抽屉与底栏，命中区不压�
   await expect(page.locator('body')).not.toHaveClass(/reader-drawer-open/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('720px 返回手势：卡片详情与抽屉由 popstate 关闭，不离开站点', async ({ page }) => {
+  await boot(page);
+  await page.locator('#mobileTabbarRoot [data-view="cards"]').tap();
+  await expect(page.locator('#grid > .card').first()).toBeVisible();
+  const url = page.url();
+
+  // 卡片详情：返回手势先关弹层（借来的那条历史要还掉，地址不变）
+  await page.locator('#grid > .card .title-btn').first().tap();
+  await expect(page.locator('.cd-modal')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.cd-modal')).toHaveCount(0);
+  expect(page.url()).toBe(url);
+
+  // 抽屉：返回手势先收起抽屉，再按一次才离开页面
+  await page.locator('#cardsMenuBtn').tap();
+  await expect(page.locator('body')).toHaveClass(/cards-drawer-open/);
+  await page.goBack();
+  await expect(page.locator('body')).not.toHaveClass(/cards-drawer-open/);
+  expect(page.url()).toBe(url);
+});

@@ -16,6 +16,8 @@ import type { EntityId, EntryFlagPatch, SortMode, ViewMode } from './types.ts';
 import * as U from './util.ts';
 import './drawer.ts'; // 侧滑抽屉手势（文章页 / 卡片页共用），依赖 reader 与 feeds 的 setter
 import * as AR from './autorefresh.ts';
+// 移动端返回手势：浮层开合时借 / 还一条历史（模块内部自注册 popstate）
+import { pushLayer, releaseLayer } from './ui.backstack.ts';
 import * as UI from './ui.ts';
 import './bootstrap.ts';
 
@@ -198,6 +200,9 @@ export const core = {
   cardsCloseDrawer: F.cardsCloseDrawer,
   cardsSetFlag: (id: EntityId, patch: EntryFlagPatch) => UI.cardSetFlag(id, patch),
   cardsDetailRead: (id: EntityId) => UI.cardDetailRead(id),
+  // 移动端浮层历史栈：打开浮层时借一条历史，返回手势先关它（桌面为 no-op）
+  pushOverlay: (close: () => void) => pushLayer(close),
+  releaseOverlay: (token: number) => releaseLayer(token),
   copyText: U.copyText,
   openLinkMenu: U.openLinkMenu,
   fmtDate: U.fmtDate,

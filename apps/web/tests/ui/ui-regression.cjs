@@ -9815,6 +9815,8 @@ const withEFP = (el, fn) => {
         'cardsLoadMore',
         'cardsSetFlag',
         'cardsDetailRead',
+        'pushOverlay',
+        'releaseOverlay',
         'filterEntries',
         'firstPageSize',
         'promptInstall',
@@ -9842,6 +9844,64 @@ const withEFP = (el, fn) => {
         'setDigestEnabled',
       ];
       for (const k of need) if (c2[k] === undefined) throw new Error('core 缺 ' + k);
+    });
+    t('移动端返回手势：浮层开时借历史，popstate 从栈顶往下关', () => {
+      const c2 = sw.__coreForTest;
+      const prevMq = sw.matchMedia;
+      // 只在触屏上压历史：桌面后退必须还是「回上一页」
+      sw.matchMedia = () => ({
+        matches: true,
+        media: '(pointer: coarse)',
+        addListener() {},
+        removeListener() {},
+        addEventListener() {},
+        removeEventListener() {},
+      });
+      const closed = [];
+      try {
+        // 桌面（matchMedia 缺失 / matches=false）不压历史
+        sw.matchMedia = () => ({
+          matches: false,
+          media: '',
+          addListener() {},
+          removeListener() {},
+        });
+        const desktopToken = c2.pushOverlay(() => closed.push('desktop'));
+        const lenDesktop = sw.history.length;
+        c2.releaseOverlay(desktopToken);
+        if (sw.history.length !== lenDesktop) throw new Error('桌面不该压历史');
+
+        sw.matchMedia = () => ({
+          matches: true,
+          media: '(pointer: coarse)',
+          addListener() {},
+          removeListener() {},
+          addEventListener() {},
+          removeEventListener() {},
+        });
+        const before = sw.history.length;
+        const a = c2.pushOverlay(() => closed.push('a'));
+        const b = c2.pushOverlay(() => closed.push('b'));
+        if (b <= a) throw new Error('浮层 token 必须递增');
+        if (sw.history.length !== before + 2) throw new Error('每层浮层要借一条历史');
+        // 手势返回：一次只关一层，且从最上面开始
+        sw.dispatchEvent(new sw.Event('popstate'));
+        if (closed.join(',') !== 'b')
+          throw new Error('第一次返回应只关最上层：' + closed.join(','));
+        sw.dispatchEvent(new sw.Event('popstate'));
+        if (closed.join(',') !== 'b,a')
+          throw new Error('第二次返回应关下一层：' + closed.join(','));
+        // 再次返回：栈已空，交给浏览器（离开页面），不能乱关
+        sw.dispatchEvent(new sw.Event('popstate'));
+        if (closed.length !== 2) throw new Error('空栈时不该再关任何东西');
+
+        // UI 主动关闭（× / 遮罩 / Esc）：还历史但不能回头再关别的层
+        const c = c2.pushOverlay(() => closed.push('c'));
+        c2.releaseOverlay(c);
+        if (closed.includes('c')) throw new Error('主动关闭不该再触发 close');
+      } finally {
+        sw.matchMedia = prevMq;
+      }
     });
     t('冒烟：fmtBadge 用 k / w 单位压缩，不封顶、不带 +', () => {
       const f = sw.__coreForTest.fmtBadge;

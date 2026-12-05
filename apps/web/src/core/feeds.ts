@@ -17,6 +17,7 @@ import {
   unlockPageScroll,
 } from './state.ts';
 import type { Feed, FeedsListResponse, ViewMode } from './types.ts';
+import { pushLayer, releaseLayer } from './ui.backstack.ts';
 import {
   apiFetch,
   emitShell,
@@ -366,6 +367,8 @@ export function render() {
  * 宽屏没有抽屉（频道筛选走工具栏下拉），窗口变宽时自动收起。
  */
 export let cardsDrawerLocked = false; // 抽屉当前是否拿着页面滚动锁
+/** 抽屉借的那条历史（移动端返回手势用；0 = 没借） */
+let cardsDrawerLayer = 0;
 
 export function setCardsDrawer(open: boolean) {
   const on = !!open;
@@ -380,9 +383,16 @@ export function setCardsDrawer(open: boolean) {
     // preventScroll：否则顶部关闭按钮被滚进可视区，刚恢复的位置立刻丢失
     const close = document.getElementById('cardsSideClose');
     if (close && close.focus) close.focus({ preventScroll: true });
+    // 移动端返回手势：抽屉开着时借一条历史，手势返回先收起抽屉
+    cardsDrawerLayer = pushLayer(() => setCardsDrawer(false));
   } else {
     // 收起前记住位置（切频道 / 分组都会走这里）
     rememberChannelDrawerScroll('cards');
+    if (cardsDrawerLayer) {
+      const token = cardsDrawerLayer;
+      cardsDrawerLayer = 0;
+      releaseLayer(token); // 手势返回已消费的那层不在栈里，release 内部直接返回
+    }
     if (cardsDrawerLocked) {
       cardsDrawerLocked = false;
       unlockPageScroll();

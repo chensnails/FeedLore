@@ -292,8 +292,35 @@ export function SettingsModal() {
     if (ev.target === ev.currentTarget) requestClose();
   };
 
+  // 移动端返回手势：设置开着时借一条历史。手势返回按 Esc 的同一优先级处理 ——
+  // 停在分区内容里先回列表（并重新借一条），已经在列表上才整层关闭。
+  // 桌面 pushOverlay 是 no-op，后退仍按浏览器语义回上一页。
+  useEffect(() => {
+    if (!open) return undefined;
+    const s = S();
+    if (!s.pushOverlay) return undefined;
+    let stopped = false;
+    let token = 0;
+    const arm = () => {
+      token = s.pushOverlay!(() => {
+        if (stopped) return;
+        if (isMobileRef.current && paneOpenRef.current) {
+          goHome();
+          arm();
+          return;
+        }
+        void requestClose();
+      });
+    };
+    arm();
+    return () => {
+      stopped = true;
+      if (token && s.releaseOverlay) s.releaseOverlay(token);
+    };
+  }, [open]);
+
   // 手机上是贴底整屏弹层，出口只有 × / Esc（下滑关闭 v2.5.3 下线：真机会闪屏）。
-  // 系统返回键栈已随 V5 移除；移动端两级返回的等价路径由 Esc 的 host.escape() → goHome() 承接。
+  // 移动端两级返回：Esc 由 host.escape() → goHome() 承接；手势返回见下方 pushOverlay 的 effect。
   const attachModal = useCallback((el: HTMLDivElement | null) => {
     modalRef.current = el;
   }, []);

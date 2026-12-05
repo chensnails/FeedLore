@@ -73,6 +73,16 @@ export function CardDetail({ e, onClose, onTag, onAiTag }: CardDetailProps) {
     if (c.cardsDetailRead) c.cardsDetailRead(e.id);
   }, [e.id]);
 
+  // 移动端返回手势：详情开着时借一条历史，手势返回先关详情而不是退出站点 / 应用。
+  // 桌面 pushOverlay 是 no-op，后退仍按浏览器语义回上一页。
+  useEffect(() => {
+    const c = S();
+    const token = c.pushOverlay ? c.pushOverlay(() => onClose?.()) : -1;
+    return () => {
+      if (token >= 0 && c.releaseOverlay) c.releaseOverlay(token);
+    };
+  }, []);
+
   // V5：正文交给 Query；queryFn 走 core.apiFetch 端口，测试桩照常生效。
   // key 带 e.id：切换条目是不同 key，旧响应不会回填到新条目（替代原 dead 竞态守卫）。
   const bodyQuery = useQuery({

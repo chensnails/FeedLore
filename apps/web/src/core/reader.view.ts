@@ -16,6 +16,7 @@ import {
   unlockPageScroll,
 } from './state.ts';
 import type { EntityId, ReaderScope, WatchFilter } from './types.ts';
+import { pushLayer, releaseLayer } from './ui.backstack.ts';
 import { apiFetch, confirm, emitShell, httpError, toast, writeHash } from './util.ts';
 
 /* ---------- 频道栏分组折叠 ----------
@@ -199,6 +200,8 @@ export function readerOpenSource() {
 
 /* ---------- 移动端：左侧频道抽屉 ---------- */
 export let readerDrawerLocked = false; // 抽屉当前是否拿着页面滚动锁
+/** 抽屉借的那条历史（移动端返回手势用；0 = 没借） */
+let readerDrawerLayer = 0;
 
 /** 打开/收起左侧频道抽屉。宽屏上没有视觉效果，切走阅读页或窗口变宽时自动收起 */
 export function setReaderDrawer(open: boolean) {
@@ -215,9 +218,16 @@ export function setReaderDrawer(open: boolean) {
     // preventScroll 必须有：否则浏览器把顶部关闭按钮滚进可视区，刚恢复的位置又没了
     const close = document.getElementById('readerSideClose');
     if (close && close.focus) close.focus({ preventScroll: true });
+    // 移动端返回手势：抽屉开着时借一条历史，手势返回先收起抽屉
+    readerDrawerLayer = pushLayer(() => setReaderDrawer(false));
   } else {
     // 收起前记住滚动位置：切频道也会走这条路径，下次打开接着看
     rememberChannelDrawerScroll('reader');
+    if (readerDrawerLayer) {
+      const token = readerDrawerLayer;
+      readerDrawerLayer = 0;
+      releaseLayer(token); // 手势返回已经消费过的那层不在这里，release 内部直接返回
+    }
     if (readerDrawerLocked) {
       readerDrawerLocked = false;
       unlockPageScroll();

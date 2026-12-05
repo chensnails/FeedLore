@@ -211,8 +211,9 @@ export function switchView(name: string = 'reader', opts: SwitchViewOpts = {}): 
   return Promise.resolve();
 }
 
-/* 浏览器前进 / 后退：按地址栏 hash 恢复视图与文章（V5：弹层返回键栈已移除，
- * 浮层关闭由 Radix DismissableLayer / 自研 Esc 处理，popstate 只管视图）。
+/* 浏览器前进 / 后退：按地址栏 hash 恢复视图与文章。浮层借的那条历史由
+ * ui.backstack.ts 自己的 popstate 监听关闭；两边互不打扰 —— 浮层压栈时 hash 不变，
+ * 这里解析出的 tab 与当前一致，等于空转。
  * 策略与「进入一篇文章」完全一致——回到哪篇，就从那篇的开头看起（不保留离开时的滚动位置：
  * 列表是服务端分页的，位置未必还能落在同一篇上，保留它反而会停在半截正文）。
  * 正常情况下本应用只用 replaceState（不产生同文档历史），这里兜住手动改 hash / 站内返回等场景。 */
