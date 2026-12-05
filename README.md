@@ -2,7 +2,7 @@
 
 ![preview](docs/screenshots/03-cards.png)
 
-**当前版本 3.0.5** · [更新日志](CHANGELOG.md) · [MCP 接入](docs/MCP.md) · [在线演示](https://feedlore.669600.xyz)（`demo` / `demo`）
+**当前版本 3.0.6** · [更新日志](CHANGELOG.md) · [MCP 接入](docs/MCP.md) · [在线演示](https://feedlore.669600.xyz)（`demo` / `demo`）
 
 ## Features
 
@@ -45,7 +45,7 @@ Docker 是最快的上手方式。镜像同时提供 `amd64` 与 `arm64`，compo
 ```bash
 mkdir -p feedlore && cd feedlore
 curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml
-V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.5 docker compose up -d
+V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.6 docker compose up -d
 ```
 
 国内网络把 compose 下载地址换成 gh-proxy，镜像换成南京大学镜像站：
@@ -53,7 +53,7 @@ V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.5 docker compose up -d
 ```bash
 mkdir -p feedlore && cd feedlore
 curl -fsSL -o docker-compose.yml 'https://gh-proxy.org/https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml'
-V2_IMAGE=ghcr.nju.edu.cn/chensnails/feedlore:3.0.5 docker compose up -d
+V2_IMAGE=ghcr.nju.edu.cn/chensnails/feedlore:3.0.6 docker compose up -d
 ```
 
 三个容器（`feedlore`、`feedlore-db`、`feedlore-watchtower`）起来后，浏览器打开
@@ -88,20 +88,20 @@ corepack pnpm build
 
 常用变量：
 
-| 变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `HOST_PORT` | `3210` | 对外映射端口 |
-| `V2_IMAGE` | `ghcr.io/chensnails/feedlore:3.0.5` | 镜像标签，设为 `latest` 跟随滚动升级 |
-| `PG_PASSWORD` | `feedlore` | 数据库密码，共享主机建议修改 |
-| `PG_DB` | `feedlore_v2` | 库名，升级时须沿用原值 |
-| `AUTH_BASE_URL` | 空 | 实际访问地址，反代改写 Host 时建议填写 |
-| `AUTH_SECURE_COOKIES` | `0` | 前面是 HTTPS 反代时设 `1` |
-| `ADMIN_PASS` | 空 | 替换初始管理员密码，留空则用 `Admin2026` |
-| `PROXY_URL` | 空 | 抓取与模型调用的 HTTP(S) 代理 |
-| `ALLOW_PRIVATE_HOSTS` | 空 | 允许访问内网地址（自建 FreshRSS、本机 Ollama 等）时设 `1` |
-| `MCP_ENABLED` | `1` | 设为 `0` 关闭 MCP 端点 |
-| `STRICT_BOOT` | 空 | 设 `1` 时结构迁移失败即拒绝启动 |
-| `LOG_LEVEL` | `info` | `trace` / `debug` / `info` / `warn` / `error` / `fatal` |
+| 变量                  | 默认值                              | 说明                                                      |
+| --------------------- | ----------------------------------- | --------------------------------------------------------- |
+| `HOST_PORT`           | `3210`                              | 对外映射端口                                              |
+| `V2_IMAGE`            | `ghcr.io/chensnails/feedlore:3.0.6` | 镜像标签，设为 `latest` 跟随滚动升级                      |
+| `PG_PASSWORD`         | `feedlore`                          | 数据库密码，共享主机建议修改                              |
+| `PG_DB`               | `feedlore_v2`                       | 库名，升级时须沿用原值                                    |
+| `AUTH_BASE_URL`       | 空                                  | 实际访问地址，反代改写 Host 时建议填写                    |
+| `AUTH_SECURE_COOKIES` | `0`                                 | 前面是 HTTPS 反代时设 `1`                                 |
+| `ADMIN_PASS`          | 空                                  | 替换初始管理员密码，留空则用 `Admin2026`                  |
+| `PROXY_URL`           | 空                                  | 抓取与模型调用的 HTTP(S) 代理                             |
+| `ALLOW_PRIVATE_HOSTS` | 空                                  | 允许访问内网地址（自建 FreshRSS、本机 Ollama 等）时设 `1` |
+| `MCP_ENABLED`         | `1`                                 | 设为 `0` 关闭 MCP 端点                                    |
+| `STRICT_BOOT`         | 空                                  | 设 `1` 时结构迁移失败即拒绝启动                           |
+| `LOG_LEVEL`           | `info`                              | `trace` / `debug` / `info` / `warn` / `error` / `fatal`   |
 
 逐项注释见 `.env.example`。这些变量也可以直接写进 compose 的 `environment`，效果等同。
 
@@ -127,7 +127,7 @@ corepack pnpm build
 ```bash
 cd feedlore
 curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml
-V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.5 docker compose up -d
+V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.6 docker compose up -d
 ```
 
 使用 Watchtower 或在「设置 → 关于」点「一键更新」的站点无需手动操作。升级不改动账号、
@@ -192,12 +192,12 @@ docker exec -it feedlore initial-password --reset
 
 ### 环境
 
-| 项目 | 要求 |
-| --- | --- |
-| Node.js | 22 或更高 |
-| pnpm | 通过 corepack 启用 |
+| 项目       | 要求                   |
+| ---------- | ---------------------- |
+| Node.js    | 22 或更高              |
+| pnpm       | 通过 corepack 启用     |
 | PostgreSQL | 18，或用 Docker 起一个 |
-| 端口 | 应用默认 `3210` |
+| 端口       | 应用默认 `3210`        |
 
 ### 启动
 
