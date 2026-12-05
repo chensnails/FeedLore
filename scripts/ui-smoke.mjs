@@ -523,6 +523,15 @@ try {
    * 但 bootstrap 里的启动分派（hash → switchView + 清 rd* 筛选）此前无 DOM 覆盖。 */
   const base = new URL(url).origin + new URL(url).pathname.replace(/\/$/, '');
   /* 条目级深链用前面展开第一条时记下的 hash（真实存在的 id），重载后应自动展开。 */
+  /* 深链断言要的是「新开页面直接进这个地址」。同文档切 hash 不会重载应用 ——
+   * 实测 Page.navigate 到仅 hash 不同的 URL 也不 reload（埋的 marker 仍在），
+   * 那样测到的是上一屏残留状态，断言会假通过 / 假失败。加一次性 query 强制真导航。 */
+  const deepUrl = (hash) => {
+    const u = new URL(base);
+    u.searchParams.set('_r', String(Date.now()));
+    u.hash = String(hash).replace(/^#/, '');
+    return u.toString();
+  };
   const deepCases = [
     [
       '#cards',
@@ -536,7 +545,7 @@ try {
     ],
   ];
   for (const [hash, label, ready] of deepCases) {
-    await send('Page.navigate', { url: base + hash });
+    await send('Page.navigate', { url: deepUrl(hash) });
     check(await ready(), `深链 ${hash} reload → ${label}渲染`);
     check(
       await waitFor(
@@ -550,7 +559,7 @@ try {
   /* 展开态 hash 为 #reader/art/<id>：重载后应自动展开该篇，且筛选被清空
    * （rdScope=all / rdQ='' 等由源码守卫钉住，这里断言可观察的后果：条目可见且已展开）。 */
   if (artHash && /^#reader\/art\/.+/.test(artHash)) {
-    await send('Page.navigate', { url: base + artHash });
+    await send('Page.navigate', { url: deepUrl(artHash) });
     check(
       await waitFor("document.querySelectorAll('#readerList .art-item').length > 0", 20000),
       '条目深链 reload → 文章列表加载',

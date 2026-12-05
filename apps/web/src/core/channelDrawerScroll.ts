@@ -75,9 +75,19 @@ export function restoreChannelDrawerScroll(variant: Variant): void {
   if (!side) return;
   const want = positions.get(variant) || 0;
 
-  const apply = () => {
+  const apply = (attempt = 0) => {
     if (!side.isConnected) return;
-    const max = Math.max(0, (side.scrollHeight || 0) - (side.clientHeight || 0));
+    const clientH = side.clientHeight || 0;
+    const scrollH = side.scrollHeight || 0;
+    /* 抽屉刚打开的那一帧可能还没参与布局（实测 clientHeight / scrollHeight 都是 0）：
+     * 这时候写 scrollTop 只会被夹成 0，把记住的位置也一并抹掉。等下一帧再恢复。 */
+    if (clientH <= 0 || scrollH <= 0) {
+      if (attempt < 3 && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => apply(attempt + 1));
+      }
+      return;
+    }
+    const max = Math.max(0, scrollH - clientH);
     if (want > 0) side.scrollTop = Math.min(want, max);
     const active = side.querySelector<HTMLElement>('.rd-ch.active');
     if (!active) return;
@@ -95,7 +105,7 @@ export function restoreChannelDrawerScroll(variant: Variant): void {
   };
 
   apply();
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(apply);
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => apply());
 }
 
 /** 测试用：读取某 variant 记住的位置（0 = 未记住）。 */
