@@ -1,5 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
 
+/* 触控目标下限 44px。Chromium 在 CI 上会把 44 的布局算成 43.99997（亚像素），
+ * 直接和 44 比会假失败；按 43.5 卡，语义仍是「不小于 44 的命中区」。 */
+const MIN_TAP = 43.5;
+
 type Rect = {
   left: number;
   top: number;
@@ -103,8 +107,8 @@ test('720px 文章页：触控展开正文、频道抽屉与底栏均在视口�
   expect(drawer.width).toBeLessThan(720);
   for (const selector of ['.reader-side-fold', '#readerSideClose', '.rd-ch-filter:visible']) {
     const target = await rect(page, selector);
-    expect(target.width, selector).toBeGreaterThanOrEqual(44);
-    expect(target.height, selector).toBeGreaterThanOrEqual(44);
+    expect(target.width, selector).toBeGreaterThanOrEqual(MIN_TAP);
+    expect(target.height, selector).toBeGreaterThanOrEqual(MIN_TAP);
   }
 
   await page.locator('#readerSideClose').tap();
@@ -134,8 +138,8 @@ test('720px 卡片页保持至少两列，详情层不溢出', async ({ page }) 
   expect(columns).toBeGreaterThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const copy = await rect(page, '.card-foot .btn-copy');
-  expect(copy.width).toBeGreaterThanOrEqual(44);
-  expect(copy.height).toBeGreaterThanOrEqual(44);
+  expect(copy.width).toBeGreaterThanOrEqual(MIN_TAP);
+  expect(copy.height).toBeGreaterThanOrEqual(MIN_TAP);
 
   await page.locator('#grid > .card .title-btn').first().tap();
   await expect(page.locator('.cd-modal')).toBeVisible();
@@ -268,8 +272,8 @@ test('844×390 粗指针横屏：复用移动抽屉与底栏，命中区不压�
   expect(drawer.width).toBeLessThanOrEqual(272);
   for (const selector of ['.reader-side-fold', '#readerSideClose', '.rd-ch-filter:visible']) {
     const target = await rect(page, selector);
-    expect(target.width, selector).toBeGreaterThanOrEqual(44);
-    expect(target.height, selector).toBeGreaterThanOrEqual(44);
+    expect(target.width, selector).toBeGreaterThanOrEqual(MIN_TAP);
+    expect(target.height, selector).toBeGreaterThanOrEqual(MIN_TAP);
   }
   await page.locator('#readerSideClose').tap();
   await expect(page.locator('body')).not.toHaveClass(/reader-drawer-open/);
