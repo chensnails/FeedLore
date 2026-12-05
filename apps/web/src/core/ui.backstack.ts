@@ -56,6 +56,11 @@ export function pushLayer(close: () => void): number {
   layers.push({ token, close });
   const write = () => {
     try {
+      /* 关浮层时的 history.back() 会让浏览器「恢复」上一条历史记录的滚动位置 ——
+       * 它连固定容器内部的滚动一起还原（实测：频道抽屉滚到 1344px，切频道收起后
+       * 位置被抹回 0，重新打开就回到顶部）。笺川的滚动全由自己管（置顶 / 抽屉记忆 /
+       * 篇内位置），关掉这条隐式恢复，避免它和我们的恢复互相覆盖。 */
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
       history.pushState({ ...(history.state || {}), fl: token }, '');
     } catch (_) {
       /* 沙箱 / 隐私模式禁写历史：退化成「返回照旧离开页面」，不影响浮层本身 */
