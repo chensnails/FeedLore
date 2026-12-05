@@ -9903,6 +9903,44 @@ const withEFP = (el, fn) => {
         sw.matchMedia = prevMq;
       }
     });
+    /* 关掉浮层与「马上又打开」常只隔几十毫秒（切频道后立刻开抽屉、关设置又点详情）。
+     * history.back() 是异步的：它还没落地就 pushState 压新条目，back 会把新条目弹掉并多关一层。
+     * 所以 back 未落地时把 push 排队到那发 popstate 之后，保证「先退后进」。
+     * ⚠️ jsdom 的 history.length 不会因 back 收缩，这里只认「当前条目指向哪一层」与「有没有误关」。 */
+    ta('移动端返回手势：关掉后立刻重开，先还历史再压，不错位也不误关', async () => {
+      const c2 = sw.__coreForTest;
+      const prevMq = sw.matchMedia;
+      sw.matchMedia = () => ({
+        matches: true,
+        media: '(pointer: coarse)',
+        addListener() {},
+        removeListener() {},
+        addEventListener() {},
+        removeEventListener() {},
+      });
+      const closed = [];
+      try {
+        // 上一条用例主动关闭时发出的 back 可能还在路上：先让它落地，基线才干净
+        await new Promise((r) => setTimeout(r, 40));
+        const a = c2.pushOverlay(() => closed.push('a'));
+        await new Promise((r) => setTimeout(r, 20));
+        if (c2.overlayLayerCount() !== 1)
+          throw new Error('打开浮层后栈里应有一层：' + c2.overlayLayerCount());
+        c2.releaseOverlay(a);
+        const b = c2.pushOverlay(() => closed.push('b'));
+        await new Promise((r) => setTimeout(r, 120));
+        if (closed.length)
+          throw new Error('关掉后立刻重开不该 back 出任何一层：' + closed.join(','));
+        if (c2.overlayLayerCount() !== 1)
+          throw new Error('重开后栈里应还只有一层：' + c2.overlayLayerCount());
+        c2.releaseOverlay(b); // 收尾：这一层还掉，别把历史条目留给后面的用例
+        await new Promise((r) => setTimeout(r, 40));
+        if (c2.overlayLayerCount() !== 0)
+          throw new Error('收尾后栈应清空：' + c2.overlayLayerCount());
+      } finally {
+        sw.matchMedia = prevMq;
+      }
+    });
     t('冒烟：fmtBadge 用 k / w 单位压缩，不封顶、不带 +', () => {
       const f = sw.__coreForTest.fmtBadge;
       const cases = [

@@ -23,6 +23,20 @@ const layers: Layer[] = [];
 let seq = 0;
 /** 我们自己调 history.back() 时置位：那一发 popstate 只用来清账 */
 let selfBack = 0;
+/** 已发出、还没等到对应 popstate 的 back 次数 */
+let awaitingBack = 0;
+/* 关浮层与「马上又打开」常只隔几十毫秒（切频道后立刻点菜单、关掉设置又点详情），
+ * 而 history.back() 是异步的：它还没落地就 pushState 压新条目，back 会把**新条目**
+ * 弹掉，历史指针错位；紧接着到达的 popstate 还会把刚打开的浮层又关一次。
+ * 所以 back 未落地时不开新条目，先把 push 排到这发 popstate 之后（60ms 兜底），
+ * 保证「先退后进」：历史长度不膨胀，也不会误关。 */
+let queuedPush: (() => void) | null = null;
+
+function flushQueuedPush() {
+  const fn = queuedPush;
+  queuedPush = null;
+  if (fn) fn();
+}
 
 /** 触屏 + 支持 History API 才压历史 */
 function enabled(): boolean {
@@ -40,11 +54,25 @@ export function pushLayer(close: () => void): number {
   const token = ++seq;
   if (!enabled()) return token;
   layers.push({ token, close });
-  try {
-    history.pushState({ ...(history.state || {}), fl: token }, '');
-  } catch (_) {
-    /* 沙箱 / 隐私模式禁写历史：退化成「返回照旧离开页面」，不影响浮层本身 */
+  const write = () => {
+    try {
+      history.pushState({ ...(history.state || {}), fl: token }, '');
+    } catch (_) {
+      /* 沙箱 / 隐私模式禁写历史：退化成「返回照旧离开页面」，不影响浮层本身 */
+    }
+  };
+  if (awaitingBack > 0) {
+    queuedPush = write;
+    // 兜底：某些环境 back 不产生 popstate（或那一发被别处消费），别让浮层的历史条目永远欠着
+    setTimeout(() => {
+      if (queuedPush === write) {
+        awaitingBack = 0;
+        flushQueuedPush();
+      }
+    }, 60);
+    return token;
   }
+  write();
   return token;
 }
 
@@ -59,16 +87,21 @@ export function releaseLayer(token: number) {
   // 再 back 会把下面那层误关掉（浮层嵌套极少，宁可留一条空记录）
   if (!top) return;
   selfBack += 1;
+  awaitingBack += 1;
   try {
     history.back();
   } catch (_) {
     selfBack -= 1;
+    awaitingBack -= 1;
+    flushQueuedPush();
   }
 }
 
 window.addEventListener('popstate', () => {
   if (selfBack > 0) {
     selfBack -= 1;
+    if (awaitingBack > 0) awaitingBack -= 1;
+    flushQueuedPush();
     return;
   }
   const top = layers.pop();
