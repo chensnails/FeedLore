@@ -117,6 +117,10 @@ export function readerSetGroup(g: string) {
   scrollReaderTop();
 }
 export function readerSetFeed(id: EntityId | null) {
+  // 切频道会重绘频道列表（React 重挂节点 → 浏览器把抽屉的 scrollTop 夹回 0），
+  // 紧接着收起抽屉时再 remember 就只剩 0 了。先在这一步记下真实位置，重开才能接着看。
+  if (typeof window !== 'undefined' && window.innerWidth <= 720)
+    rememberChannelDrawerScroll('reader');
   const next = id != null ? Number(id) : null;
   // 再次点击同一个频道 = 回到该频道最新信息（与卡片页一致）。
   // 此前这里对同频道直接 return，点第二下毫无反应 —— 与卡片页「再点一次回到最新」的行为不一致。

@@ -16,6 +16,7 @@ import type { EntityId, EntryFlagPatch, SortMode, ViewMode } from './types.ts';
 import * as U from './util.ts';
 import './drawer.ts'; // 侧滑抽屉手势（文章页 / 卡片页共用），依赖 reader 与 feeds 的 setter
 import * as AR from './autorefresh.ts';
+import { rememberChannelDrawerScroll } from './channelDrawerScroll.ts';
 // 移动端返回手势：浮层开合时借 / 还一条历史（模块内部自注册 popstate）
 import { layerCount, pushLayer, releaseLayer } from './ui.backstack.ts';
 import * as UI from './ui.ts';
@@ -142,6 +143,9 @@ export const core = {
     return p;
   },
   cardsFilterFeed: (v: EntityId | null) => {
+    // 同文章页：切频道会重绘频道列表，抽屉的 scrollTop 被夹回 0，先把真实位置记下来
+    if (typeof window !== 'undefined' && window.innerWidth <= 720)
+      rememberChannelDrawerScroll('cards');
     const next = v ? v : null;
     // 再点同一频道不重拉：侧栏 / 抽屉的 retap 会平滑回顶，重拉只会白闪骨架。
     // 频道 id 有 number / string 两种来源（标签条传 id、下拉传 String(id)），按串比。

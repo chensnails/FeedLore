@@ -49,13 +49,16 @@ export function revealScrollTop(
   return Math.max(0, Math.min(maxTop, target));
 }
 
-/** 关闭抽屉前记住当前滚动位置。顶部（0）不占记忆条目，下次打开就从头看。 */
+/** 关闭抽屉前记住当前滚动位置。
+ *  ⚠️ 读到的 0 不一定是「用户滚到了顶部」：切频道会重绘频道列表（React 重挂节点），
+ *  浏览器把 scrollTop 夹回 0，紧接着的关闭就读到 0 —— 这时把记忆删掉，重开就回顶了
+ *  （实测：滚到 1344 切频道，重开变成 0）。所以 0 不清除既有记忆；
+ *  想清空用 forget（换账号 / 列表整体重置）。 */
 export function rememberChannelDrawerScroll(variant: Variant): void {
   const side = document.getElementById(sideId(variant));
   if (!side) return;
   const top = Math.max(0, Number(side.scrollTop) || 0);
   if (top > 0) positions.set(variant, top);
-  else positions.delete(variant);
 }
 
 /** 清空记忆（换账号 / 列表整体重置时用；当前没有调用方，导出备查）。 */
