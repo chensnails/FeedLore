@@ -79,12 +79,11 @@ export function restoreChannelDrawerScroll(variant: Variant): void {
     if (!side.isConnected) return;
     const clientH = side.clientHeight || 0;
     const scrollH = side.scrollHeight || 0;
-    /* 抽屉刚打开的那一帧可能还没参与布局（实测 clientHeight / scrollHeight 都是 0）：
-     * 这时候写 scrollTop 只会被夹成 0，把记住的位置也一并抹掉。等下一帧再恢复。 */
+    /* 抽屉刚打开的那一帧可能还没参与布局（实测 clientHeight / scrollHeight 都是 0，
+     * 切频道触发重绘后尤其如此）：这时候写 scrollTop 只会被夹成 0，把记住的位置也一并抹掉。
+     * 等到布局真的出来再恢复 —— 用短定时器（React 提交 + 抽屉滑入常常晚于一两帧）。 */
     if (clientH <= 0 || scrollH <= 0) {
-      if (attempt < 3 && typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => apply(attempt + 1));
-      }
+      if (attempt < 10) setTimeout(() => apply(attempt + 1), 50);
       return;
     }
     const max = Math.max(0, scrollH - clientH);
