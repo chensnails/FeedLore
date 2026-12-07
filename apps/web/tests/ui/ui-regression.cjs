@@ -5409,8 +5409,10 @@ const withEFP = (el, fn) => {
     const box = document.querySelector('.about-manual');
     if (!box) throw new Error('缺少手动升级说明');
     const cmd = box.querySelector('.about-cmd');
-    if (!cmd || cmd.textContent.indexOf('docker compose up -d') < 0)
-      throw new Error('缺少手动升级命令: ' + (cmd ? cmd.textContent : '无'));
+    if (!cmd || cmd.textContent.indexOf('docker compose up -d --remove-orphans') < 0)
+      throw new Error(
+        '缺少手动升级命令（需带 --remove-orphans）: ' + (cmd ? cmd.textContent : '无'),
+      );
     if (cmd.textContent.indexOf('ghcr.io/chensnails/feedlore:') < 0)
       throw new Error('命令缺少镜像地址: ' + cmd.textContent);
   });

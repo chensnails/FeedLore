@@ -50,7 +50,8 @@ export function AboutPane() {
     versionQuery.data?.updateEnabled === undefined ? null : !!versionQuery.data.updateEnabled;
   // 手动升级命令里的版本号：检测到新版就用真实版本，否则留占位
   const cmdVersion = result?.kind === 'upd' ? result.latest : '最新版本';
-  const manualCmd = `V2_IMAGE=ghcr.io/chensnails/feedlore:${cmdVersion} docker compose up -d`;
+  // 手动升级命令：带上 --remove-orphans，旧的 watchtower 容器才不会以孤儿身份留在机器上
+  const manualCmd = `V2_IMAGE=ghcr.io/chensnails/feedlore:${cmdVersion} docker compose up -d --remove-orphans`;
 
   const check = async () => {
     setChecking(true);
@@ -167,7 +168,7 @@ export function AboutPane() {
         <div className="about-manual">
           <p className="about-manual-tip">
             本部署不含自动更新组件，也没有接入更新通道，因此不显示「一键更新」。升级请在 compose
-            文件所在目录手动执行：
+            文件所在目录手动执行（末尾的 --remove-orphans 用来清掉旧版残留的 watchtower 容器）：
           </p>
           <pre className="about-cmd">{manualCmd}</pre>
         </div>

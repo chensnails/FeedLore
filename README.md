@@ -127,18 +127,16 @@ corepack pnpm build
 ```bash
 cd feedlore
 curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml
-V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.7 docker compose up -d
+V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.7 docker compose up -d --remove-orphans
 ```
 
 发布版 compose 里没有 Watchtower 之类的自动更新组件，容器不会自己检查或拉取镜像；
 要不要升级完全由你决定。「设置 → 关于 → 检查更新」只在你点击时查一次 GitHub 上的
 最新 Release，不产生后台请求。
 
-从 3.0.6 及更早的三容器版本（带 `feedlore-watchtower`）切过来时，旧容器会残留，用：
-
-```bash
-docker compose up -d --remove-orphans
-```
+`--remove-orphans` 是给 3.0.6 及更早的**三容器**版本准备的：那些部署里还有
+`feedlore-watchtower`，新 compose 里没有这个服务，不加这个参数它会以孤儿容器身份
+留在机器上继续每 5 分钟轮询一次镜像。全新安装带上也无害。
 
 想让「一键更新」按钮可用，在 `.env` 里填自己的更新通道（自建更新器、CI webhook，
 或另行部署的 Watchtower 的 `/v1/update`）：

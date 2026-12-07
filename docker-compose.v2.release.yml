@@ -18,8 +18,10 @@
 # 忘记密码：docker exec -it feedlore initial-password --reset
 #
 # 升级到新版：本文件不含任何自动更新组件，容器不会自己漂移。
-# 改 V2_IMAGE 后 `docker compose up -d` 即可；「设置 → 关于 → 检查更新」只查版本，
-# 不会触发任何后台请求。想让「一键更新」按钮可用，见下方 UPDATE_WEBHOOK_URL 说明。
+# 改 V2_IMAGE 后 `docker compose up -d --remove-orphans` 即可（--remove-orphans 用来清掉
+# 3.0.6 及更早三容器部署里残留的 feedlore-watchtower；全新安装带上也无害）。
+# 「设置 → 关于 → 检查更新」只查版本，不会触发任何后台请求。想看「一键更新」按钮，
+# 见下方 UPDATE_WEBHOOK_URL 说明。
 # 结构迁移由 app 启动自举完成（幂等），失败只告警不阻断；无 DDL 权限的外部库
 # 需手工 `pnpm --filter @feedlore/db migrate`。
 #
