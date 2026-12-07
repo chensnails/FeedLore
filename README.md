@@ -27,7 +27,7 @@
 - 响应式：桌面与移动端同一套界面，底栏随滚动收起
 - 深链：`#reader/art/<id>`、`#cards` 可直接定位到具体文章或视图
 - PostgreSQL 存储，结构迁移在启动时自动完成
-- 一条命令部署：Docker Compose 拉起应用、PostgreSQL 与 Watchtower
+- 一条命令部署：Docker Compose 拉起应用与 PostgreSQL，不含任何自动更新组件
 
 ## Usage
 
@@ -45,7 +45,7 @@ Docker 是最快的上手方式。镜像同时提供 `amd64` 与 `arm64`，compo
 ```bash
 mkdir -p feedlore && cd feedlore
 curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml
-V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.6 docker compose up -d
+V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.7 docker compose up -d
 ```
 
 国内网络把 compose 下载地址换成 gh-proxy，镜像换成南京大学镜像站：
@@ -53,10 +53,10 @@ V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.6 docker compose up -d
 ```bash
 mkdir -p feedlore && cd feedlore
 curl -fsSL -o docker-compose.yml 'https://gh-proxy.org/https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml'
-V2_IMAGE=ghcr.nju.edu.cn/chensnails/feedlore:3.0.6 docker compose up -d
+V2_IMAGE=ghcr.nju.edu.cn/chensnails/feedlore:3.0.7 docker compose up -d
 ```
 
-三个容器（`feedlore`、`feedlore-db`、`feedlore-watchtower`）起来后，浏览器打开
+两个容器（`feedlore`、`feedlore-db`）起来后，浏览器打开
 `http://<主机地址>:3210`，用 `admin` / `Admin2026` 登录。**首次登录必须先改密码**，
 未修改前除改密接口外一律返回 403。
 
@@ -91,7 +91,7 @@ corepack pnpm build
 | 变量                  | 默认值                              | 说明                                                      |
 | --------------------- | ----------------------------------- | --------------------------------------------------------- |
 | `HOST_PORT`           | `3210`                              | 对外映射端口                                              |
-| `V2_IMAGE`            | `ghcr.io/chensnails/feedlore:3.0.6` | 镜像标签，设为 `latest` 跟随滚动升级                      |
+| `V2_IMAGE`            | `ghcr.io/chensnails/feedlore:3.0.7` | 镜像标签；换版本就升级，容器不会自己漂移                  |
 | `PG_PASSWORD`         | `feedlore`                          | 数据库密码，共享主机建议修改                              |
 | `PG_DB`               | `feedlore_v2`                       | 库名，升级时须沿用原值                                    |
 | `AUTH_BASE_URL`       | 空                                  | 实际访问地址，反代改写 Host 时建议填写                    |
@@ -127,11 +127,29 @@ corepack pnpm build
 ```bash
 cd feedlore
 curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml
-V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.6 docker compose up -d
+V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.7 docker compose up -d
 ```
 
-使用 Watchtower 或在「设置 → 关于」点「一键更新」的站点无需手动操作。升级不改动账号、
-密码与数据，结构迁移在启动时自动完成。
+发布版 compose 里没有 Watchtower 之类的自动更新组件，容器不会自己检查或拉取镜像；
+要不要升级完全由你决定。「设置 → 关于 → 检查更新」只在你点击时查一次 GitHub 上的
+最新 Release，不产生后台请求。
+
+从 3.0.6 及更早的三容器版本（带 `feedlore-watchtower`）切过来时，旧容器会残留，用：
+
+```bash
+docker compose up -d --remove-orphans
+```
+
+想让「一键更新」按钮可用，在 `.env` 里填自己的更新通道（自建更新器、CI webhook，
+或另行部署的 Watchtower 的 `/v1/update`）：
+
+```bash
+UPDATE_WEBHOOK_URL=http://watchtower:8080/v1/update
+UPDATE_WEBHOOK_TOKEN=<你的令牌>
+```
+
+两项都填才会出现按钮；留空则只显示上面那条手动升级命令。升级不改动账号、密码与数据，
+结构迁移在启动时自动完成。
 
 ### 备份
 

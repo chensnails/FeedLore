@@ -5538,6 +5538,16 @@ textarea:focus-visible { outline: none; }
 .about-check { margin-bottom:var(--sp-4); }
 .about-body > .test-result { margin-bottom:var(--sp-4); }
 .about-note { margin:0; font-size: var(--fs-xs); color: var(--text-faint); line-height: 1.7; }
+/* 未接入更新通道时的「手动升级」说明（含可复制的 compose 命令） */
+.about-manual { margin:0 0 var(--sp-4); }
+.about-manual-tip { margin:0 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-faint); line-height: 1.7; }
+.about-cmd {
+  margin:0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--panel-2); color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-sm); line-height: 1.6; white-space: pre-wrap; word-break: break-all;
+  -webkit-user-select: all; user-select: all;
+}
 /* 「有新版本」用主色调高亮，和绿色（已最新）／红色（失败）区分 */
 .test-result.upd { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--text); }
 .test-result.upd b { font-variant-numeric: tabular-nums; }

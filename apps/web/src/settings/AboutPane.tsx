@@ -1,8 +1,9 @@
 /* 设置弹层「关于」面板（原 index.html 内联 DOM + app.js 绑定迁移至此）。
  * 行为与旧实现等价：进入面板拉一次 /api/version，检查更新 POST /api/version/check，
  * 三态结果（upd / ok / err）复用旧 test-result 类名，样式零改动。
- * 新增「一键更新」（POST /api/update → watchtower 拉镜像重启，仅管理员）：
- * 触发后轮询 /api/version 直到版本号变化（请求失败视为容器重启中），完成后刷新。 */
+ * 检测**只在用户点击时**发生，后台不会自动请求（服务端另有 10 分钟 TTL 缓存）。
+ * 「一键更新」（POST /api/update，仅管理员）走部署者自选的更新通道：
+ * 未配置 UPDATE_WEBHOOK_URL/TOKEN 时按钮不出现，只显示手动升级命令。 */
 
 import { core } from '@core';
 import { useQuery } from '@tanstack/react-query';
@@ -23,7 +24,7 @@ export function AboutPane() {
   const [result, setResult] = useState<CheckResult | null>(null);
   const isAdmin = S().isAdmin ? S().isAdmin() : false;
   const [checking, setChecking] = useState(false);
-  const [updating, setUpdating] = useState(false); // 一键更新：已触发，等 watchtower 拉镜像重启
+  const [updating, setUpdating] = useState(false); // 一键更新：已触发，等更新通道拉镜像重启
 
   // 进入「关于」页拉一次版本号（旧 loadAboutPage 的迁移）；
   // 面板随 tab 切换挂载/卸载，每次进入都会重新拉取，与旧行为一致。
@@ -44,9 +45,12 @@ export function AboutPane() {
     : versionQuery.data
       ? 'v' + (versionQuery.data.version || '—')
       : '读取中…';
-  // 是否接入一键更新通道（镜像+watchtower）：随版本数据派生，null=尚未知
+  // 是否接入更新通道（部署者填了 UPDATE_WEBHOOK_URL/TOKEN 才有）：随版本数据派生，null=尚未知
   const updateEnabled =
     versionQuery.data?.updateEnabled === undefined ? null : !!versionQuery.data.updateEnabled;
+  // 手动升级命令里的版本号：检测到新版就用真实版本，否则留占位
+  const cmdVersion = result?.kind === 'upd' ? result.latest : '最新版本';
+  const manualCmd = `V2_IMAGE=ghcr.io/chensnails/feedlore:${cmdVersion} docker compose up -d`;
 
   const check = async () => {
     setChecking(true);
@@ -72,7 +76,7 @@ export function AboutPane() {
     }
   };
 
-  /* 一键更新：触发 watchtower 立即检查 → 拉新镜像 → 重启容器。
+  /* 一键更新：把请求转发给部署者配置的更新通道（自建更新器 / CI webhook / 独立 Watchtower）。
    * 轮询 /api/version 直至版本号变化；期间请求失败 = 容器正在重启，继续等。 */
   const doUpdate = async () => {
     const ok = await S().confirm({
@@ -160,10 +164,13 @@ export function AboutPane() {
         </button>
       </div>
       {isAdmin && updateEnabled === false && (
-        <p className="about-note">
-          当前部署未接入一键更新通道（仅镜像模式 + Watchtower
-          支持）。检测到新版本时，请手动更新部署。
-        </p>
+        <div className="about-manual">
+          <p className="about-manual-tip">
+            本部署不含自动更新组件，也没有接入更新通道，因此不显示「一键更新」。升级请在 compose
+            文件所在目录手动执行：
+          </p>
+          <pre className="about-cmd">{manualCmd}</pre>
+        </div>
       )}
       {result && result.kind === 'upd' && (
         <div className="test-result show upd" role="status">
@@ -204,7 +211,8 @@ export function AboutPane() {
         </div>
       )}
       <p className="about-note">
-        版本检测会向 GitHub 查询最新的 Release / Tag（结果缓存 10 分钟，不会频繁请求）。
+        版本检测只在你点击「检查更新」时向 GitHub 查询最新 Release / Tag（结果缓存 10
+        分钟），不会在后台自动请求，也不会自行拉取镜像。
       </p>
     </div>
   );

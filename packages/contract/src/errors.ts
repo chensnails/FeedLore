@@ -282,7 +282,7 @@ export const API_ERROR_DEFAULTS = {
   E_WEBHOOK_URL_UNREACHABLE: { status: 400, message: 'Webhook URL is not reachable' },
   E_UPDATE_CHANNEL_UNSET: {
     status: 501,
-    message: 'No update channel configured (UPDATE_WEBHOOK_URL / UPDATE_WEBHOOK_TOKEN)',
+    message: 'One-click update is disabled: no update channel configured',
   },
   E_UPDATE_CHANNEL_URL_BAD: {
     status: 400,

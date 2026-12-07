@@ -3,9 +3,8 @@ name: Release
 # 2.x 发布：构建双架构镜像推 ghcr.io/chensnails/feedlore，并自动创建 GitHub Release。
 # 发版 = git tag -a vX.Y.Z && git push origin --tags。
 #
-# 镜像通道：ghcr.io/chensnails/feedlore。latest 是滚动通道，Watchtower 自动升级
-# 与设置页「一键更新」都跟它走；想钉死版本就把 compose 里的 image 写成
-# feedlore:<版本号>。
+# 镜像通道：ghcr.io/chensnails/feedlore。latest 是「最新正式版」的指针，方便脚本与
+# 第三方更新器取用；发布版 compose 不含自动更新组件，站点不会自己漂移。
 #
 # main 是唯一主线，版本历史靠 tag 保留；发布只认 2.x tag，旧主线 tag 会被 gate 拒绝。
 #
@@ -26,8 +25,8 @@ name: Release
 # 两个 build job 各自 push-by-digest，最后由 merge job 合并 manifest 清单。
 #
 # 镜像标签约定：**formal = 版本号 + latest，prerelease = 只有版本号**。
-# latest 是滚动通道（watchtower 自动升级 + 设置页「一键更新」都跟它走）；
-# 想要钉死版本的用户把 compose 里的 image 写成 feedlore:<版本号> 即可。
+# latest 只是「最新正式版」指针（自建更新器 / CI 可用它判断）；
+# 部署时建议把 compose 里的 image 写成 feedlore:<版本号>。
 
 on:
   push:
@@ -234,8 +233,8 @@ jobs:
           echo "merging:$refs"
 
           # 版本号标签人人都有；latest 只给「正式版且不比现有最新版旧」的一版。
-          # latest 是滚动通道：存量站点的 watchtower 盯的就是它，把 latest
-          # 移过来 = 这些站点自动升级到本版，无需改任何配置。
+          # latest 指向最新正式版：自建更新器 / 第三方工具可以靠它判断，
+          # 但发布版 compose 不会自己拉取，站点不会被无声升级。
           docker buildx imagetools create $refs --tag "${{ env.REGISTRY_IMAGE }}:$VERSION"
           if [[ "$PUBLISH" == "true" && "${{ needs.gate.outputs.latest }}" == "true" ]]; then
             docker buildx imagetools create $refs --tag "${{ env.REGISTRY_IMAGE }}:latest"
@@ -264,8 +263,8 @@ jobs:
 
           本版移除了旧 compose 里的 `upgrade` 一次性容器和旧升级命令。
           **手动部署的老站点必须先重新下载最新启动文件，再启动**：沿用旧文件直接 `up -d`
-          会调用已删除的命令，把 app 挡在启动之前。已跟随 `latest` 的 Watchtower 站点
-          与用「设置 → 关于 → 一键更新」的站点不受影响。
+          会调用已删除的命令，把 app 挡在启动之前。用「设置 → 关于 → 一键更新」的站点
+          （已自配更新通道）不受影响。
 
           海外：
           ```bash
@@ -287,8 +286,10 @@ jobs:
 
           ## 之后怎么更新
 
-          `latest` 是滚动通道：Watchtower 自动升级照旧；也可以在「设置 → 关于」里点「一键更新」。
-          想钉死版本就把 compose 里的 image 写成 `feedlore:<版本号>`。
+          发布版 compose 不含自动更新组件，容器不会自己检查或拉镜像，升级由你决定。
+          想用「一键更新」按钮，就在 `.env` 里配 `UPDATE_WEBHOOK_URL` / `UPDATE_WEBHOOK_TOKEN`
+          指向自己的更新通道；不配则只用 `V2_IMAGE=... docker compose up -d`。
+          从三容器旧版切过来请加 `--remove-orphans`。
           EOT
           )
           if gh release view "$TAG" >/dev/null 2>&1; then

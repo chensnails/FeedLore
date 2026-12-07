@@ -107,7 +107,7 @@ const CN: Record<KnownErrorCode, string | ((p: ApiErrorParams) => string)> = {
   E_EXPLORE_EMPTY_QUESTION: '请先输入想问的问题',
 
   E_WEBHOOK_URL_UNREACHABLE: 'Webhook 地址不可用',
-  E_UPDATE_CHANNEL_UNSET: '未配置更新通道（UPDATE_WEBHOOK_URL / UPDATE_WEBHOOK_TOKEN）',
+  E_UPDATE_CHANNEL_UNSET: '一键更新未启用：当前部署没有配置更新通道',
   E_UPDATE_CHANNEL_URL_BAD: '更新通道地址协议非法',
   E_UPDATE_TRIGGER_FAILED: '触发更新失败',
   E_UPDATE_NO_RELEASE: 'GitHub 上还没有任何发布',

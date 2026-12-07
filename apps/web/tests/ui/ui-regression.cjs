@@ -5396,7 +5396,7 @@ const withEFP = (el, fn) => {
   });
   w.feedlore.apiFetch = apiFetchFull;
 
-  // 源码部署（无 Watchtower）：一键更新按钮不应出现，且应给出手动更新提示（Issue 修复）
+  // 未接入更新通道（默认部署，不含自动更新组件）：按钮不出现，改给手动升级命令
   versionResponse = { ok: true, version: '1.2.0', updateEnabled: false };
   clickTab('数据源');
   await sleep(40);
@@ -5404,11 +5404,15 @@ const withEFP = (el, fn) => {
   await sleep(80);
   document.querySelector('#aboutCheckBtn').click();
   await sleep(80);
-  t('源码模式：无「一键更新」按钮 + 提示手动更新', () => {
-    if (document.querySelector('#aboutUpdateBtn')) throw new Error('源码模式不应出现更新按钮');
-    const note = document.querySelector('.about-note');
-    if (!note || note.textContent.indexOf('未接入一键更新') < 0)
-      throw new Error('缺少源码模式提示: ' + (note ? note.textContent : '无'));
+  t('未接入更新通道：无「一键更新」按钮 + 给出手动升级命令', () => {
+    if (document.querySelector('#aboutUpdateBtn')) throw new Error('未接入通道不应出现更新按钮');
+    const box = document.querySelector('.about-manual');
+    if (!box) throw new Error('缺少手动升级说明');
+    const cmd = box.querySelector('.about-cmd');
+    if (!cmd || cmd.textContent.indexOf('docker compose up -d') < 0)
+      throw new Error('缺少手动升级命令: ' + (cmd ? cmd.textContent : '无'));
+    if (cmd.textContent.indexOf('ghcr.io/chensnails/feedlore:') < 0)
+      throw new Error('命令缺少镜像地址: ' + cmd.textContent);
   });
   versionResponse = { ok: true, version: '1.2.0', updateEnabled: true };
 

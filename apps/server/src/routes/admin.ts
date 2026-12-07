@@ -578,7 +578,7 @@ export function adminVersionRoutes(_db: Db | null, auth: AuthInstance | null) {
           return apiError(c, 'E_UPDATE_CHANNEL_UNSET');
         }
 
-        // ⚠️ 这里**刻意不用 safeFetch**：watchtower 基本都跑在同一台机器的内网网络里
+        // ⚠️ 这里**刻意不用 safeFetch**：更新通道基本都跑在同一台机器的内网网络里
         // （如 http://watchtower:8080），过内网判定会被一律 400，一键更新直接失效。
         // 这个地址来自**部署者写的环境变量**，不是用户输入，不构成 SSRF 面。
         const u = new URL(hookUrl);
@@ -593,8 +593,8 @@ export function adminVersionRoutes(_db: Db | null, auth: AuthInstance | null) {
             body: '{}',
             signal: AbortSignal.timeout(15_000),
           });
-          if (!resp.ok) throw new Error(`watchtower HTTP ${resp.status}`);
-          log.info('[update] watchtower update triggered');
+          if (!resp.ok) throw new Error(`update channel HTTP ${resp.status}`);
+          log.info('[update] external update channel triggered');
           return c.json(assertResponse(authSpec.update.response, { ok: true }, 'POST /api/update'));
         } catch (e) {
           return apiError(c, 'E_UPDATE_TRIGGER_FAILED', { detail: (e as Error)?.message ?? e });

@@ -3,7 +3,7 @@ name: CI
 # 单一主线 main（2.x monorepo：pnpm + turbo），只做检查与本地镜像构建，
 # **不推任何 registry**。
 #
-# ⚠️ 镜像只由 release.yml 在打 tag 时推送：latest 是所有站点 Watchtower 的触发点，
+# ⚠️ 镜像只由 release.yml 在打 tag 时推送：latest 是「最新正式版」指针，别被 CI 覆盖，
 #    在这里推一次就等于把线上换成未发布的代码。
 on:
   push:

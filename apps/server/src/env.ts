@@ -127,7 +127,9 @@ export const getImgWebpQuality = (): string | undefined => process.env.IMG_WEBP_
 
 /** GitHub 更新检查的可选 token（提高 rate limit）。 */
 export const getGithubToken = (): string => process.env.GITHUB_TOKEN?.trim() ?? '';
-/** 一键更新的 webhook 目标与令牌（两个都配才启用）。 */
+/** 一键更新的可选通道：外部更新器（CI webhook / 自建脚本 / 另行部署的 Watchtower）的地址与令牌。
+ *  两个都配才在「设置 → 关于」里暴露按钮；默认都空 = 不给一键更新，只提示手动升级命令。
+ *  镜像本身不内置任何自动更新组件，不会主动检测或拉取。 */
 export const getUpdateWebhookUrl = (): string => process.env.UPDATE_WEBHOOK_URL ?? '';
 export const getUpdateWebhookToken = (): string => process.env.UPDATE_WEBHOOK_TOKEN ?? '';
 

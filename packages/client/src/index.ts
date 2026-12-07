@@ -328,7 +328,7 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
         return unwrap(res, authEndpoints.versionCheck.response, 'POST /api/version/check');
       },
 
-      /** 一键更新（镜像模式，POST watchtower）。未配置更新通道返回 501。 */
+      /** 一键更新（POST 部署者配置的更新通道）。未配置通道返回 501。 */
       async update(): Promise<{ ok: boolean }> {
         const res = await raw.api.update.$post();
         return unwrap(res, OkSchema, 'POST /api/update');

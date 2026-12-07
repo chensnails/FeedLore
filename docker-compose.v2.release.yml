@@ -3,23 +3,23 @@
 # 用法（存成默认名 docker-compose.yml，之后不用再写 -f）：
 #   mkdir -p feedlore && cd feedlore
 #   curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml
-#   V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.6 docker compose up -d
-#   docker compose ps                      # 三个容器都 up / healthy 即部署完成
+#   V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.7 docker compose up -d
+#   docker compose ps                      # 两个容器都 up / healthy 即部署完成
 #
 # 国内：compose 走 https://gh-proxy.org/https://raw.githubusercontent.com/...
 #      镜像换成 ghcr.nju.edu.cn/chensnails/feedlore:<版本>，同样不需要手动 pull + tag。
 #
-# 零配置：不需要 .env。数据库密码、更新令牌都有仅在容器网络内使用的默认值；
-# 共享主机/多容器环境建议覆盖 PG_PASSWORD 与 WATCHTOWER_HTTP_API_TOKEN。
+# 零配置：不需要 .env。数据库密码有仅在容器网络内使用的默认值；
+# 共享主机/多容器环境建议覆盖 PG_PASSWORD。
 # 库名统一 feedlore_v2：全新安装由 postgres 直接建该库，老站点的既有卷原样沿用
 # （POSTGRES_DB 只在空数据目录初始化时生效，改不动已有库）。
 # 空站点首次启动自动建管理员：初始密码固定为 Admin2026，登录后**必须先改密**
 # 才能使用其他功能（服务端强制）；升级部署不会动已有账号的密码，也不要求改密。
 # 忘记密码：docker exec -it feedlore initial-password --reset
 #
-# 升级到新版：默认镜像钉版本号（ghcr.io/chensnails/feedlore:3.0.6），不自己漂移；
-# 改 V2_IMAGE 后 up -d。想跟 latest 滚动就设为 ghcr.io/chensnails/feedlore:latest，
-# app 带 watchtower 标签，Watchtower / 设置页「一键更新」会自动重建。
+# 升级到新版：本文件不含任何自动更新组件，容器不会自己漂移。
+# 改 V2_IMAGE 后 `docker compose up -d` 即可；「设置 → 关于 → 检查更新」只查版本，
+# 不会触发任何后台请求。想让「一键更新」按钮可用，见下方 UPDATE_WEBHOOK_URL 说明。
 # 结构迁移由 app 启动自举完成（幂等），失败只告警不阻断；无 DDL 权限的外部库
 # 需手工 `pnpm --filter @feedlore/db migrate`。
 #
@@ -68,7 +68,7 @@ services:
   # 应用：db 健康即启动；结构迁移由 app 启动自举完成（幂等）
   # ---------------------------------------------------------------
   app:
-    image: ${V2_IMAGE:-ghcr.io/chensnails/feedlore:3.0.6}
+    image: ${V2_IMAGE:-ghcr.io/chensnails/feedlore:3.0.7}
     container_name: feedlore
     restart: unless-stopped
     depends_on:
@@ -114,9 +114,12 @@ services:
       LOG_LEVEL: "${LOG_LEVEL:-info}"
       LOG_PRETTY: "${LOG_PRETTY:-}"
 
-      # ---- 设置页「一键更新」：转发给同项目的 watchtower ----
-      UPDATE_WEBHOOK_URL: http://watchtower:8080/v1/update
-      UPDATE_WEBHOOK_TOKEN: ${WATCHTOWER_HTTP_API_TOKEN:-feedlore-update}
+      # ---- 设置页「一键更新」（可选，默认关闭）----
+      # 本文件不再内置 Watchtower。想保留「一键更新」按钮，就把自己的更新通道
+      # 地址与令牌填进 .env（自建更新器、CI webhook，或另行部署的 Watchtower
+      # 的 /v1/update）；两项任一为空时按钮不出现，只提示手动升级命令。
+      UPDATE_WEBHOOK_URL: ${UPDATE_WEBHOOK_URL:-}
+      UPDATE_WEBHOOK_TOKEN: ${UPDATE_WEBHOOK_TOKEN:-}
 
       # ---- 采集默认值（仅新库首次落库时生效；迁移过的站点以 settings.source 为准）----
       REFRESH_MINUTES: ${REFRESH_MINUTES:-30}
@@ -126,41 +129,10 @@ services:
       PROXY_URL: ${PROXY_URL:-}
     ports:
       - "${HOST_PORT:-3210}:3000"
-    labels:
-      # 默认镜像钉的是版本号，Watchtower 拉到同一 tag 不会产生变化；
-      # 把 V2_IMAGE 改成 ghcr.io/chensnails/feedlore:latest 才会滚动升级。
-      # 「设置 → 关于 → 一键更新」也依赖这个标签。
-      com.centurylinklabs.watchtower.enable: "true"
     networks:
       - feedlore
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  # ---------------------------------------------------------------
-  # Watchtower：只更新带 enable 标签的容器，即本文件里的 app。
-  # ---------------------------------------------------------------
-  watchtower:
-    image: containrrr/watchtower:1.7.1
-    container_name: feedlore-watchtower
-    restart: unless-stopped
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    environment:
-      TZ: Asia/Shanghai
-      WATCHTOWER_LABEL_ENABLE: "true"
-      DOCKER_API_VERSION: "1.44"
-      WATCHTOWER_POLL_INTERVAL: "300"
-      WATCHTOWER_CLEANUP: "true"
-      WATCHTOWER_HTTP_API_UPDATE: "true"
-      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"
-      WATCHTOWER_HTTP_API_TOKEN: ${WATCHTOWER_HTTP_API_TOKEN:-feedlore-update}
-    networks:
-      - feedlore
     logging:
       driver: json-file
       options:

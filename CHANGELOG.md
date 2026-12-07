@@ -2,6 +2,36 @@
 
 本文件记录各版本的用户可见变化与部署相关变更。
 
+## 3.0.7 — 2026-12-08
+
+> **升级必读**：3.0.6 → 3.0.7 不含数据库迁移、不改写业务数据，但**发布版 compose 少了
+> `watchtower` 服务**。从旧版升级必须用下面的新命令（带 `--remove-orphans`），否则旧的
+> `feedlore-watchtower` 容器会留在机器上继续每 5 分钟轮询一次镜像。
+
+### 变更
+
+- **移除自动更新组件**：发布版 compose 只剩 `app` 与 `db` 两个服务，不再内置 Watchtower。
+  容器不会主动检查版本、也不会自己拉镜像。此前每个站点每天要往镜像仓库发几百次
+  manifest 请求（每 300 秒一轮，两台机器就是 500+），这些请求在镜像下载统计里看起来像
+  「有测试没停」，实际全是自己的心跳，现已清零。
+- **一键更新改为可选**：`POST /api/update` 与「关于」页的按钮都保留，但只有部署者自己配了
+  `UPDATE_WEBHOOK_URL` / `UPDATE_WEBHOOK_TOKEN`（自建更新器、CI webhook，或另行部署的
+  Watchtower）才会出现。没配时面板直接给出一条可复制的手动升级命令。
+- **「检查更新」明确为纯手动**：只有点按钮才向 GitHub 查一次最新 Release（结果缓存 10 分钟），
+  不点就永远不出网。
+
+### 升级
+
+```bash
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml
+V2_IMAGE=ghcr.io/chensnails/feedlore:3.0.7 docker compose up -d --remove-orphans
+```
+
+### 移除
+
+- `.env` 里的 `WATCHTOWER_HTTP_API_TOKEN` 不再被使用（留着无害，可删）。想继续一键更新的
+  站点改配 `UPDATE_WEBHOOK_URL` / `UPDATE_WEBHOOK_TOKEN`。
+
 ## 3.0.6 — 2026-12-05
 
 > **升级必读**：3.0.5 → 3.0.6 不含数据库迁移，不改写任何业务数据。直接替换镜像重启即可。
