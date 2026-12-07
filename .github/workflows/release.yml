@@ -261,20 +261,20 @@ jobs:
 
           ## 手动升级必读
 
-          本版移除了旧 compose 里的 `upgrade` 一次性容器和旧升级命令。
-          **手动部署的老站点必须先重新下载最新启动文件，再启动**：沿用旧文件直接 `up -d`
-          会调用已删除的命令，把 app 挡在启动之前。用「设置 → 关于 → 一键更新」的站点
-          （已自配更新通道）不受影响。
+          发布版 compose 从「db / app / watchtower 三容器」变成「db / app 两容器」。
+          **必须重新下载最新启动文件，并加 `--remove-orphans`**：沿用旧文件会继续跑
+          `feedlore-watchtower`（每 5 分钟轮询镜像）；不加 `--remove-orphans` 则旧容器
+          会以 orphan 身份留在机器上。
 
           海外：
           ```bash
           curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml
-          V2_IMAGE=ghcr.io/chensnails/feedlore:${{ steps.merge.outputs.version }} docker compose up -d
+          V2_IMAGE=ghcr.io/chensnails/feedlore:${{ steps.merge.outputs.version }} docker compose up -d --remove-orphans
           ```
           国内（compose 走 gh-proxy，镜像走南大镜像站）：
           ```bash
           curl -fsSL -o docker-compose.yml 'https://gh-proxy.org/https://raw.githubusercontent.com/chensnails/FeedLore/main/docker-compose.v2.release.yml'
-          V2_IMAGE=ghcr.nju.edu.cn/chensnails/feedlore:${{ steps.merge.outputs.version }} docker compose up -d
+          V2_IMAGE=ghcr.nju.edu.cn/chensnails/feedlore:${{ steps.merge.outputs.version }} docker compose up -d --remove-orphans
           ```
           数据与账号不变，老账号不会被要求改密。
 
