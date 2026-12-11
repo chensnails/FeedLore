@@ -455,6 +455,21 @@ export function SettingsModal() {
               placeholder="搜索设置"
               aria-label="搜索设置分区"
               onChange={/** @param {*} [ev] */ (ev) => setQuery(ev.target.value)}
+              onKeyDown={(ev) => {
+                if (ev.key === 'Enter' && query && matchedNames[0]) {
+                  ev.preventDefault();
+                  void selectTab(matchedNames[0]);
+                } else if (ev.key === 'ArrowDown' && matchedNames[0]) {
+                  ev.preventDefault();
+                  modalRef.current
+                    ?.querySelector<HTMLElement>('.tab[data-tab="' + matchedNames[0] + '"]')
+                    ?.focus();
+                } else if (ev.key === 'Escape' && query) {
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  setQuery('');
+                }
+              }}
               {...NO_AUTOFILL_PROPS}
             />
             {query ? (
@@ -462,7 +477,10 @@ export function SettingsModal() {
                 className="settings-search-clear"
                 type="button"
                 aria-label="清除搜索"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  modalRef.current?.querySelector<HTMLInputElement>('#settingsSearch')?.focus();
+                }}
               >
                 <svg className="ico" aria-hidden="true" focusable="false">
                   <use href="#i-x" />
@@ -529,6 +547,12 @@ export function SettingsModal() {
           aria-labelledby={activeVisible ? 'settingsTab-' + tab : undefined}
           aria-label={activeVisible ? undefined : activeTab ? activeTab.label + '设置' : '设置'}
         >
+          {!isMobile && activeTab ? (
+            <div className="settings-context">
+              <div className="settings-context-title">{activeTab.label}</div>
+              <p>{activeTab.desc}</p>
+            </div>
+          ) : null}
           {tab === 'source' && open && !readonly && (
             <SourcePane admin={admin} onDirtyChange={reportDirty} />
           )}

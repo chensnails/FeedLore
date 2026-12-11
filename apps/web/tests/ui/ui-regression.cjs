@@ -2835,7 +2835,7 @@ const withEFP = (el, fn) => {
 
     // 特例只许改布局，不许再各自长出一套皮
     const num = css.match(/\.source-opts input\[type="number"\] \{([^}]*)\}/);
-    if (!num || !/width:\s*84px/.test(num[1])) throw new Error('数据源数字框应只定宽度');
+    if (!num || !/width:\s*104px/.test(num[1])) throw new Error('数据源数字框应只定宽度');
     if (/border|background|padding/.test(num[1])) throw new Error('数据源数字框不该再自带外观覆盖');
     const pat = css.match(/\.filter-row \.filter-pattern \{([^}]*)\}/);
     if (!pat) throw new Error('缺过滤规则输入框规则');
@@ -3088,7 +3088,23 @@ const withEFP = (el, fn) => {
     if (document.querySelectorAll('.tabs .tab').length !== 9)
       throw new Error('tab 数 ' + document.querySelectorAll('.tabs .tab').length);
     if (document.querySelector('#settingsSearch').value !== '') throw new Error('输入框未清空');
+    if (document.activeElement !== document.querySelector('#settingsSearch'))
+      throw new Error('焦点未回到搜索框');
   });
+  setInput('#settingsSearch', '模型');
+  await sleep(40);
+  document
+    .querySelector('#settingsSearch')
+    .dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await sleep(80);
+  t('搜索回车：打开第一个匹配分区', () => {
+    if (document.querySelector('#settingsTab-model')?.getAttribute('aria-selected') !== 'true')
+      throw new Error('未进入模型分区');
+  });
+  document.querySelector('.settings-search-clear').click();
+  await sleep(40);
+  document.querySelector('#settingsTab-source').click();
+  await sleep(80);
 
   // ============ 面板挂载（全部 React 渲染，无 legacy 容器） ============
   t('source 为 React 渲染', () => {
@@ -6942,7 +6958,7 @@ const withEFP = (el, fn) => {
       .readFileSync(path.join(root, 'src', 'ui', 'EntryAiBar.tsx'), 'utf8')
       .replace(/\r\n/g, '\n');
     if (/entry-ai-wait" role="status"/.test(bar)) throw new Error('单篇 AI 等待条仍是 live 秒数');
-    if (!/aria-hidden="true">[\s\S]{0,160}已等待/.test(bar))
+    if (!/aria-hidden="true">[\s\S]{0,160}执行/.test(bar))
       throw new Error('单篇 AI 秒数未 aria-hidden');
     if (!/className="entry-ai-wait">[\s\S]{0,300}className="sr-only" role="status"/.test(bar))
       throw new Error('单篇 AI 缺静态读屏状态');
@@ -12313,11 +12329,11 @@ const withEFP = (el, fn) => {
     // 正文滑到吸顶的标题行底下时只会在行底边被切一刀，半截字贴分隔线很扎眼；
     // 行底边要有渐隐遮罩，让它淡出。必须是渐变到透明，不能是实色（实色等于把切口下移）。
     if (
-      !/\.art-item\.open \.art-row::after \{[^}]*top: 100%;[^}]*height: 8px;[^}]*linear-gradient\(to bottom, var\(--panel\), transparent\);[^}]*pointer-events: none;/s.test(
+      !/\.art-item\.open \.art-row::after \{[^}]*top: 100%;[^}]*height: 8px;[^}]*background: var\(--panel\);[^}]*pointer-events: none;/s.test(
         css,
       )
     ) {
-      throw new Error('标题行底边要有 8px 渐隐遮罩（柔化正文切口）');
+      throw new Error('标题行底边要有 8px 不透明遮罩，防止正文透出');
     }
     if (!/scroll-margin-top: var\(--reader-sticky-offset,/.test(css)) {
       throw new Error('scroll-margin-top 要跟 JS 实测同源');
@@ -13473,7 +13489,9 @@ const withEFP = (el, fn) => {
     const route = fs
       .readFileSync(path.join(root, '..', 'server', 'src', 'routes', 'entries.ts'), 'utf8')
       .replace(/\r\n/g, '\n');
-    if (!/const relevance = q\.sort === 'relevance' \? relevanceScore\(q\.q\) : null/.test(route))
+    if (
+      !/const relevance = q\.sort === 'relevance' \? relevanceScore\(q\.q, uid\) : null/.test(route)
+    )
       throw new Error('列表路由没接相关度排序');
     const orderSeg = route.slice(route.indexOf('const relevance'), route.indexOf('const [rows'));
     if (

@@ -327,9 +327,14 @@
 /* 内容区：自己的滚动容器（App Shell）；.reader-head 在其内部 sticky top:0 钉住 */
 .reader-main {
   min-width: 0; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  /* 非 auto 的 scrollbar-width 会覆盖 Chromium 的 WebKit 轨道规则。 */
+  scrollbar-width: auto;
   /* --head-h 不在这里另立一份：吸顶工具条的高度由 :root 给（桌面 52 / 窄屏 44，
      见文件末尾的 ≤720 令牌段），.art-item 的 scroll-margin-top 直接继承它。 */
 }
+/* Chromium / WebKit 的滚动轨道从工具栏下方开始。工具栏高度由脚本实测，
+   换行或屏幕旋转后同步更新。 */
+.reader-main::-webkit-scrollbar-track { margin-top: calc(var(--reader-head-h, var(--head-h, 52px)) + 8px); }
 /* 头部与列表都按「阅读宽度」居中：两个是兄弟节点，各自写一份才能对齐 */
 .reader-head {
   /* 头部一行内「标题 / 分组徽标 / 工具按钮」统一的高度与字号 */
@@ -359,6 +364,16 @@
   z-index: 6;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
+}
+/* 展开文章的边框和外阴影会超出阅读列 1–2px；吸顶时在工具栏背后
+   也覆盖这条边缘及滚动区顶部，避免边线出现在工具栏两侧。 */
+.reader-head::before {
+  content: '';
+  position: absolute;
+  inset: -100vh -4px 0;
+  background: var(--bg);
+  z-index: -1;
+  pointer-events: none;
 }
 .reader-head-text {
   /* 不再吃掉剩余宽度：那是搜索框的位置（标题按内容宽，超过 40% 由 .page-title 省略） */
@@ -754,16 +769,14 @@ body.is-scrolling .card-media-actions { transition: none; }
   /* 吸附后正文的 border-top 已经跟着内容滚走，分隔线改由标题行自己带 */
   box-shadow: 0 1px 0 var(--border);
 }
-/* 标题行底边的渐隐遮罩：正文滑到吸顶条底下时，是在行底边被「一刀切」的，
-   半截字贴在那条分隔线上很扎眼。在行底边铺一条 8px 的面板色渐变，
-   让滑上来的文字淡出而不是被切断。
+/* 标题行底边的遮罩：正文滚到吸顶条时，用不透明底色遮住半截文字。
    始终存在、不随吸附状态切换：行未吸附时它盖的是正文的上内距（没有字），
    已经吸附时才是切口；这样滚动中不会凭空多出一层要重绘的背景。 */
 .art-item.open .art-row::after {
   content: '';
   position: absolute; left: 0; right: 0; top: 100%;
   height: 8px;
-  background: linear-gradient(to bottom, var(--panel), transparent);
+  background: var(--panel);
   pointer-events: none;
 }
 /* 正在读的时候，来源 / 体积 / 日期让位给正文：这行是 chrome，越小越好 */

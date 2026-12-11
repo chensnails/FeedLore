@@ -277,7 +277,114 @@ test('844×390 粗指针横屏：复用移动抽屉与底栏，命中区不压�
   }
   await page.locator('#readerSideClose').tap();
   await expect(page.locator('body')).not.toHaveClass(/reader-drawer-open/);
+  await touchSwipe(page, [40, 200], [230, 200]);
+  await expect(page.locator('body')).toHaveClass(/reader-drawer-open/);
+  await touchSwipe(page, [200, 200], [50, 200]);
+  await expect(page.locator('body')).not.toHaveClass(/reader-drawer-open/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('390px 文章页：侧滑打开和关闭频道抽屉', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  await touchSwipe(page, [35, 400], [220, 400]);
+  await expect(page.locator('body')).toHaveClass(/reader-drawer-open/);
+  await touchSwipe(page, [220, 400], [45, 400]);
+  await expect(page.locator('body')).not.toHaveClass(/reader-drawer-open/);
+  await touchSwipe(page, [310, 400], [380, 400]);
+  await expect(page.locator('body')).toHaveClass(/reader-drawer-open/);
+});
+
+test('文章区域轻微横向溢出时仍可侧滑，内部横向滚动区保留手势', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  await page.locator('.reader-main').evaluate((main) => {
+    const overflow = document.createElement('div');
+    overflow.style.cssText = 'width:calc(100% + 4px);height:1px';
+    main.appendChild(overflow);
+  });
+  const dimensions = await page.locator('.reader-main').evaluate((main) => ({
+    scrollWidth: main.scrollWidth,
+    clientWidth: main.clientWidth,
+  }));
+  expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth + 1);
+  const article = await rect(page, '#readerList .art-item');
+  const y = article.top + Math.min(25, article.height / 2);
+  await touchSwipe(page, [80, y], [230, y]);
+  await expect(page.locator('body')).toHaveClass(/reader-drawer-open/);
+  await touchSwipe(page, [230, y], [80, y]);
+  await expect(page.locator('body')).not.toHaveClass(/reader-drawer-open/);
+  const inner = await page
+    .locator('#readerList .art-item')
+    .first()
+    .evaluate((article) => {
+      const scroller = document.createElement('div');
+      scroller.style.cssText =
+        'position:fixed;left:40px;top:300px;width:250px;height:60px;overflow-x:auto;z-index:100';
+      scroller.innerHTML = '<div style="width:600px;height:60px"></div>';
+      article.appendChild(scroller);
+      return true;
+    });
+  expect(inner).toBe(true);
+  await touchSwipe(page, [100, 330], [240, 330]);
+  await expect(page.locator('body')).not.toHaveClass(/reader-drawer-open/);
+});
+
+test('文章滚动条轨道从工具栏下方开始', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await boot(page);
+  const metrics = await page.locator('.reader-main').evaluate((el) => ({
+    inset: Number.parseFloat(getComputedStyle(el, '::-webkit-scrollbar-track').marginTop),
+    head: el.querySelector('.reader-head')!.getBoundingClientRect().height,
+  }));
+  expect(metrics.inset).toBeGreaterThanOrEqual(metrics.head - 2);
+});
+
+test('AI 页滚动条同样不侵入吸顶头，手机端三个主滚动区不常驻滚动条', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await boot(page);
+  await page.evaluate(() => {
+    location.hash = '#ai';
+  });
+  await expect.poll(() => new URL(page.url()).hash).toBe('#ai');
+  const ai = await page.locator('#aiView').evaluate((el) => ({
+    inset: Number.parseFloat(getComputedStyle(el, '::-webkit-scrollbar-track').marginTop),
+    head: el.querySelector('.ai-head, .page-head')?.getBoundingClientRect().height ?? 0,
+  }));
+  expect(ai.inset).toBeGreaterThan(0);
+  if (ai.head > 0) expect(ai.inset).toBeGreaterThanOrEqual(ai.head - 2);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const bars = await page.evaluate(() =>
+    ['.reader-main', '#cardsRoot > main.wrap', '#aiView'].map((selector) => ({
+      selector,
+      mode: getComputedStyle(document.querySelector(selector)!).scrollbarWidth,
+    })),
+  );
+  for (const bar of bars) {
+    expect(bar.mode, bar.selector + ' 手机端不应常驻滚动条').toBe('none');
+  }
+});
+
+test('手机文章与卡片滚动区右边缘对齐，切页后抽屉不会跳回卡片', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  const readerRight = (await rect(page, '.reader-main')).right;
+  await page.locator('#mobileTabbarRoot [data-view="cards"]').tap();
+  await expect(page.locator('#grid > .card').first()).toBeVisible();
+  const cardsRight = (await rect(page, '#cardsRoot > main.wrap')).right;
+  expect(Math.abs(readerRight - cardsRight)).toBeLessThanOrEqual(1);
+  await page.locator('#mobileTabbarRoot [data-view="reader"]').tap();
+  await expect(page.locator('#readerMenuBtn')).toBeVisible();
+  await expect.poll(() => new URL(page.url()).hash).toBe('#reader');
+  await page.locator('#readerMenuBtn').tap();
+  await expect(page.locator('body')).toHaveClass(/reader-drawer-open/);
+  await expect(page.locator('body')).not.toHaveClass(/cards-drawer-open/);
+  await page.locator('#readerSideClose').tap();
+  await expect(page.locator('body')).not.toHaveClass(/reader-drawer-open/);
+  await expect(page.locator('#readerView')).toBeVisible();
+  await expect(page.locator('#cardsView')).toBeHidden();
+  await expect.poll(() => new URL(page.url()).hash).toBe('#reader');
 });
 
 test('720px 返回手势：卡片详情与抽屉由 popstate 关闭，不离开站点', async ({ page }) => {

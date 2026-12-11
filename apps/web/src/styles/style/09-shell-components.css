@@ -230,6 +230,12 @@ body { overflow: hidden; }
 }
 /* AI 页：视图本身即滚动容器，.ai-head（.page-head sticky top:0）钉住 */
 #aiView { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+/* 与阅读页同策略：轨道从吸顶头下方开始，滑块不会贴着标题栏右缘。
+   非 auto 的 scrollbar-width 会让 Chromium 忽略 WebKit 轨道规则。 */
+#aiView { scrollbar-width: auto; }
+/* .ai-head 比 --head-h 多一点顶部留白（窄屏还要叠加安全区），多留 12px 才不会
+   让滑块贴住标题行；手机端整条滚动条会在 10-mobile 里关掉。 */
+#aiView::-webkit-scrollbar-track { margin-top: calc(var(--head-h, 52px) + 12px); }
 
 /* 卡片页顶栏外壳（桌面与窄屏都是它）：作为 flex 列的非滚动行固定在顶部 */
 .cards-sticky {

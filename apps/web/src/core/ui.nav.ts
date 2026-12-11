@@ -28,6 +28,7 @@ import {
   state,
 } from './state.ts';
 import type { EntityId, ReaderScope, ViewTab } from './types.ts';
+import { isLayerPop } from './ui.backstack.ts';
 import {
   $,
   apiFetch,
@@ -152,6 +153,7 @@ export function switchView(name: string = 'reader', opts: SwitchViewOpts = {}): 
     // 地址栏记下当前视图（只 replaceState，不进浏览器历史：
     // 见 util.writeHash 的说明——「后退」不该在文章之间逐条回退）。
     if (name !== 'reader') writeHash('#' + name);
+    else if (parseHash(location.hash).tab !== 'reader') writeHash('#reader');
     // 顶栏（视图高亮 / 副标题 / 主题态）由 React 重绘
     emitShell();
 
@@ -217,7 +219,11 @@ export function switchView(name: string = 'reader', opts: SwitchViewOpts = {}): 
  * 策略与「进入一篇文章」完全一致——回到哪篇，就从那篇的开头看起（不保留离开时的滚动位置：
  * 列表是服务端分页的，位置未必还能落在同一篇上，保留它反而会停在半截正文）。
  * 正常情况下本应用只用 replaceState（不产生同文档历史），这里兜住手动改 hash / 站内返回等场景。 */
-window.addEventListener('popstate', () => {
+window.addEventListener('popstate', (event) => {
+  if (isLayerPop(event)) {
+    if (parseHash(location.hash).tab !== state.tab) writeHash('#' + state.tab);
+    return;
+  }
   const { tab, artId } = parseHash(location.hash);
   if (tab && tab !== state.tab) switchView(tab);
   if (tab === 'reader' && artId) restoreReaderArt(artId);

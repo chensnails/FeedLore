@@ -363,6 +363,57 @@ test('AI 动作条接口级：鉴权 / 参数 / 正常 / 模型异常 / 记账 /
     shortId = short.id;
     longId = long.id;
     emptyId = empty.id;
+
+    await t.test('MCP AI 任务：提交、轮询成功及模型失败', async () => {
+      const created = await call(cOwner, '/api/mcp-tokens', {
+        method: 'POST',
+        json: { name: 'itest-ai-job', scope: 'write' },
+      });
+      assert.equal(created.status, 200);
+      const { secret, token } = (await created.json()) as { secret: string; token: { id: string } };
+      const request = async (name: string, args: Record<string, unknown>) => {
+        const res = await app.request('/mcp', {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${secret}`,
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: { name, arguments: args },
+          }),
+        });
+        assert.equal(res.status, 200);
+        const response = (await res.json()) as {
+          result: { isError?: boolean; content: { text: string }[] };
+        };
+        assert.notEqual(response.result.isError, true, JSON.stringify(response.result));
+        return JSON.parse(response.result.content[0]!.text) as {
+          job: { id: string; status: string; result: { result?: string } | null; error: string };
+        };
+      };
+      try {
+        for (const mode of ['ok', 'auth'] as const) {
+          fake.mode = mode;
+          const submitted = await request('feedlore_summarize_entry', { id: String(shortId) });
+          assert.ok(submitted.job.id);
+          let job = submitted.job;
+          for (let i = 0; i < 100 && !['succeeded', 'failed'].includes(job.status); i++) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            job = (await request('feedlore_get_ai_job', { id: job.id })).job;
+          }
+          assert.equal(job.status, mode === 'ok' ? 'succeeded' : 'failed', job.error);
+          if (mode === 'ok') assert.ok(job.result?.result);
+          else assert.ok(job.error);
+        }
+      } finally {
+        fake.mode = 'ok';
+        await call(cOwner, `/api/mcp-tokens/${token.id}`, { method: 'DELETE' });
+      }
+    });
     foreignId = foreign.id;
 
     /* ================================================================ A. 鉴权与参数 */

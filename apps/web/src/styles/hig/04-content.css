@@ -42,6 +42,40 @@
 }
 .src-pill { background: var(--hig-fill-2); }
 
+/* 阅读列表：用轻量分隔和明确的当前阅读状态，让标题成为视觉焦点。 */
+.reader-list .art-item {
+  background: color-mix(in srgb, var(--panel) 88%, var(--bg));
+  border-color: color-mix(in srgb, var(--hig-separator) 80%, transparent);
+  box-shadow: none;
+}
+.reader-list .art-item.is-unread:not(.open) {
+  background: color-mix(in srgb, var(--panel) 96%, var(--accent));
+}
+.reader-list .art-item:hover {
+  background: color-mix(in srgb, var(--panel) 93%, var(--accent));
+  border-color: var(--hig-separator-strong);
+  box-shadow: var(--elevation-1);
+}
+.reader-list .art-item.open {
+  background: var(--panel);
+  /* 展开容器会随正文滚动，边框无法跟随吸顶标题的圆角，故去掉外框。 */
+  border-color: transparent;
+  box-shadow: none;
+}
+.reader-list .art-item.open .art-row {
+  background: color-mix(in srgb, var(--panel) 96%, var(--accent));
+  border-bottom: 1px solid var(--hig-separator);
+}
+.reader-list .art-title { letter-spacing: .01em; }
+.reader-list .art-item.is-unread .art-title { color: var(--hig-label); }
+.reader-list .art-meta .src-pill {
+  color: var(--hig-tint-text);
+  background: var(--hig-tint-soft);
+}
+.reader-list .art-date { font-variant-numeric: tabular-nums; }
+.reader-list .art-star:focus-visible,
+.reader-list .art-head:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+
 
 /* 搜索命中：主色同源淡底 + 继承正文色，跟随 light/dark × 6 档主色自动换色。
    只给命中片段上色，不写死黄底（暗色下会刺眼），也不改字重避免列表抖动。 */

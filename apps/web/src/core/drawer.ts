@@ -7,7 +7,7 @@
  * 开合状态仍由各自的模块持有（setReaderDrawer / setCardsDrawer），这里只负责手势本身。
  *
  * 规则（与原文章页手势一致）：
- * 未打开时，手指在屏幕左 2/3 区域内向右横滑即可「拖」出抽屉；
+ * 未打开时，手指在阅读区域向右横滑即可「拖」出抽屉；
  * 已打开时，向左横滑即可收回；竖滑交给页面自己滚动，互不干扰。识别区比旧版 60px 左边缘宽，
  * 单手更易够到；同时做了一组冲突规避：
  *   - 宽屏并排布局（>720px）/ 其它页面没有抽屉，不拦截（避免误锁页面滚动）；
@@ -22,8 +22,9 @@ import { setReaderDrawer } from './reader.ts';
 import { state } from './state.ts';
 
 const THRESH = 48; // 松手判定开 / 关的最小位移（px）
-const OPEN_ZONE = () => Math.round((window.innerWidth * 2) / 3); // 关闭态下可起手的左 2/3 屏幕宽
-const drawerMode = () => window.innerWidth <= 720; // 与 style.css 的 720px 抽屉断点一致
+const drawerMode = () =>
+  window.innerWidth <= 720 ||
+  window.matchMedia('(max-height: 500px) and (pointer: coarse)').matches;
 
 /** 当前页面用哪套抽屉；不是带抽屉的页面则返回 null */
 function target(): DrawerTarget | null {
@@ -46,7 +47,8 @@ function target(): DrawerTarget | null {
   return null;
 }
 
-const SIDE_W = () => Math.min(272, window.innerWidth * 0.84);
+const SIDE_W = () =>
+  sideOf(active)?.getBoundingClientRect().width || Math.min(272, window.innerWidth * 0.84);
 
 /** 任意模态是否已打开：桥状态是快路径，语义 DOM 兜住 CardDetail / DetailSheet / Dropdown / Lightbox。
  *  SettingsModal / ConfirmDialog 关闭后 DOM 仍在、hidden 挂在祖先上，必须查 closest('[hidden]')。 */
@@ -72,6 +74,21 @@ let x0 = 0,
   decided = false,
   dir = 0;
 let active: DrawerTarget | null = null;
+let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearDragStyles(cur: DrawerTarget) {
+  const side = sideOf(cur);
+  if (side) {
+    side.style.transition = '';
+    side.style.transform = '';
+    side.style.visibility = '';
+  }
+  const mask = maskOf(cur);
+  if (mask) {
+    mask.style.opacity = '';
+    mask.style.visibility = '';
+  }
+}
 
 /** px = 抽屉已滑出的像素（0=关，抽屉宽=开）→ 换算成 translateX 百分比 */
 function place(px: number) {
@@ -96,6 +113,9 @@ function place(px: number) {
 function inHorizontalScroller(el: EventTarget | null) {
   let n = el instanceof Element ? el : null;
   while (n && n.nodeType === 1 && n !== document.body) {
+    // 主内容区是纵向滚动容器；少量布局溢出会让其 overflow-x 计算为 auto，
+    // 不能因此屏蔽整篇文章的抽屉手势。内部真正的横向滚动区仍优先处理。
+    if (n.matches('.reader-main, #cardsRoot > main.wrap')) return false;
     if (n.scrollWidth > n.clientWidth + 1) {
       const ox = getComputedStyle(n).overflowX;
       if (ox === 'auto' || ox === 'scroll' || ox === 'overlay') return true;
@@ -122,12 +142,12 @@ document.addEventListener(
       active = null;
       return;
     }
-    const open = document.body.classList.contains(cur.cls);
-    // 关闭态：仅在左 2/3 区域内可起手（右滑拉出）；其余区域交给内容本身
-    if (!open && t.clientX > OPEN_ZONE()) {
-      dragging = false;
-      return;
+    if (cleanupTimer) {
+      clearTimeout(cleanupTimer);
+      cleanupTimer = null;
+      if (active) clearDragStyles(active);
     }
+    const open = document.body.classList.contains(cur.cls);
     // 触摸点在可横向滚动容器里时，让容器自己滚，不抢手势
     if (!open && inHorizontalScroller(ev.target)) {
       dragging = false;
@@ -199,19 +219,22 @@ document.addEventListener(
     if (maskEl) maskEl.style.opacity = open ? '1' : '0';
     cur.set(open); // 类切换 + 页面滚动锁
     // 吸附动画结束后把内联样式交还给 CSS，避免后续用按钮开关时内联值压住类样式
-    setTimeout(() => {
-      const side1 = sideOf(cur);
-      if (side1) {
-        side1.style.transform = '';
-        side1.style.visibility = '';
-      }
-      const mask1 = maskOf(cur);
-      if (mask1) {
-        mask1.style.opacity = '';
-        mask1.style.visibility = '';
-      }
-      active = null;
+    cleanupTimer = setTimeout(() => {
+      clearDragStyles(cur);
+      if (active === cur) active = null;
+      cleanupTimer = null;
     }, 300);
+  },
+  { passive: true },
+);
+
+document.addEventListener(
+  'touchcancel',
+  () => {
+    if (active) clearDragStyles(active);
+    dragging = false;
+    decided = false;
+    active = null;
   },
   { passive: true },
 );

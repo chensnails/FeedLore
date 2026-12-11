@@ -229,6 +229,54 @@ export async function execEntryAi(
 
 /* ---------------- 单篇 AI 标签 ---------------- */
 
+/** MCP 使用独立能力路由和用量统计，由异步任务执行。 */
+export async function execMcpAi(
+  db: Db,
+  uid: string,
+  input: {
+    entryId: number;
+    action: 'summary' | 'keypoints' | 'translate' | 'explain' | 'ask';
+    targetLang?: string;
+    question?: string;
+  },
+): Promise<{ result: string; truncated: boolean; totalChars: number }> {
+  const entry = await loadOwnedEntry(db, uid, input.entryId);
+  const llm = await resolveLlmForTask(db, uid, 'mcp');
+  await assertLlmHost(llm);
+  const content = entry.content ?? '';
+  const truncated = content.length > 24_000;
+  const prompt =
+    input.action === 'ask'
+      ? '请严格基于文章回答问题；文章未涉及的信息请明确说明。'
+      : entryAiSystemPrompt(input.action, input.targetLang ?? '简体中文');
+  const messages: ChatMessage[] = [
+    { role: 'system', content: prompt },
+    {
+      role: 'user',
+      content: `文章标题：${entry.title ?? '(无标题)'}\n\n正文：\n${content.slice(0, 24_000)}${input.question ? `\n\n用户问题：${input.question}` : ''}`,
+    },
+  ];
+  const started = Date.now();
+  const label = (entry.title ?? '').trim() || 'MCP 单篇 AI';
+  try {
+    const { content: result, usage } = await chat(messages, llm, { fetchImpl: safeFetch });
+    await recordAiUsage(db, uid, 'mcp', usage, true, 1, {
+      model: llm.model,
+      label,
+      durationMs: Date.now() - started,
+    });
+    return { result, truncated, totalChars: content.length };
+  } catch (e) {
+    await recordAiUsage(db, uid, 'mcp', null, false, 1, {
+      model: llm.model,
+      label,
+      durationMs: Date.now() - started,
+      error: (e as Error)?.message ?? String(e),
+    });
+    throw e;
+  }
+}
+
 /**
  * 重算一条的 AI 标签并落库。
  * 失败时先写 `failed` 行（便于前端「重试」），再把错误抛给调用方。

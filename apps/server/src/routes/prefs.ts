@@ -28,10 +28,11 @@ import {
   prefsResponse,
   prefs as prefsSpec,
 } from '@feedlore/contract';
-import { type Db, userLlm, users } from '@feedlore/db';
+import { type Db, entries, feeds, userLlm, users } from '@feedlore/db';
 import { zValidator } from '@hono/zod-validator';
-import { eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { ApiException, apiError } from '../lib/apiError';
 import {
   deleteLlmModel,
@@ -61,6 +62,8 @@ import {
   userWatchRules,
   userWebhook,
 } from '../lib/prefs';
+import { lastRuleFailure, lastRuleRun } from '../lib/ruleRuntime';
+import { mergeRuleEffects } from '../lib/rules';
 import { assertResponse, BadRequest } from '../lib/validate';
 import { expireWatchTags } from '../lib/watch-expire';
 import { type AppEnv, requireAuth } from '../middleware/auth';
@@ -83,6 +86,106 @@ function groupOf(prefs: PrefsBag, key: string): Record<string, unknown> {
 export function prefsRoutes(db: Db | null, auth: AuthInstance | null) {
   return (
     new Hono<AppEnv>()
+      .post(
+        '/api/rules/preview',
+        requireAuth(auth, 'user'),
+        zValidator('json', z.object({ rules: z.array(z.unknown()).max(100) })),
+        async (c) => {
+          if (!db) return apiError(c, 'E_DB_NOT_READY');
+          const rules = sanitizeRules(c.req.valid('json').rules);
+          const rows = await db
+            .select({
+              id: entries.id,
+              guid: entries.guid,
+              title: entries.title,
+              description: entries.description,
+              content: entries.content,
+              tags: entries.tags,
+              feedId: feeds.id,
+              groupName: feeds.groupName,
+            })
+            .from(entries)
+            .innerJoin(feeds, eq(feeds.id, entries.feedId))
+            .where(eq(feeds.ownerId, c.get('user').id))
+            .orderBy(desc(entries.id))
+            .limit(200);
+          const matches = rows.flatMap((row) => {
+            const effect = mergeRuleEffects(rules, row, {
+              id: row.feedId,
+              groupName: row.groupName,
+            });
+            return effect ? [{ id: String(row.id), title: row.title, effect }] : [];
+          });
+          return c.json({ examined: rows.length, matches });
+        },
+      )
+      .post(
+        '/api/rules/apply-preview',
+        requireAuth(auth, 'write'),
+        zValidator(
+          'json',
+          z.object({
+            rules: z.array(z.unknown()).max(100),
+            ids: z.array(z.string().regex(/^\d+$/)).min(1).max(200),
+          }),
+        ),
+        async (c) => {
+          if (!db) return apiError(c, 'E_DB_NOT_READY');
+          const body = c.req.valid('json');
+          const rules = sanitizeRules(body.rules);
+          const ids = [...new Set(body.ids.map(Number))].filter(Number.isSafeInteger);
+          const uid = c.get('user').id;
+          const result = await db.transaction(async (tx) => {
+            const rows = await tx
+              .select({
+                id: entries.id,
+                guid: entries.guid,
+                title: entries.title,
+                description: entries.description,
+                content: entries.content,
+                tags: entries.tags,
+                isFavorite: entries.isFavorite,
+                isRead: entries.isRead,
+                feedId: feeds.id,
+                groupName: feeds.groupName,
+              })
+              .from(entries)
+              .innerJoin(feeds, eq(feeds.id, entries.feedId))
+              .where(and(eq(feeds.ownerId, uid), inArray(entries.id, ids)))
+              .for('update');
+            let matched = 0;
+            for (const row of rows) {
+              const effect = mergeRuleEffects(rules, row, {
+                id: row.feedId,
+                groupName: row.groupName,
+              });
+              if (!effect) continue;
+              matched++;
+              const set: {
+                tags?: string[];
+                isFavorite?: boolean;
+                favoritedAt?: Date;
+                isRead?: boolean;
+                readAt?: Date;
+              } = {};
+              if (effect.tags.length)
+                set.tags = [...new Set([...(row.tags ?? []), ...effect.tags])].slice(0, 24);
+              if (effect.favorite && !row.isFavorite) {
+                set.isFavorite = true;
+                set.favoritedAt = new Date();
+              }
+              if (effect.markRead && !row.isRead) {
+                set.isRead = true;
+                set.readAt = new Date();
+              }
+              if (Object.keys(set).length)
+                await tx.update(entries).set(set).where(eq(entries.id, row.id));
+            }
+            return { examined: rows.length, matched };
+          });
+          return c.json(result);
+        },
+      )
       /* ---------------- GET /api/prefs ---------------- */
       .get(prefsSpec.get.path, requireAuth(auth, 'user'), async (c) => {
         if (!db) return apiError(c, 'E_DB_NOT_READY');
@@ -143,6 +246,8 @@ export function prefsRoutes(db: Db | null, auth: AuthInstance | null) {
             webhookUrl: userWebhook(prefs),
             digest: userDigest(prefs),
             rules: userRules(prefs),
+            ruleLastRun: lastRuleRun(uid),
+            ruleLastFailure: lastRuleFailure(uid),
             llm: llmView,
             llmVendors: llmVendorsView,
             llmModels: llmModelsView,

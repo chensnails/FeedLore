@@ -1942,6 +1942,10 @@ textarea:disabled {
   display: flex; flex-direction: column;
   overflow: hidden;
 }
+/* 桌面始终显示当前分区和说明；移动端已有同内容的返回标题栏。 */
+.settings-context { flex: 0 0 auto; padding: var(--sp-4) var(--sp-6); }
+.settings-context-title { font-size: var(--fs-lg); font-weight: 700; line-height: 1.35; }
+.settings-context p { margin: var(--sp-1) 0 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--text-muted); }
 .tab-pane {
   flex: 1; min-height: 0;
   display: flex; flex-direction: column;
@@ -2410,18 +2414,21 @@ textarea:user-invalid {
 /* 保存结果放在分组外面，收起分组也看得到 */
 .pane-scroll > .test-result { margin:var(--sp-4) var(--sp-6) 0; }
 .source-opts {
-  display: flex; flex-wrap: wrap; gap:var(--sp-3) var(--sp-6);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: var(--sp-3) var(--sp-4);
 }
 .source-opts label {
   display: flex; align-items: center; gap:var(--sp-2);
+  min-width: 0;
   font-size: var(--fs-sm); color: var(--text-muted);
   white-space: nowrap;
 }
 /* 数字框只定宽度，外观统一交给 .settings-modal 的控件规则 */
-.source-opts input[type="number"] { width: 84px; }
+.source-opts input[type="number"] { width: 104px; }
 /* 「出网代理」是文本输入：占整行，避免把长 URL 挤在窄数字框里 */
 .source-opts .src-proxy-row {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   flex-wrap: wrap;
 }
 .source-opts .src-proxy-row input {
@@ -2430,9 +2437,9 @@ textarea:user-invalid {
 }
 /* 图片缓存行（v2.4.0）：统计文字 + 清空按钮，占整行与代理行一致 */
 .source-opts .src-img-cache {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   display: flex; align-items: center; gap:var(--sp-3); flex-wrap: wrap;
-  padding-top:2px;
+  padding-top: var(--sp-3);
 }
 .source-opts .src-img-cache-stat {
   font-size: var(--fs-sm); color: var(--text-muted);
@@ -2443,6 +2450,15 @@ textarea:user-invalid {
   font-size: var(--fs-sm);
 }
 .source-opts .src-img-cache .btn-ghost:disabled { opacity: .5; cursor: default; }
+.source-help { margin-top: var(--sp-4); padding-top: var(--sp-3); }
+.source-help > summary { cursor: pointer; color: var(--accent-text); font-size: var(--fs-sm); }
+.source-help > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.source-help > .form-tip { display: block; margin-top: var(--sp-3); }
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
+  .source-add-foot .form-tip { flex-basis: 100%; }
+  .source-add-foot > .btn { flex: 1 1 auto; }
+  .source-opts .src-proxy-row input { min-width: 0; }
+}
 
 .feed-row {
   display: flex; align-items: center; gap:var(--sp-3);
@@ -3879,9 +3895,14 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
 /* 内容区：自己的滚动容器（App Shell）；.reader-head 在其内部 sticky top:0 钉住 */
 .reader-main {
   min-width: 0; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  /* 非 auto 的 scrollbar-width 会覆盖 Chromium 的 WebKit 轨道规则。 */
+  scrollbar-width: auto;
   /* --head-h 不在这里另立一份：吸顶工具条的高度由 :root 给（桌面 52 / 窄屏 44，
      见文件末尾的 ≤720 令牌段），.art-item 的 scroll-margin-top 直接继承它。 */
 }
+/* Chromium / WebKit 的滚动轨道从工具栏下方开始。工具栏高度由脚本实测，
+   换行或屏幕旋转后同步更新。 */
+.reader-main::-webkit-scrollbar-track { margin-top: calc(var(--reader-head-h, var(--head-h, 52px)) + 8px); }
 /* 头部与列表都按「阅读宽度」居中：两个是兄弟节点，各自写一份才能对齐 */
 .reader-head {
   /* 头部一行内「标题 / 分组徽标 / 工具按钮」统一的高度与字号 */
@@ -3911,6 +3932,16 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
   z-index: 6;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
+}
+/* 展开文章的边框和外阴影会超出阅读列 1–2px；吸顶时在工具栏背后
+   也覆盖这条边缘及滚动区顶部，避免边线出现在工具栏两侧。 */
+.reader-head::before {
+  content: '';
+  position: absolute;
+  inset: -100vh -4px 0;
+  background: var(--bg);
+  z-index: -1;
+  pointer-events: none;
 }
 .reader-head-text {
   /* 不再吃掉剩余宽度：那是搜索框的位置（标题按内容宽，超过 40% 由 .page-title 省略） */
@@ -4306,16 +4337,14 @@ body.is-scrolling .card-media-actions { transition: none; }
   /* 吸附后正文的 border-top 已经跟着内容滚走，分隔线改由标题行自己带 */
   box-shadow: 0 1px 0 var(--border);
 }
-/* 标题行底边的渐隐遮罩：正文滑到吸顶条底下时，是在行底边被「一刀切」的，
-   半截字贴在那条分隔线上很扎眼。在行底边铺一条 8px 的面板色渐变，
-   让滑上来的文字淡出而不是被切断。
+/* 标题行底边的遮罩：正文滚到吸顶条时，用不透明底色遮住半截文字。
    始终存在、不随吸附状态切换：行未吸附时它盖的是正文的上内距（没有字），
    已经吸附时才是切口；这样滚动中不会凭空多出一层要重绘的背景。 */
 .art-item.open .art-row::after {
   content: '';
   position: absolute; left: 0; right: 0; top: 100%;
   height: 8px;
-  background: linear-gradient(to bottom, var(--panel), transparent);
+  background: var(--panel);
   pointer-events: none;
 }
 /* 正在读的时候，来源 / 体积 / 日期让位给正文：这行是 chrome，越小越好 */
@@ -5909,6 +5938,12 @@ body { overflow: hidden; }
 }
 /* AI 页：视图本身即滚动容器，.ai-head（.page-head sticky top:0）钉住 */
 #aiView { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+/* 与阅读页同策略：轨道从吸顶头下方开始，滑块不会贴着标题栏右缘。
+   非 auto 的 scrollbar-width 会让 Chromium 忽略 WebKit 轨道规则。 */
+#aiView { scrollbar-width: auto; }
+/* .ai-head 比 --head-h 多一点顶部留白（窄屏还要叠加安全区），多留 12px 才不会
+   让滑块贴住标题行；手机端整条滚动条会在 10-mobile 里关掉。 */
+#aiView::-webkit-scrollbar-track { margin-top: calc(var(--head-h, 52px) + 12px); }
 
 /* 卡片页顶栏外壳（桌面与窄屏都是它）：作为 flex 列的非滚动行固定在顶部 */
 .cards-sticky {
@@ -6605,6 +6640,28 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   #aiView {
     padding-bottom: calc(var(--tabbar-h) + var(--sp-5) + env(safe-area-inset-bottom, 0px));
   }
+  /* 横向拖动交给频道抽屉，垂直滚动仍由浏览器处理。 */
+  .reader-main { touch-action: pan-y pinch-zoom; }
+  /* 手机上不常驻滚动条：主滚动容器贯穿吸顶工具条的高度，轨道/滑块会在标题栏右缘
+     露出一截（看起来像滚动条「插进」了标题栏）。桌面保留滚动条、用 track 的
+     margin-top 把它推到工具条下方；触屏统一关掉，滚动本身不受影响，
+     也与套壳 App 注入的隐藏策略一致。 */
+  .reader-main,
+  #cardsRoot > main.wrap,
+  #aiView,
+  .pane-scroll,
+  .form,
+  .status-body {
+    scrollbar-width: none;
+  }
+  .reader-main::-webkit-scrollbar,
+  #cardsRoot > main.wrap::-webkit-scrollbar,
+  #aiView::-webkit-scrollbar,
+  .pane-scroll::-webkit-scrollbar,
+  .form::-webkit-scrollbar,
+  .status-body::-webkit-scrollbar {
+    display: none;
+  }
 
   /* 顶部安全区：PWA / 刘海屏里，吸顶头部不再贴住状态栏。
      写在密度段末尾，才盖得住上面 .cards-sticky 的 padding 简写。 */
@@ -6612,9 +6669,16 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
      已经给足了抬头空间，两段叠起来就成了「状态栏下面一大片空白」。
      顶部留白统一由 .reader-head 的 4px + 安全区负责。 */
   .reader { padding-top: 0; }
+  /* 主滚动区延伸到视口右缘，内容留白保持不变，与卡片页滚动条对齐。 */
+  .reader { padding-right: 0; }
+  .reader-main { padding-right: var(--sp-4); }
   .reader-head { padding-top: calc(4px + env(safe-area-inset-top, 0px)); }
   .cards-sticky { padding-top: calc(4px + env(safe-area-inset-top, 0px)); }
   .ai-head { padding-top: calc(var(--sp-3) + env(safe-area-inset-top, 0px)); }
+}
+
+@media (max-width: 480px) {
+  .reader-main { padding-right: var(--sp-3); }
 }
 
 /* ---------- 阅读页头部按「自身宽度」收放（容器查询） ----------

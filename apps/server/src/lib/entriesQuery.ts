@@ -91,7 +91,10 @@ export function entryConditions(uid: string, f: EntryFilter): SQL[] {
         sql`(${entries.title} ilike ${pat}
           or coalesce(${entries.description}, '') ilike ${pat}
           or coalesce(${entries.content}, '') ilike ${pat}
-          or exists (select 1 from unnest(${entries.tags}) t where t ilike ${pat}))`,
+          or exists (select 1 from unnest(${entries.tags}) t where t ilike ${pat})
+          or exists (select 1 from ${entryAiTags} ait
+            where ait.entry_id = ${entries.id} and ait.user_id = ${uid}
+              and exists (select 1 from unnest(ait.tags) t where t ilike ${pat})))`,
       );
     }
   }
@@ -110,7 +113,7 @@ export function entryConditions(uid: string, f: EntryFilter): SQL[] {
  * 它很长、几乎什么都命中，权重给高了会把「标题就是这个词」的那条压下去。
  * 同分再用发布时间 / id 稳定兜底，保证分页不重不漏。
  */
-export function relevanceScore(q: string | undefined): SQL | null {
+export function relevanceScore(q: string | undefined, uid: string): SQL | null {
   const kw = String(q ?? '')
     .trim()
     .toLowerCase();
@@ -120,6 +123,9 @@ export function relevanceScore(q: string | undefined): SQL | null {
                 else 0 end)
             + (case when exists (
                  select 1 from unnest(${entries.tags}) as tg where strpos(lower(tg), ${kw}) > 0
+               ) or exists (select 1 from ${entryAiTags} ait
+                 where ait.entry_id = ${entries.id} and ait.user_id = ${uid}
+                   and exists (select 1 from unnest(ait.tags) tg where strpos(lower(tg), ${kw}) > 0)
                ) then 60 else 0 end)
             + (case when strpos(lower(coalesce(${entries.description}, '')), ${kw}) > 0 then 30 else 0 end)
             + (case when strpos(lower(coalesce(${entries.content}, '')), ${kw}) > 0 then 10 else 0 end)`;

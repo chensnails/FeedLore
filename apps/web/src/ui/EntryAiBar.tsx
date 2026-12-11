@@ -81,6 +81,7 @@ export function EntryAiBar({ entryId }: EntryAiBarProps) {
    * 长任务改成「提交 → 轮询」后，请求本身是毫秒级的，界面上的等待感来自任务状态，
    * 而不是一个挂 90 秒的 POST。 */
   const [phase, setPhase] = useState('');
+  const [timing, setTiming] = useState({ queueMs: 0, executionMs: 0 });
 
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -103,11 +104,15 @@ export function EntryAiBar({ entryId }: EntryAiBarProps) {
 
   /** 提交并轮询一个任务；成功返回 job，失败抛出已翻译的错误。 */
   async function runJob(body: AiJobBody, onPhase: (status: string) => void) {
+    setTiming({ queueMs: 0, executionMs: 0 });
     const job = await s.submitAiJob(body);
     if (aliveRef.current) onPhase(job.status || 'queued');
     return s.pollAiJob(job.id, {
       onStatus: (j) => {
-        if (aliveRef.current) onPhase(j.status);
+        if (aliveRef.current) {
+          onPhase(j.status);
+          setTiming({ queueMs: j.queueMs ?? 0, executionMs: j.executionMs ?? 0 });
+        }
       },
       isCancelled: () => !aliveRef.current,
     });
@@ -206,7 +211,7 @@ export function EntryAiBar({ entryId }: EntryAiBarProps) {
             <span className="sr-only" role="status">
               AI 已提交，排队中
             </span>
-            <span aria-hidden="true">排队中…</span>
+            <span aria-hidden="true">排队中 · {Math.round(timing.queueMs / 1000)}s</span>
           </span>
         ) : null}
         {anyBusy && phase === 'running' ? (
@@ -216,7 +221,9 @@ export function EntryAiBar({ entryId }: EntryAiBarProps) {
               AI 正在生成
             </span>
             <span aria-hidden="true">
-              {elapsed >= 3 ? `生成中 · 已等待 ${elapsed}s` : '生成中…'}
+              {elapsed >= 3
+                ? `生成中 · 执行 ${Math.round(timing.executionMs / 1000)}s（排队 ${Math.round(timing.queueMs / 1000)}s）`
+                : '生成中…'}
             </span>
           </span>
         ) : null}

@@ -21,6 +21,7 @@ import {
   execEntryAi,
   execEntryTags,
   execExplore,
+  execMcpAi,
   isRealDate,
   loadOwnedEntry,
 } from './aiTasks';
@@ -61,6 +62,8 @@ export function toJobView(row: AiJobRow, now = Date.now()): AiJob {
     startedAt: row.startedAt ? row.startedAt.toISOString() : null,
     finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
     durationMs: Math.max(0, endedAt - created),
+    queueMs: Math.max(0, (row.startedAt?.getTime() ?? endedAt) - created),
+    executionMs: row.startedAt ? Math.max(0, endedAt - row.startedAt.getTime()) : 0,
   };
 }
 
@@ -129,15 +132,27 @@ function jobErrorMessage(e: unknown): string {
  * 提交阶段就把能快速判定的错误判掉（条目不存在 / 没权限 / 日期非法 / 任务过多），
  * 让调用方马上拿到 4xx —— 比「先收下、再在轮询里报失败」清楚得多。
  */
-export async function createJob(db: Db, uid: string, body: AiJobBody): Promise<AiJobRow> {
+export async function createJob(
+  db: Db,
+  uid: string,
+  body:
+    | AiJobBody
+    | {
+        kind: 'mcp_ai';
+        entryId: number;
+        action: 'summary' | 'keypoints' | 'translate' | 'explain' | 'ask';
+        targetLang?: string;
+        question?: string;
+      },
+): Promise<AiJobRow> {
   const kind = body.kind;
 
   let label = '';
   let entryId: number | null = null;
-  let action: 'summary' | 'keypoints' | 'translate' | 'explain' = body.action ?? 'summary';
+  let action = body.action ?? 'summary';
   let date = '';
 
-  if (kind === 'entry_ai' || kind === 'ai_tags') {
+  if (kind === 'entry_ai' || kind === 'ai_tags' || kind === 'mcp_ai') {
     const n = Number(body.entryId);
     if (!Number.isInteger(n) || n <= 0) throw new ApiException('E_ENTRY_NOT_FOUND');
     entryId = n;
@@ -157,9 +172,10 @@ export async function createJob(db: Db, uid: string, body: AiJobBody): Promise<A
 
   const input: Record<string, unknown> = {};
   if (entryId != null) input.entryId = entryId;
-  if (kind === 'entry_ai') {
+  if (kind === 'entry_ai' || kind === 'mcp_ai') {
     input.action = action;
     if (body.targetLang) input.targetLang = body.targetLang;
+    if (kind === 'mcp_ai' && body.question) input.question = body.question;
   }
   if (kind === 'digest') {
     if (date) input.date = date;
@@ -207,9 +223,14 @@ async function readJobRow(db: Db, uid: string, id: string): Promise<AiJobRow | n
 }
 
 /** 读任务（owner 隔离：拿别人的 id 一律当作不存在）。 */
-export async function readJob(db: Db, uid: string, id: string): Promise<AiJob | null> {
+export async function readJob(
+  db: Db,
+  uid: string,
+  id: string,
+  expectedKind?: string,
+): Promise<AiJob | null> {
   const row = await readJobRow(db, uid, String(id ?? ''));
-  return row ? toJobView(row) : null;
+  return row && (!expectedKind || row.kind === expectedKind) ? toJobView(row) : null;
 }
 
 /**
@@ -231,7 +252,19 @@ export async function runJob(db: Db, id: string): Promise<void> {
 
   try {
     let result: unknown;
-    if (job.kind === 'entry_ai') {
+    if (job.kind === 'mcp_ai') {
+      result = await execMcpAi(db, job.userId, {
+        entryId,
+        action: String(input.action ?? 'summary') as
+          | 'summary'
+          | 'keypoints'
+          | 'translate'
+          | 'explain'
+          | 'ask',
+        targetLang: typeof input.targetLang === 'string' ? input.targetLang : undefined,
+        question: typeof input.question === 'string' ? input.question : undefined,
+      });
+    } else if (job.kind === 'entry_ai') {
       const action = (typeof input.action === 'string' ? input.action : 'summary') as
         | 'summary'
         | 'keypoints'

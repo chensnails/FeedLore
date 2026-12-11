@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { invalidate, qk } from '../kernel/query.ts';
 import { Dropdown } from '../views/Dropdown.tsx';
 import { Section, useFormLoadGuard } from './primitives.tsx';
+import { normalizeScope } from './RuleScopePicker.tsx';
 
 const S = () => core;
 
@@ -30,6 +31,7 @@ interface RuleDraft {
   favorite: boolean;
   markRead: boolean;
   notify: boolean;
+  scope: ReturnType<typeof normalizeScope>;
 }
 type ResultState = { ok: boolean; msg: string } | null;
 
@@ -43,8 +45,6 @@ const parseComma = (text: unknown): string[] =>
     .split(/[,，]/)
     .map((x) => x.trim())
     .filter(Boolean);
-
-const ALL_SCOPE = { all: true, groups: [], feeds: [] };
 
 /** 服务端规则 → 草稿。输入是 JSON 边界，用 unknown + 窄化。 */
 function toDraft(r: unknown): RuleDraft {
@@ -68,6 +68,7 @@ function toDraft(r: unknown): RuleDraft {
     favorite: then.favorite === true,
     markRead: then.markRead === true,
     notify: then.notify === true,
+    scope: normalizeScope(when.scope),
   };
 }
 
@@ -77,7 +78,7 @@ function toPayload(d: RuleDraft) {
     name: String(d.name || '').trim(),
     on: d.on !== false,
     when: {
-      scope: ALL_SCOPE,
+      scope: d.scope,
       keywords: parseLines(d.keywords),
       match: d.match === 'all' ? 'all' : 'any',
       tag: String(d.tag || '').trim(),
@@ -104,6 +105,7 @@ export function RulesEditor() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<ResultState>(null);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ ids: string[]; rules: string } | null>(null);
   const guard = useFormLoadGuard();
 
   // V5：服务端数据交给 Query 管理（去重 / stale / 写后失效）；queryFn 仍走 core.apiFetch
@@ -179,7 +181,7 @@ export function RulesEditor() {
       setSaved(JSON.stringify(list));
       setResult({ ok: true, msg: '自动化规则已保存，对之后新抓的文章生效' });
       // 写后失效：其它也读 prefs 的面板下次进入会重拉；本面板回填仍用保存回包（clamp 后的真值）。
-      void invalidate(qk.prefs);
+      void invalidate(qk.prefs, ['entries'], qk.feeds);
     } catch (err) {
       setResult({ ok: false, msg: '保存失败：' + String((err && err.message) || err) });
     } finally {
@@ -189,6 +191,70 @@ export function RulesEditor() {
 
   const dirty = JSON.stringify(drafts) !== saved;
 
+  async function onPreview() {
+    if (busy) return;
+    if (drafts.some((d) => !isComplete(d))) {
+      setResult({ ok: false, msg: '每条规则至少要有一个条件和一个动作' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await S().apiFetch('/api/rules/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rules: drafts.map(toPayload) }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      setPreview({
+        ids: data.matches.map((item: { id: string }) => item.id),
+        rules: JSON.stringify(drafts.map(toPayload)),
+      });
+      const titles = data.matches
+        .slice(0, 3)
+        .map((item: { title: string | null }) => item.title || '无标题')
+        .join('、');
+      setResult({
+        ok: true,
+        msg: `预览最近 ${data.examined} 篇文章，命中 ${data.matches.length} 篇${titles ? `：${titles}` : ''}。预览不会修改文章。`,
+      });
+    } catch (err) {
+      setResult({ ok: false, msg: '预览失败：' + String(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onApplyPreview() {
+    if (!preview || busy || preview.rules !== JSON.stringify(drafts.map(toPayload))) return;
+    if (
+      !window.confirm(
+        `将对预览命中的 ${preview.ids.length} 篇文章应用规则。收藏、已读和标签可能改变；不会发送 webhook。确定继续？`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const res = await S().apiFetch('/api/rules/apply-preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rules: JSON.parse(preview.rules), ids: preview.ids }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      setPreview(null);
+      setResult({
+        ok: true,
+        msg: `已检查 ${data.examined} 篇文章，${data.matched} 篇命中规则；未发送通知。`,
+      });
+      void invalidate(qk.prefs, ['entries'], qk.feeds);
+    } catch (err) {
+      setResult({ ok: false, msg: '应用失败：' + String(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Section
       secKey="watch-rules-engine"
@@ -196,6 +262,20 @@ export function RulesEditor() {
       open
       sub={drafts.length ? `${drafts.length} 条 · 新文章入库时执行` : '还没配置'}
     >
+      {prefsQuery.data?.ruleLastRun ? (
+        <p role={prefsQuery.data.ruleLastRun.failed ? 'alert' : undefined}>
+          最近执行：{new Date(prefsQuery.data.ruleLastRun.at).toLocaleString()}，检查{' '}
+          {prefsQuery.data.ruleLastRun.processed} 篇，命中 {prefsQuery.data.ruleLastRun.matched}{' '}
+          篇；{prefsQuery.data.ruleLastRun.failed ? '执行失败，请查看服务日志' : '执行完成'}
+          。此记录在服务重启后重置。
+        </p>
+      ) : null}
+      {prefsQuery.data?.ruleLastFailure && !prefsQuery.data.ruleLastRun?.failed ? (
+        <p role="alert">
+          最近失败：{new Date(prefsQuery.data.ruleLastFailure.at).toLocaleString()}
+          ，请查看服务日志。此记录在服务重启后重置。
+        </p>
+      ) : null}
       {loading ? <div className="sl-empty">正在读取规则…</div> : null}
       {error ? (
         <div className="sl-empty" role="alert">
@@ -327,6 +407,26 @@ export function RulesEditor() {
         <button type="button" className="btn btn-ghost btn-sm" onClick={add} disabled={busy}>
           新增规则
         </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={onPreview}
+          disabled={busy || !drafts.length}
+        >
+          预览规则
+        </button>
+        {preview &&
+        preview.ids.length > 0 &&
+        preview.rules === JSON.stringify(drafts.map(toPayload)) ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onApplyPreview}
+            disabled={busy}
+          >
+            应用到预览命中的 {preview.ids.length} 篇
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn btn-primary btn-sm"

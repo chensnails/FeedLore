@@ -104,7 +104,7 @@ export function entriesRoutes(db: Db | null, auth: AuthInstance | null) {
            * 「第一页内部有序、翻页后整体乱序」比码点序难看得多。 */
           /* 搜索相关度优先于收藏时间：用户明确选了「相关度」，就不该在收藏视图里
            * 被收藏时刻盖掉。q 为空时打分函数为 null，退回原来的时间 / 名称排序。 */
-          const relevance = q.sort === 'relevance' ? relevanceScore(q.q) : null;
+          const relevance = q.sort === 'relevance' ? relevanceScore(q.q, uid) : null;
           const order: SQL[] = relevance
             ? [
                 sql`${relevance} desc`,

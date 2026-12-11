@@ -294,6 +294,40 @@ body { font-family: var(--font-ui); }
 }
 .src-pill { background: var(--hig-fill-2); }
 
+/* 阅读列表：用轻量分隔和明确的当前阅读状态，让标题成为视觉焦点。 */
+.reader-list .art-item {
+  background: color-mix(in srgb, var(--panel) 88%, var(--bg));
+  border-color: color-mix(in srgb, var(--hig-separator) 80%, transparent);
+  box-shadow: none;
+}
+.reader-list .art-item.is-unread:not(.open) {
+  background: color-mix(in srgb, var(--panel) 96%, var(--accent));
+}
+.reader-list .art-item:hover {
+  background: color-mix(in srgb, var(--panel) 93%, var(--accent));
+  border-color: var(--hig-separator-strong);
+  box-shadow: var(--elevation-1);
+}
+.reader-list .art-item.open {
+  background: var(--panel);
+  /* 展开容器会随正文滚动，边框无法跟随吸顶标题的圆角，故去掉外框。 */
+  border-color: transparent;
+  box-shadow: none;
+}
+.reader-list .art-item.open .art-row {
+  background: color-mix(in srgb, var(--panel) 96%, var(--accent));
+  border-bottom: 1px solid var(--hig-separator);
+}
+.reader-list .art-title { letter-spacing: .01em; }
+.reader-list .art-item.is-unread .art-title { color: var(--hig-label); }
+.reader-list .art-meta .src-pill {
+  color: var(--hig-tint-text);
+  background: var(--hig-tint-soft);
+}
+.reader-list .art-date { font-variant-numeric: tabular-nums; }
+.reader-list .art-star:focus-visible,
+.reader-list .art-head:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+
 
 /* 搜索命中：主色同源淡底 + 继承正文色，跟随 light/dark × 6 档主色自动换色。
    只给命中片段上色，不写死黄底（暗色下会刺眼），也不改字重避免列表抖动。 */
@@ -435,6 +469,59 @@ button.dd-trigger.select { background-image: none; }
  * 卡 = 原生 <details class="sec model-card">，折叠/持久化/无障碍语义照旧走 .sec。
  * 这里只加「卡片」视感：圆角 + 细边 + 表面材质 + 编号/说明；卡内子节
  * (.model-sub) 不再是独立折叠，视觉上属于同一张卡。窄屏就近收边距。 */
+.settings-modal .modal-head {
+  background: color-mix(in srgb, var(--panel) 96%, var(--accent));
+  border-bottom-color: var(--hig-separator);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.settings-modal .settings-nav {
+  background: color-mix(in srgb, var(--panel) 92%, var(--bg));
+  border-color: var(--hig-separator);
+}
+.settings-modal .settings-search {
+  background: var(--panel);
+  border-color: var(--hig-separator);
+  box-shadow: none;
+}
+.settings-modal .settings-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+.settings-modal .tab { transition: background var(--dur-base), color var(--dur-base); }
+.settings-modal .tab:hover { background: var(--hig-fill-2); }
+.settings-modal .tab.active {
+  background: var(--hig-tint-soft);
+  color: var(--hig-tint-text);
+}
+.settings-modal .settings-context {
+  background: color-mix(in srgb, var(--panel) 97%, var(--accent));
+  border-bottom: 1px solid var(--hig-separator);
+}
+.settings-modal .settings-context-title { color: var(--hig-label); }
+.settings-modal .source-add {
+  background: color-mix(in srgb, var(--panel) 96%, var(--accent));
+  border-bottom-color: var(--hig-separator);
+}
+.settings-modal .source-opts label {
+  color: var(--hig-label);
+}
+.settings-modal .source-help {
+  border-top: 1px solid var(--hig-separator);
+}
+.settings-modal .src-img-cache {
+  border-top: 1px solid var(--hig-separator);
+}
+.settings-modal .sec-head:hover,
+.settings-modal .feed-group-head:hover { background: var(--hig-fill-2); }
+.settings-modal .pane-foot {
+  background: color-mix(in srgb, var(--panel) 96%, var(--bg));
+  border-top-color: var(--hig-separator);
+}
+.settings-modal .tab:focus-visible,
+.settings-modal .settings-search-clear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
 .model-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);

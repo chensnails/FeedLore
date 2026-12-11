@@ -464,6 +464,81 @@ test('接口级：真库 + 真鉴权 + 契约校验', { skip: SKIP }, async (t) 
       assert.ok(plain.entries.length >= 3);
     });
 
+    await t.test('普通搜索包含本人 AI 标签，相关度与标签一致', async () => {
+      const rows = await db.select({ id: entriesTable.id }).from(entriesTable).limit(1);
+      assert.ok(rows[0]);
+      const entryId = rows[0].id;
+      await db.execute(sql`insert into entry_ai_tags (id, user_id, entry_id, tags)
+        values ('itest-search-ai-tag', ${userId}, ${entryId}, ARRAY['独特AI标签词'])`);
+      try {
+        const res = await call(
+          `/api/entries?q=${encodeURIComponent('独特AI标签词')}&sort=relevance`,
+        );
+        assert.equal(res.status, 200);
+        const result = parse(entriesListResponse, await res.json(), 'AI 标签搜索');
+        assert.ok(result.entries.some((entry) => entry.id === String(entryId)));
+      } finally {
+        await db.execute(sql`delete from entry_ai_tags where id = 'itest-search-ai-tag'`);
+      }
+    });
+
+    await t.test('规则预览仅检查本人文章且不修改数据', async () => {
+      const before = await (await call('/api/entries?scope=all&limit=10')).json();
+      const rules = [
+        {
+          id: 'preview',
+          on: true,
+          when: { keywords: ['条目'], match: 'any' },
+          then: { favorite: true, markRead: true },
+        },
+      ];
+      const res = await call('/api/rules/preview', {
+        method: 'POST',
+        json: { rules },
+      });
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as {
+        examined: number;
+        matches: { id: string; title: string }[];
+      };
+      assert.ok(body.examined >= 2);
+      assert.ok(body.matches.some((entry) => entry.title === '条目一'));
+      const after = await (await call('/api/entries?scope=all&limit=10')).json();
+      assert.deepEqual(after, before);
+      const id = body.matches.find((entry) => entry.title === '条目一')!.id;
+      const applied = await call('/api/rules/apply-preview', {
+        method: 'POST',
+        json: { rules, ids: [id] },
+      });
+      assert.equal(applied.status, 200, await applied.clone().text());
+      assert.equal(((await applied.json()) as { matched: number }).matched, 1);
+      const [changed] = await db
+        .select({ favorite: entriesTable.isFavorite })
+        .from(entriesTable)
+        .where(eq(entriesTable.id, Number(id)));
+      assert.equal(changed?.favorite, true);
+      const oldDate = new Date('2025-01-02T03:04:05.000Z');
+      await db
+        .update(entriesTable)
+        .set({ isFavorite: true, favoritedAt: oldDate, isRead: true, readAt: oldDate })
+        .where(eq(entriesTable.id, Number(id)));
+      const again = await call('/api/rules/apply-preview', {
+        method: 'POST',
+        json: { rules, ids: [id] },
+      });
+      assert.equal(again.status, 200);
+      const [preserved] = await db
+        .select({ favoritedAt: entriesTable.favoritedAt, readAt: entriesTable.readAt })
+        .from(entriesTable)
+        .where(eq(entriesTable.id, Number(id)));
+      assert.equal(preserved?.favoritedAt?.getTime(), oldDate.getTime());
+      assert.equal(preserved?.readAt?.getTime(), oldDate.getTime());
+      await db
+        .update(entriesTable)
+        .set({ isFavorite: false, favoritedAt: null, isRead: false, readAt: null })
+        .where(eq(entriesTable.id, Number(id)));
+    });
+
     /* 批量已读的撤销：回执给一个批次时间戳，撤销只命中「仍是这一批」的行。
      * 不能按「最近 N 秒标记的全部回滚」：用户可能在这期间单独标了别的文章。 */
     await t.test('批量已读：回执带批次时间戳，撤销只回滚这一批', async () => {
@@ -1362,6 +1437,29 @@ test('接口级：真库 + 真鉴权 + 契约校验', { skip: SKIP }, async (t) 
         body: JSON.stringify(mcpInit),
       });
       assert.notEqual(before.status, 401, '未吊销的令牌必须能通过 Bearer 鉴权');
+
+      async function mcpCall(name: string, args: Record<string, unknown>) {
+        const response = await app.request('/mcp', {
+          method: 'POST',
+          headers: mcpHeaders,
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 2,
+            method: 'tools/call',
+            params: { name, arguments: args },
+          }),
+        });
+        assert.equal(response.status, 200);
+        return (await response.json()) as {
+          result: { isError?: boolean; content: { text: string }[] };
+        };
+      }
+      const denied = await mcpCall('feedlore_summarize_entry', { id: '1' });
+      assert.equal(denied.result.isError, true);
+      assert.equal(JSON.parse(denied.result.content[0]!.text).error, 'E_MCP_FORBIDDEN');
+      const missing = await mcpCall('feedlore_get_ai_job', { id: 'not-an-owned-job' });
+      assert.equal(missing.result.isError, true);
+      assert.equal(JSON.parse(missing.result.content[0]!.text).error, 'E_AI_JOB_NOT_FOUND');
 
       const revoked = await app.request(`/api/mcp-tokens/${token.id}`, {
         method: 'DELETE',

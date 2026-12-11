@@ -20,7 +20,7 @@
    - 类型：**HTTP / Streamable HTTP**（有的客户端叫「远程服务器」或「URL」）；
    - 地址：`https://你的域名/mcp`；
    - 请求头：`Authorization: Bearer flm_你的令牌`。
-3. 客户端里应能看到 7 个 `feedlore_*` 工具（5 个只读 + 2 个 AI 写工具），即可开始对话。
+3. 客户端里应能看到 8 个 `feedlore_*` 工具（6 个只读 + 2 个 AI 写工具），即可开始对话。
 
 Cherry Studio / Claude 这类支持自定义请求头的客户端直接按上面填即可；
 stdio 型客户端可用 `mcp-remote` 之类的桥接器转发。
@@ -51,7 +51,7 @@ curl -s https://你的域名/mcp \
 
 ---
 
-## 2. 工具一览（5 只读 + 2 AI 写工具）
+## 2. 工具一览（6 只读 + 2 AI 写工具）
 
 | 工具                    | 入参                                                                               | 说明                                                                                                                      |
 | ----------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -59,15 +59,18 @@ curl -s https://你的域名/mcp \
 | `feedlore_list_entries` | `feeds?` `q?` `tag?` `unread?` `fav?` `watch?` `scope?` `sort?` `offset?` `limit?` | 文章列表（标题+摘要，不含正文）。`q` 覆盖标题/摘要/正文/标签；`sort` = `new`/`old`/`name`（默认 new）；`scope` 默认 `all` |
 | `feedlore_get_entry`    | `id`                                                                               | 单篇全文；超过 24000 字符截断并返回 `truncated: true` 与 `totalChars`                                                     |
 | `feedlore_list_digests` | `{}`                                                                               | 已生成日报的日期列表（新→旧，最多 120 天）                                                                                |
+| `feedlore_get_ai_job`   | `id`                                                                               | 查询本人 AI 任务的状态、耗时、结果或错误                                                                                  |
 | `feedlore_get_digest`   | `date?`（YYYY-MM-DD）                                                              | 某天日报全文（总览+精选+分组摘要）；不传默认今天（上海时区）                                                              |
 
 以下两个是 **AI 写工具**，需 `scope=write` 的令牌（在设置 → MCP 接口创建时选 write）；
-用只读令牌调用会返回 403 `E_MCP_SCOPE_DENIED`。它们会消耗账号的 AI 额度：
+用只读令牌调用会返回 MCP 工具错误 `E_MCP_FORBIDDEN`（HTTP 200，`isError: true`）。它们会消耗账号的 AI 额度：
 
-| 工具                       | 入参             | 说明                                                    |
-| -------------------------- | ---------------- | ------------------------------------------------------- |
-| `feedlore_summarize_entry` | `id`             | 让模型总结指定文章（经 AI 任务队列，返回 jobId 或结果） |
-| `feedlore_ask_entry`       | `id`, `question` | 针对指定文章向模型提问，答案带文章内引用                |
+| 工具                       | 入参             | 说明                   |
+| -------------------------- | ---------------- | ---------------------- |
+| `feedlore_summarize_entry` | `id`             | 提交摘要任务，返回 job |
+| `feedlore_ask_entry`       | `id`, `question` | 提交问答任务，返回 job |
+
+提交 AI 工具后，使用返回的 `job.id` 调用 `feedlore_get_ai_job` 轮询至 `succeeded` 或 `failed`。服务重启会将未完成任务标记为失败，需要重新提交。
 
 约束：`limit` 默认 20、**硬上限 50**（控制 AI 上下文体积）；列表条目按令牌归属账号过滤，
 AI 只能看到这枚令牌主人自己的订阅。
@@ -97,20 +100,20 @@ AI 只能看到这枚令牌主人自己的订阅。
   显示在设置页与日志里。
 - **吊销**：设置页随时软吊销，下一次请求即失效；每账号上限 20 枚。
 - **限流**：每令牌 120 次/分钟，超出返回 429（`E_MCP_RATE_LIMITED`）。
-- **权限边界**：5 个只读工具对 `read` / `write` 令牌都开放；2 个 AI 写工具需要 `write`
+- **权限边界**：6 个只读工具对 `read` / `write` 令牌都开放；2 个 AI 写工具需要 `write`
   令牌。用户管理、配置、导入还原等管理类接口**不接受 MCP 调用**；只读账户无法创建令牌。
 - **令牌保管建议**：等同密码，只发给可信客户端；泄露就吊销重发。
 
 ### 错误码
 
-| 码                      | HTTP | 含义                                            |
-| ----------------------- | ---- | ----------------------------------------------- |
-| `E_MCP_TOKEN_INVALID`   | 401  | 缺失或无效的令牌                                |
-| `E_MCP_RATE_LIMITED`    | 429  | 超过限流（响应 `params.retryAfter` 为等待秒数） |
-| `E_MCP_DISABLED`        | 404  | 服务端关闭了 MCP（`MCP_ENABLED=0`）             |
-| `E_MCP_SCOPE_DENIED`    | 403  | 令牌权限档不够（AI 写工具需要 `scope=write`）   |
-| `E_MCP_TOKEN_LIMIT`     | 400  | 令牌数量达上限                                  |
-| `E_MCP_TOKEN_NOT_FOUND` | 404  | 令牌不存在或已吊销                              |
+| 码                      | HTTP | 含义                                                |
+| ----------------------- | ---- | --------------------------------------------------- |
+| `E_MCP_TOKEN_INVALID`   | 401  | 缺失或无效的令牌                                    |
+| `E_MCP_RATE_LIMITED`    | 429  | 超过限流（响应 `params.retryAfter` 为等待秒数）     |
+| `E_MCP_DISABLED`        | 404  | 服务端关闭了 MCP（`MCP_ENABLED=0`）                 |
+| `E_MCP_FORBIDDEN`       | 200  | 工具结果中的权限错误（AI 写工具需要 `scope=write`） |
+| `E_MCP_TOKEN_LIMIT`     | 400  | 令牌数量达上限                                      |
+| `E_MCP_TOKEN_NOT_FOUND` | 404  | 令牌不存在或已吊销                                  |
 
 > 说明：401 故意**不带** `WWW-Authenticate` 头 —— 部分客户端看到它会进入 OAuth 发现
 > 流程，发现不到反而报出更迷惑的错误。本服务器走「静态 Bearer 令牌」模型，不走 OAuth。

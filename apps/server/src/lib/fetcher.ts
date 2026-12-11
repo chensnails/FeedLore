@@ -18,7 +18,8 @@ import { enhanceWithFullText, pruneArticleCache } from './fulltext';
 import { log } from './logger';
 import { safeFetch } from './net';
 import { userFilters, userRules, userWatchRules, userWebhook } from './prefs';
-import { applyRulesToFresh } from './rules';
+import { recordRuleRun } from './ruleRuntime';
+import { applyRulesToFresh, mergeRuleEffects } from './rules';
 import { scopeAllows } from './scope';
 import { getSource, type SourceConfig } from './settings';
 import { classify, notifyRuleNames } from './watch';
@@ -241,8 +242,16 @@ async function doRefreshGroup(
 
       const rules = userRules(memberPrefs).filter((r) => r.on !== false);
       if (rules.length && up.fresh.length) {
+        let matched = 0;
         try {
+          matched = up.fresh.filter((entry) => mergeRuleEffects(rules, entry, m) !== null).length;
           const hits = await applyRulesToFresh(db, m.id, m, up.fresh, rules);
+          recordRuleRun(m.ownerId, {
+            at: new Date().toISOString(),
+            processed: up.fresh.length,
+            matched,
+            failed: false,
+          });
           for (const h of hits) {
             pendingHits.push({
               ownerId: m.ownerId,
@@ -254,6 +263,12 @@ async function doRefreshGroup(
             });
           }
         } catch (e) {
+          recordRuleRun(m.ownerId, {
+            at: new Date().toISOString(),
+            processed: up.fresh.length,
+            matched,
+            failed: true,
+          });
           log.error('[rules] apply failed:', (e as Error)?.message ?? e);
         }
       }

@@ -20,6 +20,9 @@ interface Layer {
 }
 
 const layers: Layer[] = [];
+const layerPops = new WeakSet<Event>();
+/** 浮层消费的返回事件不应同时触发视图导航。 */
+export const isLayerPop = (event: Event) => layerPops.has(event);
 let seq = 0;
 /** 我们自己调 history.back() 时置位：那一发 popstate 只用来清账 */
 let selfBack = 0;
@@ -102,15 +105,19 @@ export function releaseLayer(token: number) {
   }
 }
 
-window.addEventListener('popstate', () => {
+window.addEventListener('popstate', (event) => {
   if (selfBack > 0) {
+    layerPops.add(event);
     selfBack -= 1;
     if (awaitingBack > 0) awaitingBack -= 1;
     flushQueuedPush();
     return;
   }
   const top = layers.pop();
-  if (top) top.close();
+  if (top) {
+    layerPops.add(event);
+    top.close();
+  }
 });
 
 /** 测试 / 诊断用：当前栈里还有几层 */

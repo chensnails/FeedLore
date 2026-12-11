@@ -22,24 +22,16 @@
  *    绝不把异常抛给 SDK 变成纯文本。这样「真的 0 条」和「调用失败」永远可区分。
  */
 
-import {
-  type ChatMessage,
-  chat,
-  listDigestDates,
-  type ResolvedLlm,
-  readDigest,
-  shanghaiDate,
-} from '@feedlore/ai';
+import { listDigestDates, readDigest, shanghaiDate } from '@feedlore/ai';
 import { type Db, entries as entriesTable, feeds } from '@feedlore/db';
 import { type CallToolResult, McpServer } from '@modelcontextprotocol/server';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { APP_VERSION } from '../env';
-import { recordAiUsage } from '../lib/aiUsage';
+import { createJob, readJob, toJobView } from '../lib/aiJobs';
+import { ApiException } from '../lib/apiError';
 import { toCard } from '../lib/dto';
 import { CARD_COLUMNS, entryConditions, parseFeedIds } from '../lib/entriesQuery';
-import { resolveLlmForTask } from '../lib/llm';
-import { assertPublicHost, safeFetch } from '../lib/net';
 import type { McpUser } from '../middleware/mcpAuth';
 
 /** 单篇正文给 AI 的上限：超出截断并标注，模型需要更多时可以分段检索关键词。 */
@@ -70,6 +62,7 @@ async function guard(fn: () => Promise<CallToolResult>): Promise<CallToolResult>
     return await fn();
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    if (err instanceof ApiException) return errorResult(err.code, message);
     return errorResult('E_MCP_TOOL_FAILED', message);
   }
 }
@@ -136,21 +129,6 @@ export function mcpAiSystemPrompt(
     case 'explain':
       return `你是一个善于科普的讲解者。请用通俗易懂的语言向非专业读者解释下面这篇文章在讲什么、为什么重要，使用${lang}，3-5 句。只输出解释本身。`;
   }
-}
-
-/**
- * 为 MCP 写工具解析并校验模型配置：走统一解析器（含 mcp 能力开关与路由）
- * → 三件套完整性 → assertPublicHost（SSRF）。
- * 缺配置或地址非公网一律抛错，由 guard() 转成结构化错误。
- */
-async function resolveMcpLlm(db: Db, uid: string): Promise<ResolvedLlm> {
-  const llm = await resolveLlmForTask(db, uid, 'mcp');
-  if (!llm.baseUrl || !llm.apiKey || !llm.model) {
-    throw new Error('当前账号未配置可用的模型（baseUrl / apiKey / model 至少缺一项）');
-  }
-  // SSRF：模型地址必须先过出网校验，再交给 chat() 的 safeFetch
-  await assertPublicHost(llm.baseUrl);
-  return llm;
 }
 
 export function buildMcpServer(db: Db, user: McpUser): McpServer {
@@ -512,58 +490,13 @@ export function buildMcpServer(db: Db, user: McpUser): McpServer {
           });
         }
 
-        // owner 隔离：复用 feedlore_get_entry 的同形查询，id 猜对也读不到别人的正文
-        const [entry] = await db
-          .select({ content: entriesTable.content, title: entriesTable.title })
-          .from(entriesTable)
-          .innerJoin(feeds, eq(feeds.id, entriesTable.feedId))
-          .where(and(eq(entriesTable.id, id), eq(feeds.ownerId, uid)))
-          .limit(1);
-        if (!entry)
-          return errorResult('E_ENTRY_NOT_FOUND', `条目 ${id} 不存在或不属于当前账号`, { ...who });
-
-        const llm = await resolveMcpLlm(db, uid);
-        const cut = truncateContent(entry.content ?? '');
-        const messages: ChatMessage[] = [
-          {
-            role: 'system',
-            content: mcpAiSystemPrompt(action ?? 'summary', targetLang ?? '简体中文'),
-          },
-          {
-            role: 'user',
-            content: `文章标题：${entry.title ?? '(无标题)'}\n\n正文：\n${cut.content}`,
-          },
-        ];
-
-        const started = Date.now();
-        const label = (entry.title ?? '').trim() || 'MCP 单篇摘要';
-        try {
-          const { content: result, usage } = await chat(messages, llm, { fetchImpl: safeFetch });
-          await recordAiUsage(db, user.id, 'mcp', usage, true, 1, {
-            model: llm.model,
-            label,
-            durationMs: Date.now() - started,
-          });
-          return textResult({
-            ...who,
-            id,
-            action: action ?? 'summary',
-            truncated: cut.truncated,
-            totalChars: cut.totalChars,
-            result,
-          });
-        } catch (e) {
-          // 模型失败也是结构化：客户端能区分「AI 报错」与「没查到数据」；明细里同样留痕
-          await recordAiUsage(db, user.id, 'mcp', null, false, 1, {
-            model: llm.model,
-            label,
-            durationMs: Date.now() - started,
-            error: (e as Error)?.message ?? String(e),
-          });
-          return errorResult('E_AI_CALL_FAILED', (e as Error)?.message ?? 'AI 调用失败', {
-            ...who,
-          });
-        }
+        const job = await createJob(db, uid, {
+          kind: 'mcp_ai',
+          entryId: id,
+          action: action ?? 'summary',
+          targetLang,
+        });
+        return textResult({ ...who, job: toJobView(job) });
       }),
   );
 
@@ -601,58 +534,29 @@ export function buildMcpServer(db: Db, user: McpUser): McpServer {
           });
         }
 
-        const [entry] = await db
-          .select({ content: entriesTable.content, title: entriesTable.title })
-          .from(entriesTable)
-          .innerJoin(feeds, eq(feeds.id, entriesTable.feedId))
-          .where(and(eq(entriesTable.id, id), eq(feeds.ownerId, uid)))
-          .limit(1);
-        if (!entry)
-          return errorResult('E_ENTRY_NOT_FOUND', `条目 ${id} 不存在或不属于当前账号`, { ...who });
+        const job = await createJob(db, uid, {
+          kind: 'mcp_ai',
+          entryId: id,
+          action: 'ask',
+          question,
+        });
+        return textResult({ ...who, job: toJobView(job) });
+      }),
+  );
 
-        const llm = await resolveMcpLlm(db, uid);
-        const cut = truncateContent(entry.content ?? '');
-        const messages: ChatMessage[] = [
-          {
-            role: 'system',
-            content:
-              '你是一个善于答疑的助手。下面是一篇 RSS 订阅文章的原文。请严格基于文章内容回答用户的问题；' +
-              '若文章未提及该信息，请如实说明「文章未涉及该信息」。使用简体中文，回答简洁准确。',
-          },
-          {
-            role: 'user',
-            content: `文章标题：${entry.title ?? '(无标题)'}\n\n正文：\n${cut.content}\n\n用户问题：${question}`,
-          },
-        ];
-
-        const started = Date.now();
-        const label = (entry.title ?? '').trim() || 'MCP 单篇问答';
-        try {
-          const { content: result, usage } = await chat(messages, llm, { fetchImpl: safeFetch });
-          await recordAiUsage(db, user.id, 'mcp', usage, true, 1, {
-            model: llm.model,
-            label,
-            durationMs: Date.now() - started,
-          });
-          return textResult({
-            ...who,
-            id,
-            question,
-            truncated: cut.truncated,
-            totalChars: cut.totalChars,
-            result,
-          });
-        } catch (e) {
-          await recordAiUsage(db, user.id, 'mcp', null, false, 1, {
-            model: llm.model,
-            label,
-            durationMs: Date.now() - started,
-            error: (e as Error)?.message ?? String(e),
-          });
-          return errorResult('E_AI_CALL_FAILED', (e as Error)?.message ?? 'AI 调用失败', {
-            ...who,
-          });
-        }
+  server.registerTool(
+    'feedlore_get_ai_job',
+    {
+      title: '查询 AI 任务',
+      description: '查询本账号提交的 AI 任务状态和结果。',
+      inputSchema: z.object({ id: z.string().min(1).max(100) }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ id }) =>
+      guard(async () => {
+        const job = await readJob(db, uid, id, 'mcp_ai');
+        if (!job) return errorResult('E_AI_JOB_NOT_FOUND', '任务不存在或不属于当前账号');
+        return textResult({ ...who, job });
       }),
   );
 

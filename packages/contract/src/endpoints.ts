@@ -610,6 +610,24 @@ export const prefsResponse = z.object({
   webhookUrl: z.string(),
   digest: M.DigestConfigSchema,
   rules: z.array(M.RuleSchema),
+  ruleLastRun: z
+    .object({
+      at: z.string(),
+      processed: z.number().int(),
+      matched: z.number().int(),
+      failed: z.boolean(),
+    })
+    .nullable()
+    .optional(),
+  ruleLastFailure: z
+    .object({
+      at: z.string(),
+      processed: z.number().int(),
+      matched: z.number().int(),
+      failed: z.boolean(),
+    })
+    .nullable()
+    .optional(),
   llm: M.LlmViewSchema,
   /** 厂商 / 接入点（0017）：名称 + 地址 + 加密 Key。 */
   llmVendors: z.array(M.LlmVendorViewSchema),
@@ -900,6 +918,8 @@ export const aiJobSchema = z.object({
   finishedAt: z.string().nullable(),
   /** 已耗时：运行中 = 至今，结束 = 总时长 */
   durationMs: z.number().int(),
+  queueMs: z.number().int(),
+  executionMs: z.number().int(),
 });
 export type AiJob = z.infer<typeof aiJobSchema>;
 
