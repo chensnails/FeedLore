@@ -8906,6 +8906,8 @@ const withEFP = (el, fn) => {
   await sleep(30);
   t('空态文案（未读）', () => {
     if (R('#readerEmpty').hidden) throw new Error('空态应显示');
+    if (!R('#readerEmpty').classList.contains('state-block'))
+      throw new Error('空态应收口到 StateBlock 外壳');
     if (R('#readerEmpty').textContent.indexOf('没有未读文章了') < 0)
       throw new Error(R('#readerEmpty').textContent);
   });

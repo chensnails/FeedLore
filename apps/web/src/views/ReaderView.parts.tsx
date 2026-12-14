@@ -14,6 +14,7 @@ import { widthSrcSet } from '../imgSrc.ts';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
 import { HighlightText } from '../ui/HighlightText.tsx';
 import { Icon } from '../ui/Icon.tsx';
+import { StateBlock } from '../ui/StateBlock.tsx';
 import type { EmptyAction } from './ReaderView.hooks.ts';
 // ArtBody 是 ReaderView.tsx 的函数声明（渲染期取值），此处回引不构成初始化期环。
 import { ArtBody } from './ReaderView.tsx';
@@ -494,19 +495,20 @@ export function ReaderEmpty({
   hidden: boolean;
 }) {
   return (
-    <div className="empty" id="readerEmpty" hidden={hidden}>
-      <div className="empty-ico">
-        <svg className="ico" aria-hidden="true" focusable="false">
-          <use href="#i-inbox" />
-        </svg>
-      </div>
+    <StateBlock
+      id="readerEmpty"
+      className="empty"
+      icon="inbox"
+      iconClassName="empty-ico"
+      hidden={hidden}
+    >
       <p>{msg}</p>
       {action ? (
         <button type="button" className="btn btn-primary empty-action" onClick={action.run}>
           {action.label}
         </button>
       ) : null}
-    </div>
+    </StateBlock>
   );
 }
 

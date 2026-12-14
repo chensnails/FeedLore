@@ -17,6 +17,7 @@ import { CopyButton, copyableLinks, OpenButton } from '../ui/EntryActions.tsx';
 import { HighlightText } from '../ui/HighlightText.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { SavedSearches } from '../ui/SavedSearches.tsx';
+import { StateBlock } from '../ui/StateBlock.tsx';
 import { CardDetail } from './CardDetail.tsx';
 import type { EmptyAction } from './CardsView.hooks.ts';
 
@@ -524,12 +525,7 @@ export function CardsMain({
       )}
 
       {showEmpty ? (
-        <div id="empty" className="empty">
-          <div className="empty-ico">
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-inbox" />
-            </svg>
-          </div>
+        <StateBlock id="empty" className="empty" icon="inbox" iconClassName="empty-ico">
           <p>{emptyMsg}</p>
           {emptyAction ? (
             <button
@@ -540,16 +536,11 @@ export function CardsMain({
               {emptyAction.label}
             </button>
           ) : null}
-        </div>
+        </StateBlock>
       ) : (
-        <div id="empty" className="empty" hidden>
-          <div className="empty-ico">
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-inbox" />
-            </svg>
-          </div>
+        <StateBlock id="empty" className="empty" icon="inbox" iconClassName="empty-ico" hidden>
           <p />
-        </div>
+        </StateBlock>
       )}
 
       <div className="loadmore-wrap">
