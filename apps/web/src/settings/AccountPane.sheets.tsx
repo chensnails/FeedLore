@@ -11,7 +11,7 @@ import {
   ROLE_LABEL,
 } from './AccountPane.utils.ts';
 import { DetailSheet } from './DetailSheet.tsx';
-import { Result } from './primitives.tsx';
+import { FieldError, fieldAria, Result, useFieldErrors } from './primitives.tsx';
 
 /* ---------- 登录设备详情层 ---------- */
 export function DeviceSheet({
@@ -87,6 +87,7 @@ export function UserSheet({
 }) {
   const [pass, setPass] = useState('');
   const [err, setErr] = useState('');
+  const fields = useFieldErrors<'pass'>();
   const self = !!user.isSelf;
 
   // Dropdown 是受控组件：value={user.role}，失败时 user.role 没变，显示自然回滚，
@@ -106,13 +107,16 @@ export function UserSheet({
 
   const submitPass = async () => {
     if (pass.length < 4) {
+      fields.set('pass', '密码至少 4 位');
       setErr('密码至少 4 位');
       return;
     }
     setErr('');
     const res = await onPassword(user, pass);
-    if (res.ok) setPass('');
-    else setErr(res.error || '设置失败');
+    if (res.ok) {
+      setPass('');
+      fields.clearAll();
+    } else setErr(res.error || '设置失败');
   };
 
   return (
@@ -178,7 +182,13 @@ export function UserSheet({
               placeholder="至少 4 位"
               autoComplete="new-password"
               value={pass}
-              onChange={/** @param {*} [ev] */ (ev) => setPass(ev.target.value)}
+              onChange={
+                /** @param {*} [ev] */ (ev) => {
+                  setPass(ev.target.value);
+                  fields.clear('pass');
+                }
+              }
+              {...fieldAria('dsUserPassErr', !!fields.errors.pass, 'dsUserPassTip')}
               onKeyDown={
                 /** @param {*} [ev] */ (ev) => {
                   if (ev.key === 'Enter') {
@@ -188,6 +198,7 @@ export function UserSheet({
                 }
               }
             />
+            <FieldError id="dsUserPassErr" message={fields.errors.pass} />
             <button
               className="btn btn-ghost btn-sm"
               id="setUserPassBtn"
@@ -198,7 +209,9 @@ export function UserSheet({
             >
               设置密码
             </button>
-            <small className="form-tip">保存后立即生效，对方已登录的设备会被要求重新登录。</small>
+            <small className="form-tip" id="dsUserPassTip">
+              保存后立即生效，对方已登录的设备会被要求重新登录。
+            </small>
           </div>
 
           <small className="form-tip">删除用户会一并删除其订阅源、条目与日报，且不可恢复。</small>
@@ -224,18 +237,22 @@ export function AddUserSheet({
   const [pass, setPass] = useState('');
   const [role, setRole] = useState<Role>('user');
   const [err, setErr] = useState('');
+  const fields = useFieldErrors<'name' | 'pass'>();
 
   const submit = async () => {
     const n = name.trim();
     if (!n) {
+      fields.set('name', '请填写用户名');
       setErr('请填写用户名');
       return;
     }
     if (pass.length < 4) {
+      fields.set('pass', '密码至少 4 位');
       setErr('密码至少 4 位');
       return;
     }
     setErr('');
+    fields.clearAll();
     const res = await onCreate(n, pass, role);
     if (!res.ok) setErr(res.error || '创建失败');
   };
@@ -272,7 +289,13 @@ export function AddUserSheet({
           aria-label="新用户的用户名"
           autoComplete="off"
           value={name}
-          onChange={/** @param {*} [ev] */ (ev) => setName(ev.target.value)}
+          onChange={
+            /** @param {*} [ev] */ (ev) => {
+              setName(ev.target.value);
+              fields.clear('name');
+            }
+          }
+          {...fieldAria('newUserNameErr', !!fields.errors.name)}
           onKeyDown={
             /** @param {*} [ev] */ (ev) => {
               if (ev.key === 'Enter') {
@@ -282,6 +305,7 @@ export function AddUserSheet({
             }
           }
         />
+        <FieldError id="newUserNameErr" message={fields.errors.name} />
       </div>
       <div className="form-row">
         <label htmlFor="newUserPass">密码</label>
@@ -292,7 +316,13 @@ export function AddUserSheet({
           aria-label="新用户的密码"
           autoComplete="new-password"
           value={pass}
-          onChange={/** @param {*} [ev] */ (ev) => setPass(ev.target.value)}
+          onChange={
+            /** @param {*} [ev] */ (ev) => {
+              setPass(ev.target.value);
+              fields.clear('pass');
+            }
+          }
+          {...fieldAria('newUserPassErr', !!fields.errors.pass)}
           onKeyDown={
             /** @param {*} [ev] */ (ev) => {
               if (ev.key === 'Enter') {
@@ -302,6 +332,7 @@ export function AddUserSheet({
             }
           }
         />
+        <FieldError id="newUserPassErr" message={fields.errors.pass} />
       </div>
       <div className="form-row">
         <label>角色</label>

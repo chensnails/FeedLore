@@ -223,6 +223,46 @@ export function Result({ id, result }: ResultProps) {
   );
 }
 
+/**
+ * 字段级校验错误：只存「哪个字段错、错什么」，不接管提交流程与顶部摘要。
+ * 服务端错误仍由 Result 播报；这里的错误常驻到用户改动该字段为止，
+ * 避免保存失败后用户还要猜是哪一项不合法。
+ */
+export function useFieldErrors<K extends string>() {
+  const [errors, setErrors] = useState<Partial<Record<K, string>>>({});
+  const set = useCallback((field: K, msg: string) => {
+    setErrors((prev) => ({ ...prev, [field]: msg }));
+  }, []);
+  const clear = useCallback((field: K) => {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }, []);
+  const clearAll = useCallback(() => setErrors({}), []);
+  return { errors, set, clear, clearAll };
+}
+
+/** 字段旁的红色提示：复用现有 form-tip 排版，只在出错时出现，不新增 toast 队列。 */
+export function FieldError({ id, message }: { id: string; message?: string | null }) {
+  return message ? (
+    <small className="form-tip is-warn" id={id} role="alert">
+      {message}
+    </small>
+  ) : null;
+}
+
+/** 给输入框拼 aria-invalid / aria-describedby，保留字段原有的说明文本 id。 */
+export function fieldAria(errorId: string, hasError?: boolean, tipId?: string) {
+  return {
+    'aria-invalid': hasError ? ('true' as const) : undefined,
+    'aria-describedby':
+      [tipId, hasError ? errorId : undefined].filter(Boolean).join(' ') || undefined,
+  };
+}
+
 /** test-result 的配套状态：ok 4 秒后自动清除，err 常驻（与旧 showResult 语义一致）。 */
 export function useResult(
   state?: ResultData | null,

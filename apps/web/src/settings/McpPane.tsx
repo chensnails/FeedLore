@@ -21,7 +21,14 @@ import { useEffect, useRef, useState } from 'react';
 import { qk } from '../kernel/query.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { DetailSheet } from './DetailSheet.tsx';
-import { Result, Section, useResult } from './primitives.tsx';
+import {
+  FieldError,
+  fieldAria,
+  Result,
+  Section,
+  useFieldErrors,
+  useResult,
+} from './primitives.tsx';
 
 const S = () => core;
 
@@ -101,14 +108,17 @@ function NewTokenSheet({ onClose, onCreated }: NewTokenSheetProps) {
   const [fresh, setFresh] = useState<{ secret: string; prefix: string } | null>(null); // {secret, prefix}
   const [copied, setCopied] = useState(false);
   const [err, setErr] = useState('');
+  const fields = useFieldErrors<'name'>();
 
   const create = async () => {
     const n = name.trim();
     if (!n) {
+      fields.set('name', '先给令牌起个名字（比如接的客户端）');
       setErr('先给令牌起个名字（比如接的客户端）');
       return;
     }
     setBusy(true);
+    fields.clearAll();
     setErr('');
     try {
       const res = await s.apiFetch('/api/mcp-tokens', {
@@ -191,7 +201,11 @@ function NewTokenSheet({ onClose, onCreated }: NewTokenSheetProps) {
             maxLength={40}
             autoComplete="off"
             value={name}
-            onChange={(ev) => setName(ev.target.value)}
+            onChange={(ev) => {
+              setName(ev.target.value);
+              fields.clear('name');
+            }}
+            {...fieldAria('newTokenNameErr', !!fields.errors.name, 'newTokenNameTip')}
             onKeyDown={(ev) => {
               if (ev.key === 'Enter') {
                 ev.preventDefault();
@@ -199,7 +213,8 @@ function NewTokenSheet({ onClose, onCreated }: NewTokenSheetProps) {
               }
             }}
           />
-          <small className="form-tip">
+          <FieldError id="newTokenNameErr" message={fields.errors.name} />
+          <small className="form-tip" id="newTokenNameTip">
             名字只用来区分客户端，之后删改都按它找；令牌本身只读，不会改动你的数据。
           </small>
         </div>

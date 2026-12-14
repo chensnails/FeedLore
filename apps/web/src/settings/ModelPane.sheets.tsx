@@ -15,7 +15,7 @@ import {
   S,
   tempText,
 } from './ModelPane.utils.ts';
-import { Result, useResult } from './primitives.tsx';
+import { FieldError, fieldAria, Result, useFieldErrors, useResult } from './primitives.tsx';
 
 /* ============================ 模型详情层 ============================ */
 
@@ -47,6 +47,7 @@ export function ModelSheet({
   const [listErr, setListErr] = useState('');
   const [busy, setBusy] = useState('');
   const [result, showResult] = useResult();
+  const fields = useFieldErrors<'upstream' | 'temp'>();
 
   const vendorOptions = ai.vendors.map((v: LlmVendorView) => ({ value: v.id, label: v.name }));
   const lockedDefault = editing && model.isDefault;
@@ -76,14 +77,17 @@ export function ModelSheet({
       return;
     }
     if (!upstream.trim()) {
+      fields.set('upstream', '模型名不能为空');
       showResult(false, '模型名不能为空');
       return;
     }
     const t = Number(temperature);
     if (!Number.isFinite(t) || t < 0 || t > 2) {
+      fields.set('temp', '温度需在 0 ~ 2 之间');
       showResult(false, '温度需在 0 ~ 2 之间');
       return;
     }
+    fields.clearAll();
     setBusy('save');
     try {
       await ai.saveModel(
@@ -226,7 +230,13 @@ export function ModelSheet({
             spellCheck="false"
             placeholder="Qwen/Qwen3-8B"
             value={upstream}
-            onChange={/** @param {*} [e] */ (e) => setUpstream(e.target.value)}
+            onChange={
+              /** @param {*} [e] */ (e) => {
+                setUpstream(e.target.value);
+                fields.clear('upstream');
+              }
+            }
+            {...fieldAria('modelUpstreamErr', !!fields.errors.upstream, 'modelUpstreamTip')}
           />
           {list ? (
             <Dropdown
@@ -236,7 +246,10 @@ export function ModelSheet({
               ariaLabel="从上游列表选择"
               value={upstream}
               valueLabel="选模型"
-              onChange={setUpstream}
+              onChange={(v) => {
+                setUpstream(v);
+                fields.clear('upstream');
+              }}
               options={list.map((m) => ({ value: m, label: m }))}
             />
           ) : null}
@@ -255,7 +268,8 @@ export function ModelSheet({
             {listErr}
           </small>
         ) : null}
-        <small className="form-tip">
+        <FieldError id="modelUpstreamErr" message={fields.errors.upstream} />
+        <small className="form-tip" id="modelUpstreamTip">
           会向上游请求 <code>/models</code>；拉不到也可以直接手填。
         </small>
       </div>
@@ -269,9 +283,18 @@ export function ModelSheet({
           max="2"
           step="0.05"
           value={temperature}
-          onChange={/** @param {*} [e] */ (e) => setTemperature(e.target.value)}
+          onChange={
+            /** @param {*} [e] */ (e) => {
+              setTemperature(e.target.value);
+              fields.clear('temp');
+            }
+          }
+          {...fieldAria('modelTempErr', !!fields.errors.temp, 'modelTempTip')}
         />
-        <small className="form-tip">越低越稳定保守，越高越发散。摘要建议 0.2 ~ 0.5。</small>
+        <FieldError id="modelTempErr" message={fields.errors.temp} />
+        <small className="form-tip" id="modelTempTip">
+          越低越稳定保守，越高越发散。摘要建议 0.2 ~ 0.5。
+        </small>
       </div>
 
       <div className="form-row">
@@ -356,14 +379,17 @@ export function VendorSheet({
   const [clearKey, setClearKey] = useState(false);
   const [busy, setBusy] = useState('');
   const [result, showResult] = useResult();
+  const fields = useFieldErrors<'baseUrl'>();
 
   const saved = !!(vendor && vendor.apiKeySet);
 
   async function save() {
     if (!baseUrl.trim()) {
+      fields.set('baseUrl', '接口地址不能为空');
       showResult(false, '接口地址不能为空');
       return;
     }
+    fields.clearAll();
     setBusy('save');
     try {
       const payload: LlmVendorInput = { name: name.trim(), baseUrl: baseUrl.trim() };
@@ -458,10 +484,17 @@ export function VendorSheet({
           type="url"
           placeholder="https://api.siliconflow.cn/v1"
           value={baseUrl}
-          onChange={/** @param {*} [e] */ (e) => setBaseUrl(e.target.value)}
+          onChange={
+            /** @param {*} [e] */ (e) => {
+              setBaseUrl(e.target.value);
+              fields.clear('baseUrl');
+            }
+          }
+          {...fieldAria('vendorBaseUrlErr', !!fields.errors.baseUrl, 'vendorBaseUrlTip')}
           {...NO_AUTOFILL_PROPS}
         />
-        <small className="form-tip">
+        <FieldError id="vendorBaseUrlErr" message={fields.errors.baseUrl} />
+        <small className="form-tip" id="vendorBaseUrlTip">
           填到 <code>/v1</code> 或完整 <code>/chat/completions</code> 均可。
         </small>
       </div>

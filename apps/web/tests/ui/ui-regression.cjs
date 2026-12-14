@@ -6151,11 +6151,32 @@ const withEFP = (el, fn) => {
   const postsBefore = postsTo('/api/users').length;
   document.querySelector('#createUserBtn').click();
   await sleep(40);
-  t('添加用户校验：空用户名不发请求 + 层内 err', () => {
+  t('添加用户校验：空用户名不发请求 + 层内 err + 字段级定位', () => {
     if (postsTo('/api/users').length !== postsBefore) throw new Error('不应 POST');
     const r = document.querySelector('#userSheetResult');
     if (!r.classList.contains('err') || r.textContent.indexOf('请填写用户名') < 0)
       throw new Error(r.className + '/' + r.textContent);
+    const field = document.querySelector('#newUserNameErr');
+    if (!field || field.textContent.indexOf('请填写用户名') < 0)
+      throw new Error('用户名旁应有字段级错误');
+    const input = document.querySelector('#newUserName');
+    if (
+      input.getAttribute('aria-invalid') !== 'true' ||
+      (input.getAttribute('aria-describedby') || '').indexOf('newUserNameErr') < 0
+    )
+      throw new Error('用户名输入框应指向字段级错误');
+  });
+  // 填好用户名但密码太短：错误要落到密码字段，输入后即时清除。
+  setInput('#newUserName', 'bob');
+  clickEl('#createUserBtn');
+  await sleep(40);
+  t('添加用户校验：短密码落到密码字段，改输入即清除', () => {
+    if (postsTo('/api/users').length !== postsBefore) throw new Error('不应 POST');
+    const field = document.querySelector('#newUserPassErr');
+    if (!field || field.textContent.indexOf('密码至少 4 位') < 0)
+      throw new Error('密码旁应有字段级错误');
+    setInput('#newUserPass', 'bobpass');
+    if (document.querySelector('#newUserNameErr')) throw new Error('用户名错误应在输入后清除');
   });
   document.querySelector('.ds-close').click();
   await sleep(40);
