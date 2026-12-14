@@ -407,3 +407,31 @@ test('720px 返回手势：卡片详情与抽屉由 popstate 关闭，不离开�
   await expect(page.locator('body')).not.toHaveClass(/cards-drawer-open/);
   expect(page.url()).toBe(url);
 });
+
+test('键盘导航：跳到主内容默认隐藏，聚焦后可见；三视图各有唯一 main', async ({ page }) => {
+  await boot(page);
+  // 页面第一个可聚焦元素是 skip link：未聚焦时移出视口，不占布局、不遮挡标题。
+  const link = page.locator('#skipMain');
+  await expect(link).toHaveCount(1);
+  expect((await rect(page, '#skipMain')).bottom).toBeLessThan(0);
+
+  // 聚焦后应滑进视口：这里用 focus() 精确控制落点（真机 Tab 顺序由 DOM 顺序保证，
+  // 链接是 body 第一个可聚焦元素），避免测试点击位置命中别的控件带偏焦点。
+  await link.focus();
+  await expect(link).toBeFocused();
+  expect((await rect(page, '#skipMain')).top).toBeGreaterThanOrEqual(0);
+
+  // 回车把焦点交给当前可见视图容器（不是隐藏视图），href 也指向它。
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#readerView')).toBeFocused();
+  expect(await link.getAttribute('href')).toBe('#readerView');
+
+  // 切到卡片页后，href 与新落点同步；任一时刻只有一个可见 main landmark。
+  await page.locator('#mobileTabbarRoot [data-view="cards"]').tap();
+  await expect(page.locator('#grid > .card').first()).toBeVisible();
+  await expect.poll(() => link.getAttribute('href')).toBe('#cardsView');
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cardsView')).toBeFocused();
+  expect(await page.locator('body main:visible').count()).toBe(1);
+});

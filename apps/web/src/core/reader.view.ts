@@ -212,6 +212,9 @@ export function setReaderDrawer(open: boolean) {
   const on = !!open;
   if (on === document.body.classList.contains('reader-drawer-open')) return;
   document.body.classList.toggle('reader-drawer-open', on);
+  // 与该 body 类同源同步展开态；打开 / 关闭的所有路径都走这个 setter。
+  const opener = document.getElementById('readerMenuBtn');
+  if (opener) opener.setAttribute('aria-expanded', on ? 'true' : 'false');
   // 抽屉铺满整屏，背景也得真的钉住：iOS 上只写 overflow:hidden 挡不住惯性滚动
   if (on) {
     lockPageScroll();

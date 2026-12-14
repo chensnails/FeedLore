@@ -165,13 +165,17 @@ export function ReaderView() {
       </ReaderSidebar>
       <ReaderSideResize />
 
-      <section className="reader-main">
+      {/* 页面主区用原生 main：skip link 之外的读屏用户也能直接跳到唯一 landmark。
+          CSS 全部走 .reader-main 类选择器，标签从 section 换成 main 不改任何几何。 */}
+      <main className="reader-main" aria-labelledby="readerTitle">
         <div className="reader-head page-head view-toolbar" ref={headRef}>
           <button
             className="btn btn-ghost btn-sm reader-menu-btn vt-channel"
             id="readerMenuBtn"
             type="button"
             aria-label="打开频道列表"
+            aria-controls="readerSide"
+            aria-expanded="false"
             onClick={() => s.readerToggleDrawer && s.readerToggleDrawer()}
           >
             <svg className="ico" aria-hidden="true" focusable="false">
@@ -298,7 +302,7 @@ export function ReaderView() {
         ) : null}
 
         <footer className="foot">点标题阅读全文，再点一次收起</footer>
-      </section>
+      </main>
     </>
   );
 }

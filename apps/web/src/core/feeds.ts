@@ -374,6 +374,10 @@ export function setCardsDrawer(open: boolean) {
   const on = !!open;
   if (on === document.body.classList.contains('cards-drawer-open')) return;
   document.body.classList.toggle('cards-drawer-open', on);
+  // 与该 body 类同源同步展开态：按钮、手势、遮罩、返回栈都收敛到这里，
+  // 读屏无需靠视觉就能知道频道抽屉当前是否展开。
+  const opener = document.getElementById('cardsMenuBtn');
+  if (opener) opener.setAttribute('aria-expanded', on ? 'true' : 'false');
   // 与文章页抽屉一致：铺满整屏的浮层得把背景真的钉住，iOS 上只写 overflow:hidden 挡不住惯性滚动
   if (on) {
     lockPageScroll();

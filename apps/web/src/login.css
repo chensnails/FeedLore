@@ -217,6 +217,37 @@ button[aria-busy="true"]::after {
   --hig-tint-halo: var(--focus-halo);
   --ease: cubic-bezier(.32, .72, 0, 1);
 }
+/* 旧 WebView（Android WebView < Chrome 111）没有 color-mix：焦点环、渐变、填充
+   会整条失效。用本文件已有主题色做静态回退，不另起色板；color-mix 真源保留。 */
+@supports not (color: color-mix(in srgb, red 50%, transparent)) {
+  :root {
+    --page-grad: radial-gradient(1200px 600px at 50% -10%, #e8eefc 0%, var(--bg) 55%);
+    --focus-halo: rgba(31, 92, 232, .22);
+    --accent-glow: rgba(31, 92, 232, .28);
+    --logo-shadow: rgba(31, 92, 232, .26);
+    --hig-fill: #f3f5f9;
+    --hig-fill-2: #e9edf4;
+    --hig-separator: rgba(27, 31, 38, .11);
+  }
+  html[data-theme="dark"] {
+    --page-grad: radial-gradient(1200px 600px at 50% -10%, #2f3542 0%, var(--bg) 55%);
+    --focus-halo: rgba(122, 162, 255, .22);
+    --accent-glow: rgba(122, 162, 255, .28);
+    --logo-shadow: rgba(122, 162, 255, .26);
+    --hig-fill: #3b3b3b;
+    --hig-fill-2: #2b2b2b;
+    --hig-separator: rgba(201, 201, 201, .11);
+  }
+  html[data-theme="github"] {
+    --page-grad: radial-gradient(1200px 600px at 50% -10%, #16202e 0%, var(--bg) 55%);
+    --focus-halo: rgba(31, 111, 235, .22);
+    --accent-glow: rgba(31, 111, 235, .28);
+    --logo-shadow: rgba(31, 111, 235, .26);
+    --hig-fill: #1c242e;
+    --hig-fill-2: #151b23;
+    --hig-separator: rgba(240, 246, 252, .11);
+  }
+}
 html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 .login-card { border-radius: var(--radius-lg); border-color: var(--hig-separator); }
 input {

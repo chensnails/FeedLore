@@ -134,6 +134,10 @@ html.boot-lock { overflow: hidden; }
 </style>
 </head>
 <body>
+<!-- 键盘导航入口：第一个 Tab 停靠点，平时移出视口，聚焦时才滑到左上。
+     回车/空格由 src/ui/skipLink.ts 把焦点交给当前可见视图的 main 容器；
+     只服务键盘用户，pointer 用户永远看不到它（也不占视觉空间）。 -->
+<a class="skip-link" href="#readerView" id="skipMain">跳到主内容</a>
 <!-- 冷启动加载层（详见 <head> 内的注释与脚本）。ready / fail 由 src/core/bootstrap.ts 调用 -->
 <div id="appBoot" role="status" aria-live="polite" aria-label="正在加载">
   <div class="boot-inner">
@@ -266,13 +270,17 @@ html.boot-lock { overflow: hidden; }
      不再有独立的顶栏 <header> 元素 —— 三视图各自渲染合并后的 Row1 并写入 --topbar-h。 -->
 
 <!-- 卡片：默认隐藏，由 switchView 决定显示哪个页面（默认是「文章」）。内容已 React 化，组件见 src/views/CardsView.jsx，挂载到下面的 #cardsRoot -->
-<div id="cardsView" hidden><div id="cardsRoot"></div></div>
+<!-- 三视图容器是 skip link 的统一落点：tabindex=-1 让焦点能以编程方式落进来，
+     aria-labelledby 指向各视图第一行已有的 .page-title（标题 id 见对应组件）。
+     不在这些外层容器上声明 role=main —— 每页内部已有/将有一个原生 <main>，
+     重复声明会出现两个 main landmark。hidden 的视图不进无障碍树。 -->
+<div id="cardsView" tabindex="-1" aria-labelledby="cardsTitle" hidden><div id="cardsRoot"></div></div>
 
 <!-- 文章：左频道 / 右文章，点标题展开全文（已 React 化，组件见 src/views/ReaderView.jsx，挂载到 #readerRoot） -->
-<div class="wrap reader" id="readerView"><div id="readerRoot"></div></div>
+<div class="wrap reader" id="readerView" tabindex="-1" aria-labelledby="readerTitle"><div id="readerRoot"></div></div>
 
 <!-- AI：大模型能力聚合页（已 React 化，组件见 src/ai/AiView.jsx，挂载到下面的 #aiRoot） -->
-<div class="wrap" id="aiView" hidden><div id="aiRoot"></div></div>
+<div class="wrap" id="aiView" tabindex="-1" aria-labelledby="aiTitle" hidden><div id="aiRoot"></div></div>
 
 <!-- 移动端底部视图标签栏（≤720px 显示；桌面 / 平板隐藏，仍用各视图顶栏里的 ViewNav） -->
 <div id="mobileTabbarRoot" class="mobile-tabbar"></div>

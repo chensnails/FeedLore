@@ -579,5 +579,57 @@ body.modal-open {
   margin:0 auto;
   padding:0 var(--sp-6);
 }
+
+/* 键盘导航入口：平时移出视口，键盘 Tab 到它时才滑进左上。
+   放在首屏骨架内 —— 样式表尚未到达时它也不能出现在文档流顶部。
+   位置用固定定位 + 负 top，focus 时归位；不参与 pointer 布局，不影响任何容器高度。 */
+.skip-link {
+  position: fixed;
+  top: -60px;
+  left: var(--sp-3);
+  z-index: var(--z-toast);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--accent-text);
+  box-shadow: var(--shadow-hover);
+  font-size: var(--fs-md);
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: var(--sp-3);
+  outline: 2px solid var(--focus-ring);
+}
+
+/* ---------- 旧 WebView 的 color-mix() 降级（Android WebView < Chrome 111）----------
+   不支持 color-mix 时，自定义属性会在「引用点」变成无效值：焦点光环、状态层、
+   分隔线整条声明被丢弃，而不是退化成透明 —— 键盘焦点和按压反馈直接消失。
+   这里只覆盖派生令牌，用主题里已存在的静态 rgba（accent-glow-soft 等）兜底，
+   不另起色板；原 :root / 各主题块的 color-mix 声明保留为真源（UI 守卫校验）。 */
+@supports not (color: color-mix(in srgb, red 50%, transparent)) {
+  :root {
+    --focus-halo: var(--accent-glow-soft);
+    --state-hover: rgba(27, 31, 38, .08);
+    --state-focus: rgba(27, 31, 38, .10);
+    --state-press: rgba(27, 31, 38, .12);
+    --state-drag: rgba(27, 31, 38, .16);
+    --state-hover-accent: rgba(255, 255, 255, .08);
+  }
+  /* 三套主题的 --text / --on-accent 不同，状态层按主题各给一组静态值 */
+  html[data-theme="dark"] {
+    --state-hover: rgba(201, 201, 201, .08);
+    --state-focus: rgba(201, 201, 201, .10);
+    --state-press: rgba(201, 201, 201, .12);
+    --state-drag: rgba(201, 201, 201, .16);
+    --state-hover-accent: rgba(17, 17, 17, .08);
+  }
+  html[data-theme="github"] {
+    --state-hover: rgba(240, 246, 252, .08);
+    --state-focus: rgba(240, 246, 252, .10);
+    --state-press: rgba(240, 246, 252, .12);
+    --state-drag: rgba(240, 246, 252, .16);
+    --state-hover-accent: rgba(255, 255, 255, .08);
+  }
+}
 /* ==== CRITICAL_SHELL:END ==== */
 

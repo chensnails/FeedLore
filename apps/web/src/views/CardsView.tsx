@@ -185,6 +185,7 @@ export function CardsView() {
             type="button"
             aria-label="打开频道列表"
             aria-controls="cardsSide"
+            aria-expanded="false"
             onClick={() => {
               if (s.cardsToggleDrawer) s.cardsToggleDrawer();
             }}
@@ -195,7 +196,7 @@ export function CardsView() {
             <span className="cards-menu-label">频道</span>
           </button>
           {/* 桌面 ≥721px 下拉即标题；≤720px 下拉退场、抽屉接管，文字标题回来。 */}
-          <h2 className="cards-title page-title vt-title" title={headTitle}>
+          <h2 className="cards-title page-title vt-title" id="cardsTitle" title={headTitle}>
             {headTitle}
           </h2>
           <Dropdown
@@ -285,7 +286,7 @@ export function CardsView() {
         </div>
       </div>
 
-      <main className="wrap">
+      <main className="wrap" aria-labelledby="cardsTitle">
         <CardsMain
           s={s}
           st={st}

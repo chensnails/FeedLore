@@ -114,7 +114,9 @@ export function AiView() {
           </button>
         ) : null}
         <div className="ai-head-text">
-          <h2 className="page-title vt-title">探索</h2>
+          <h2 className="page-title vt-title" id="aiTitle">
+            探索
+          </h2>
         </div>
         <div className="head-right vt-tools">
           <ViewNav />
@@ -125,7 +127,9 @@ export function AiView() {
           />
         </div>
       </div>
-      <div className="ex-wrap">
+      {/* 与文章/卡片页一致：内容列是原生 main，页面唯一 landmark。
+          CSS 走 .ex-wrap 类选择器与 #aiView→.ex-wrap 高度链，换标签不改布局。 */}
+      <main className="ex-wrap" aria-labelledby="aiTitle">
         <div className="ai-tabs" role="tablist" aria-label="探索页模式">
           <button
             type="button"
@@ -232,7 +236,7 @@ export function AiView() {
           </div>
           <footer className="foot">摘要由大模型生成，可能存在偏差，请以原始条目为准</footer>
         </section>
-      </div>
+      </main>
     </>
   );
 }

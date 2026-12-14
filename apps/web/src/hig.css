@@ -67,6 +67,29 @@
   --hig-tint-halo: var(--focus-halo);   /* 与 style.css :root 同一个焦点光环真源 */
 }
 
+/* 旧 WebView 降级：与上段 color-mix 声明一一对应。分隔线用主题文字色的静态
+   半透明；填充色用同主题已有的 --hover / --sk-a 近色，不新建色板。原声明保留。 */
+@supports not (color: color-mix(in srgb, red 50%, transparent)) {
+  :root {
+    --hig-separator: rgba(27, 31, 38, .11);
+    --hig-separator-strong: rgba(27, 31, 38, .19);
+    --hig-fill: var(--hover);
+    --hig-fill-2: var(--sk-a);
+  }
+  html[data-theme="dark"] {
+    --hig-separator: rgba(201, 201, 201, .11);
+    --hig-separator-strong: rgba(201, 201, 201, .19);
+    --hig-fill: var(--hover);
+    --hig-fill-2: var(--sk-a);
+  }
+  html[data-theme="github"] {
+    --hig-separator: rgba(240, 246, 252, .11);
+    --hig-separator-strong: rgba(240, 246, 252, .19);
+    --hig-fill: var(--hover);
+    --hig-fill-2: var(--sk-a);
+  }
+}
+
 /* ---------------------------------------------------------------------------
  * 2. 基础排版
  * --------------------------------------------------------------------------- */

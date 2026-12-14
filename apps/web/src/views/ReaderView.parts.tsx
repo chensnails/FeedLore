@@ -315,7 +315,7 @@ export function ReaderSidebar({
   return (
     <>
       <div className="reader-mask" id="readerMask" onClick={onClose} />
-      <aside className="reader-side" id="readerSide">
+      <aside className="reader-side" id="readerSide" aria-label="频道列表">
         <div className="side-brand">
           <BrandLogo />
           <span className="side-brand-name">笺川</span>

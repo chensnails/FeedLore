@@ -18,10 +18,13 @@ import './hig.css';
 import { mountAll } from './kernel/mounts.tsx';
 import { installAutofillGuard } from './ui/noAutofill.ts';
 import { installScrollBusy } from './ui/scrollBusy.ts';
+import { installSkipLink } from './ui/skipLink.ts';
 import { installTabbarAutoHide } from './ui/tabbarAutoHide.ts';
 
 // 浏览器会把登录页保存的账密启发式填进同源 SPA 的搜索框；全局哨兵只清非登录字段。
 installAutofillGuard();
+// 键盘导航入口：Tab 第一站「跳到主内容」，点击后焦点落到当前可见视图容器。
+installSkipLink();
 mountAll();
 // 底部标签栏随滚动方向收展；纯 DOM 状态类，不参与 React 渲染。
 installTabbarAutoHide();
