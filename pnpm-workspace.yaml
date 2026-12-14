@@ -19,6 +19,10 @@ catalog:
 
 overrides:
   "@esbuild-kit/core-utils>esbuild": "0.25.12"
+  # GHSA-4x64-245j-54h4 / 2xp8-p559-r942 / 9j36-46c5-8qff：
+  # linkedom > css-select@7 依赖 css-what ^8.0.0，lockfile 锁在 8.0.0 命中 3 个 moderate。
+  # 8.1.0 在 ^8.0.0 范围内且已修复，强制覆盖，避免 CI 安全审计红灯。
+  css-what: 8.1.0
 
 # 仅允许 esbuild 安装平台二进制；未经审查的新构建脚本默认让安装失败。
 allowBuilds:
