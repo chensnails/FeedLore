@@ -1,3 +1,4 @@
+/* @slice 01-shell-theme.css */
 /* ==== CRITICAL_SHELL:START ====
  * 首屏骨架：三套主题 × 各强调色的变量 + 基础排版 + .wrap 容器。会被 vite.config.ts
  * 的 inlineCriticalShell 插件在构建时抽出来内联进主站 index.html 的 <head>，

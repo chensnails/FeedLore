@@ -1,3 +1,4 @@
+/* @slice 04-settings.css */
 /* ---------- 设置面板 ---------- */
 .btn-sm { padding:var(--sp-2) var(--sp-3); font-size: var(--fs-sm); border-radius: var(--radius-sm); }
 

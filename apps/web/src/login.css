@@ -84,7 +84,6 @@ html[data-font-size="m"] { font-size: 16px; }
 html[data-font-size="l"] { font-size: 17.5px; }
 /* ==== LOGIN_TOKENS:GENERATED:END ==== */
 
-
 /* 登录页专有派生值：主站没有同名令牌，改主站主题时不需要同步 */
 :root {
   --page-grad: radial-gradient(1200px 600px at 50% -10%,

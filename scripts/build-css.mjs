@@ -14,11 +14,15 @@
  * 写进 login.css 的 GENERATED 标记块；登录页专有派生值仍留在标记块之外。
  *
  * 用法：
- *   node scripts/build-css.mjs --bootstrap   # 一次性：从现有单文件切出分片
  *   node scripts/build-css.mjs               # 从分片聚合生成单文件（含登录页令牌）
  *   node scripts/build-css.mjs --check       # CI：校验聚合结果与提交的单文件一致
+ *   node scripts/build-css.mjs --bootstrap   # 校验全部分片的 @slice 标记（见下）
+ *
+ * 分片顺序此前按「起始/结束行号」记录，插一行就要重编号后面所有分片。
+ * 现在改为每个分片首行的 @slice 标记锚点：聚合时跳过标记行并校验
+ * 文件名，行号不再参与任何流程，插行也不会打乱切片。输出字节与切换前一致。
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const WEB = path.resolve(import.meta.dirname, '../apps/web');
@@ -29,37 +33,38 @@ const LOGIN_BEGIN = '/* ==== LOGIN_TOKENS:GENERATED:START ====';
 const LOGIN_END = '/* ==== LOGIN_TOKENS:GENERATED:END ==== */';
 
 /**
- * 分片清单：[文件名, 起始内容行, 结束内容行]，1-based 闭区间。
- * 行号来自原单文件的分节注释边界，保证拼接后字节完全一致。
+ * 分片清单：按拼接顺序排列的文件名。
+ * 每个分片首行必须是 @slice 标记注释，聚合时跳过标记行；
+ * 文件名既是锚点也是身份校验，不再需要起始/结束行号。
  */
 const PLANS = {
   'style.css': {
     dir: 'style',
     parts: [
-      ['01-shell-theme.css', 1, 582],
-      ['02-controls.css', 583, 965],
-      ['03-cards-list.css', 966, 1605],
-      ['04-settings.css', 1606, 2625],
-      ['05-ai-explore.css', 2626, 3505],
-      ['06-reader.css', 3506, 4593],
-      ['07-responsive.css', 4594, 4918],
-      ['08-overlays.css', 4919, 5533],
-      ['09-shell-components.css', 5534, 6138],
-      ['10-mobile.css', 6139, 6779],
+      '01-shell-theme.css',
+      '02-controls.css',
+      '03-cards-list.css',
+      '04-settings.css',
+      '05-ai-explore.css',
+      '06-reader.css',
+      '07-responsive.css',
+      '08-overlays.css',
+      '09-shell-components.css',
+      '10-mobile.css',
     ],
   },
   'hig.css': {
     dir: 'hig',
     parts: [
-      ['01-tokens.css', 1, 68],
-      ['02-base.css', 69, 103],
-      ['03-controls.css', 104, 199],
-      ['04-content.css', 200, 243],
-      ['05-nav.css', 244, 296],
-      ['06-overlays.css', 297, 318],
-      ['07-feedback.css', 319, 335],
-      ['08-motion-a11y.css', 336, 382],
-      ['09-settings.css', 383, 449],
+      '01-tokens.css',
+      '02-base.css',
+      '03-controls.css',
+      '04-content.css',
+      '05-nav.css',
+      '06-overlays.css',
+      '07-feedback.css',
+      '08-motion-a11y.css',
+      '09-settings.css',
     ],
   },
 };
@@ -67,6 +72,21 @@ const PLANS = {
 /** 读取为「纯内容行」数组：统一 LF、去掉末尾换行后 split。 */
 function contentLines(file) {
   return readFileSync(file, 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
+}
+
+/** 标记行格式：首行是 @slice 加文件名的块注释，末尾可有空白。 */
+const SLICE_RE = /^\/\*\s*@slice\s+(.+?)\s*\*\/$/;
+
+/**
+ * 读一个分片：校验首行标记的文件名与清单一致，返回不含标记行的内容行。
+ * 标记不匹配时立刻报错，避免分片挪位 / 漏行后静默产出错误 CSS。
+ */
+function readSlice(file, name) {
+  const lines = contentLines(file);
+  const m = lines[0]?.match(SLICE_RE);
+  if (!m) throw new Error(name + ' 首行缺 @slice 标记');
+  if (m[1] !== name) throw new Error(`${name} 的 @slice 标记写成 ${m[1]}，请核对分片顺序`);
+  return lines.slice(1);
 }
 
 /**
@@ -210,28 +230,36 @@ function replaceLoginTokens(css, generated) {
   if (start < 0 || end < 0 || end < start) {
     throw new Error('login.css 缺 LOGIN_TOKENS 标记块，请检查是否误删');
   }
-  return `${css.slice(0, start)}${generated}${css.slice(end + LOGIN_END.length)}`;
+  // 吞掉 END 标记后紧跟的那一个换行：generated 自身已以 \n 结尾，
+  // 不吞的话每跑一次构建就在块后多留一个空行（历史重复运行的根因）。
+  const afterEnd = end + LOGIN_END.length;
+  const rest = css[afterEnd] === '\n' ? css.slice(afterEnd + 1) : css.slice(afterEnd);
+  return `${css.slice(0, start)}${generated}${rest}`;
 }
 
+/** 校验所有分片的 @slice 标记与清单一致（替代旧的行号切片 bootstrap）。 */
 function bootstrap() {
-  for (const [target, plan] of Object.entries(PLANS)) {
-    const lines = contentLines(path.join(SRC, target));
-    const dir = path.join(STYLES, plan.dir);
-    mkdirSync(dir, { recursive: true });
-    for (const [name, from, to] of plan.parts) {
-      const part = lines.slice(from - 1, to);
-      writeFileSync(path.join(dir, name), `${part.join('\n')}\n`, 'utf8');
+  let ok = true;
+  for (const plan of Object.values(PLANS)) {
+    for (const name of plan.parts) {
+      try {
+        readSlice(path.join(STYLES, plan.dir, name), name);
+      } catch (e) {
+        ok = false;
+        process.stderr.write(`FAIL ${e.message}\n`);
+      }
     }
-    process.stdout.write(`bootstrap ${target}: ${plan.parts.length} 分片\n`);
   }
+  if (ok) process.stdout.write('OK 所有分片 @slice 标记与清单一致\n');
+  else process.exitCode = 1;
 }
 
 function aggregate(write) {
   const results = {};
   for (const [target, plan] of Object.entries(PLANS)) {
     const lines = [];
-    for (const [name] of plan.parts) {
-      lines.push(...contentLines(path.join(STYLES, plan.dir, name)));
+    for (const name of plan.parts) {
+      lines.push(...readSlice(path.join(STYLES, plan.dir, name), name));
     }
     const out = serialize(lines);
     results[target] = out;
