@@ -928,10 +928,11 @@ body.is-scrolling .card-media-actions { transition: none; }
   word-break: break-word;
   overflow-wrap: break-word;         /* 仅在词 / 音节边界断行，避免任意字符劈裂 */
 }
-/* 按句读自动分段后，段与段之间留呼吸；散文段首行缩进 2em（字段行不缩） */
+/* 按句读自动分段后，段与段之间留呼吸；散文段首行缩进（字段行不缩）。
+   段距 / 缩进走外观偏好 token，可在设置里调；m 档等于改造前的 1.15em / 2em。 */
 .art-text p { margin:0; }
-.art-text p + p { margin-top:1.15em; }   /* 段距约 11px → 18px+，段落更分明 */
-.art-text p.is-prose { text-indent: 2em; }
+.art-text p + p { margin-top: var(--reader-gap); }
+.art-text p.is-prose { text-indent: var(--reader-indent); }
 .art-text-empty { color: var(--text-faint); font-style: italic; }
 
 /* ---------- 结构化正文（bodyVersion 2） ----------
@@ -940,7 +941,7 @@ body.is-scrolling .card-media-actions { transition: none; }
 .art-rich { white-space: normal; }        /* 块级元素自己管空白；纯文本段仍是 pre-wrap 外的普通流 */
 .art-rich > :first-child { margin-top: 0; }
 .art-rich p { margin: 0; }
-.art-rich p + p { margin-top: 1.05em; }
+.art-rich p + p { margin-top: var(--reader-gap-rich); }
 
 .art-h2,
 .art-h3 {

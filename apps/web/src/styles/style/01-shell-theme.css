@@ -203,6 +203,10 @@
   --reader-fs: 1rem;            /* 正文`字号`默认档（m）= 16px；可被 data-reader-fs 覆盖 */
   --reader-lh: 1.8;             /* 默认档上移 1.8（旧 m = 1.75），行盒更松 */
   --reader-width: 47.5rem;      /* 默认收藏到 760px，每行约 47 字，中文阅读更省力（旧 820px） */
+  /* 段距与首行缩进：默认档 m 与改造前的硬编码值一致，老用户视觉不变 */
+  --reader-gap: 1.15em;         /* 普通正文段距；结构化正文按 --reader-gap-rich 走 */
+  --reader-gap-rich: 1.05em;
+  --reader-indent: 2em;         /* 仅散文段（is-prose）首行缩进 */
 
   /* 外观页的 6 个主色色块：跟着「当前主题」深浅换，但不跟选中的主色走，
      所以 6 个色始终能一眼分辨 */
@@ -526,6 +530,15 @@ html[data-reader-font="serif"] {
 html[data-reader-lh="s"] { --reader-lh: 1.65; }
 html[data-reader-lh="m"] { --reader-lh: 1.8; }
 html[data-reader-lh="l"] { --reader-lh: 2.1; }
+/* 段距三档：m 是原硬编码值；s 更紧凑，l 更松。
+   两套正文（纯文本 / 结构化）按同一档位等比缩放，保持原有 1.15 : 1.05 的比例。 */
+html[data-reader-gap="s"] { --reader-gap: 0.7em; --reader-gap-rich: 0.6em; }
+html[data-reader-gap="m"] { --reader-gap: 1.15em; --reader-gap-rich: 1.05em; }
+html[data-reader-gap="l"] { --reader-gap: 1.8em; --reader-gap-rich: 1.6em; }
+/* 首行缩进三档：仅散文段（is-prose）生效，字段行不缩；s=无缩进，m 是原 2em。 */
+html[data-reader-indent="s"] { --reader-indent: 0; }
+html[data-reader-indent="m"] { --reader-indent: 2em; }
+html[data-reader-indent="l"] { --reader-indent: 3em; }
 /* 正文`字号`：五档，默认 m=16px（受 html 根字号整体缩放）。
    xs / xl 是 2.2 新增，旧值 s / m / l 含义不变，老账号无需迁移。 */
 html[data-reader-fs="xs"] { --reader-fs: 0.875rem; }    /* 14px */

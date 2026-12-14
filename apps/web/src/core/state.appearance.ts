@@ -148,6 +148,8 @@ export const APPR_DEFAULTS: Record<string, string> = {
   listDensity: 'compact',
   readerFont: 'sans',
   readerLh: 'm',
+  readerGap: 'm',
+  readerIndent: 'm',
   readerFs: 'm',
   readerWidth: 'm',
 };
@@ -159,6 +161,8 @@ export const APPR_ATTR: Record<string, string> = {
   listDensity: 'data-list-density',
   readerFont: 'data-reader-font',
   readerLh: 'data-reader-lh',
+  readerGap: 'data-reader-gap',
+  readerIndent: 'data-reader-indent',
   readerFs: 'data-reader-fs',
   readerWidth: 'data-reader-width',
 };
@@ -170,6 +174,8 @@ export const APPR_VALUES: Record<string, readonly string[]> = {
   listDensity: ['cozy', 'compact'],
   readerFont: ['sans', 'serif'],
   readerLh: ['s', 'm', 'l'],
+  readerGap: ['s', 'm', 'l'],
+  readerIndent: ['s', 'm', 'l'],
   readerFs: ['xs', 's', 'm', 'l', 'xl'],
   readerWidth: ['s', 'm', 'l', 'full'],
 };

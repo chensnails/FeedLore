@@ -135,6 +135,8 @@ const appearance = {
   listDensity: 'compact',
   readerFont: 'sans',
   readerLh: 'm',
+  readerGap: 'm',
+  readerIndent: 'm',
   readerFs: 'm',
   readerWidth: 'm',
 };
@@ -1499,6 +1501,8 @@ w.feedlore = {
       listDensity: 'compact',
       readerFont: 'sans',
       readerLh: 'm',
+      readerGap: 'm',
+      readerIndent: 'm',
       readerFs: 'm',
       readerWidth: 'm',
     });
@@ -2718,6 +2722,28 @@ const withEFP = (el, fn) => {
         throw new Error('缺少正文字号档位: ' + v);
       }
     }
+  });
+
+  // 段距 / 首行缩进：三档齐全，m 档保持改造前的硬编码值，正文真的读 token。
+  t('style.css：段距 / 首行缩进三档齐全，默认档等于旧硬编码值', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
+    for (const v of ['s', 'm', 'l']) {
+      if (!new RegExp('html\\[data-reader-gap="' + v + '"\\]\\s*\\{[^}]*--reader-gap').test(css))
+        throw new Error('缺少段距档位: ' + v);
+      if (
+        !new RegExp('html\\[data-reader-indent="' + v + '"\\]\\s*\\{[^}]*--reader-indent').test(css)
+      )
+        throw new Error('缺少缩进档位: ' + v);
+    }
+    if (!/--reader-gap:\s*1\.15em/.test(css) || !/--reader-gap-rich:\s*1\.05em/.test(css))
+      throw new Error('段距默认档应与改造前一致（1.15em / 1.05em）');
+    if (!/--reader-indent:\s*2em/.test(css)) throw new Error('缩进默认档应与改造前一致（2em）');
+    if (!/\.art-text p \+ p\s*\{[^}]*margin-top:\s*var\(--reader-gap\)/.test(css))
+      throw new Error('普通正文段距未走 token');
+    if (!/\.art-rich p \+ p\s*\{[^}]*margin-top:\s*var\(--reader-gap-rich\)/.test(css))
+      throw new Error('结构化正文段距未走 token');
+    if (!/\.art-text p\.is-prose\s*\{[^}]*text-indent:\s*var\(--reader-indent\)/.test(css))
+      throw new Error('散文段缩进未走 token');
   });
 
   // 搜索框统一成胶囊 + 去掉头部那条分隔线（v1.3.10）
@@ -5115,8 +5141,8 @@ const withEFP = (el, fn) => {
   t('外观面板渲染', () => {
     if (!document.querySelector('.appr')) throw new Error('无 .appr');
   });
-  t('分段控件总数 25（正文字号五档 + 卡片 / 文章两套密度）', () => {
-    if (document.querySelectorAll('.seg-btn').length !== 25)
+  t('分段控件总数 31（新增段距 / 首行缩进各三档）', () => {
+    if (document.querySelectorAll('.seg-btn').length !== 31)
       throw new Error('实际 ' + document.querySelectorAll('.seg-btn').length);
   });
   t('调板 6 色 + 预览 + 重置', () => {
@@ -5129,9 +5155,9 @@ const withEFP = (el, fn) => {
     if (!on('[data-theme-mode="auto"]')) throw new Error('auto 未选中');
     if (!on('.swatch[data-accent="blue"]')) throw new Error('blue 未选中');
     if (!on('[data-font-size="m"]')) throw new Error('m 未选中');
-    if (document.querySelectorAll('.seg-btn.active').length !== 8)
+    if (document.querySelectorAll('.seg-btn.active').length !== 10)
       throw new Error(
-        'active seg-btn 应为 8，实际 ' + document.querySelectorAll('.seg-btn.active').length,
+        'active seg-btn 应为 10，实际 ' + document.querySelectorAll('.seg-btn.active').length,
       );
   });
   t('外观分组：主题与配色 / 界面 / 正文阅读', () => {
@@ -5196,6 +5222,24 @@ const withEFP = (el, fn) => {
     if (!c.length || c[c.length - 1][1] !== 'readerFs' || c[c.length - 1][2] !== 'xl')
       throw new Error(JSON.stringify(c));
     if (!document.querySelector('[data-reader-fs="xl"].active')) throw new Error('xl 未选中');
+  });
+
+  document.querySelector('[data-reader-gap="l"]').click();
+  await sleep(40);
+  t('点段距 → setAppearance(readerGap, l)', () => {
+    const c = callsOf('setAppearance');
+    if (!c.length || c[c.length - 1][1] !== 'readerGap' || c[c.length - 1][2] !== 'l')
+      throw new Error(JSON.stringify(c));
+    if (!document.querySelector('[data-reader-gap="l"].active')) throw new Error('l 未选中');
+  });
+
+  document.querySelector('[data-reader-indent="s"]').click();
+  await sleep(40);
+  t('点首行缩进 → setAppearance(readerIndent, s)', () => {
+    const c = callsOf('setAppearance');
+    if (!c.length || c[c.length - 1][1] !== 'readerIndent' || c[c.length - 1][2] !== 's')
+      throw new Error(JSON.stringify(c));
+    if (!document.querySelector('[data-reader-indent="s"].active')) throw new Error('s 未选中');
   });
 
   setNarrow(true);
@@ -10091,6 +10135,8 @@ const withEFP = (el, fn) => {
         listDensity: 'compact',
         readerFont: 'sans',
         readerLh: 'm',
+        readerGap: 'm',
+        readerIndent: 'm',
         readerFs: 'm',
         readerWidth: 'm',
       };
@@ -10104,6 +10150,8 @@ const withEFP = (el, fn) => {
         ['data-list-density', 'compact'],
         ['data-reader-font', 'sans'],
         ['data-reader-lh', 'm'],
+        ['data-reader-gap', 'm'],
+        ['data-reader-indent', 'm'],
         ['data-reader-fs', 'm'],
         ['data-reader-width', 'm'],
       ];

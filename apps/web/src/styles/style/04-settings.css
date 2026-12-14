@@ -633,11 +633,13 @@
   font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .04em;
   color: var(--text-faint); text-transform: uppercase;
 }
-/* 预览段落刻意复用正文的字体 / 行高 token，所见即所得 */
+/* 预览段落刻意复用正文的字体 / 行高 / 缩进 token，所见即所得。
+   段距需要两段才看得出来，预览只有一段，故不在这里复用 --reader-gap。 */
 .appr-preview-t {
   margin:0;
   font-family: var(--font-read);
   font-size: var(--reader-fs); line-height: var(--reader-lh);
+  text-indent: var(--reader-indent);
   color: var(--text-read, var(--text));   /* 预览所见即所得 */
 }
 

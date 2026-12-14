@@ -71,6 +71,8 @@
   el.setAttribute('data-list-density', pick(ap.listDensity, ['cozy', 'compact'], 'compact'));
   el.setAttribute('data-reader-font', pick(ap.readerFont, ['sans', 'serif'], 'sans'));
   el.setAttribute('data-reader-lh', pick(ap.readerLh, ['s', 'm', 'l'], 'm'));
+  el.setAttribute('data-reader-gap', pick(ap.readerGap, ['s', 'm', 'l'], 'm'));
+  el.setAttribute('data-reader-indent', pick(ap.readerIndent, ['s', 'm', 'l'], 'm'));
   el.setAttribute('data-reader-fs', pick(ap.readerFs, ['xs', 's', 'm', 'l', 'xl'], 'm'));
   el.setAttribute('data-reader-width', pick(ap.readerWidth, ['s', 'm', 'l', 'full'], 'm'));
 })();

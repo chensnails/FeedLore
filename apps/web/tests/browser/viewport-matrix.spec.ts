@@ -206,3 +206,43 @@ for (const vp of VIEWPORTS) {
     // 若将来让设置跟随矮屏降级，需同步把 mobileSettings 改为 true 并收紧这里。
   });
 }
+
+test('阅读节奏：段距与首行缩进档位真实改变正文排版', async ({ page }) => {
+  const vp: Viewport = {
+    name: 'reader-rhythm',
+    width: 1200,
+    height: 800,
+    mobileNav: false,
+    mobileSettings: false,
+  };
+  await bootAt(page, vp);
+  await page.locator('.overflow-btn:visible').first().click();
+  await page.locator('.overflow-menu .overflow-item', { hasText: /^设置$/ }).click();
+  await page.locator('.tab[data-tab="appearance"]').click();
+
+  const metrics = () =>
+    page.evaluate(() => {
+      const root = document.documentElement;
+      const cs = getComputedStyle(root);
+      return {
+        gap: cs.getPropertyValue('--reader-gap').trim(),
+        indent: cs.getPropertyValue('--reader-indent').trim(),
+        gapAttr: root.getAttribute('data-reader-gap'),
+        indentAttr: root.getAttribute('data-reader-indent'),
+      };
+    });
+
+  const before = await metrics();
+  expect(before.gapAttr).toBe('m');
+  expect(before.indentAttr).toBe('m');
+  expect(before.gap).toBe('1.15em');
+  expect(before.indent).toBe('2em');
+
+  await page.locator('[data-reader-gap="l"]').click();
+  await expect.poll(async () => (await metrics()).gapAttr).toBe('l');
+  expect((await metrics()).gap).toBe('1.8em');
+
+  await page.locator('[data-reader-indent="s"]').click();
+  await expect.poll(async () => (await metrics()).indentAttr).toBe('s');
+  expect((await metrics()).indent).toBe('0');
+});

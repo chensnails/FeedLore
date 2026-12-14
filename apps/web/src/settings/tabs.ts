@@ -68,7 +68,7 @@ export const SETTINGS_TABS: SettingsTab[] = [
     icon: 'palette',
     desc: '主题、文章密度与阅读宽度',
     keywords:
-      '外观 主题 深色 浅色 字号 字体 阅读宽度 行距 列表 密度 文章密度 紧凑 舒适 缩略图 摘要 appearance theme density compact comfortable thumbnail summary',
+      '外观 主题 深色 浅色 字号 字体 阅读宽度 行距 段距 首行缩进 缩进 列表 密度 文章密度 紧凑 舒适 缩略图 摘要 appearance theme density compact comfortable thumbnail summary',
   },
   {
     name: 'status',

@@ -82,6 +82,28 @@ const ROWS = {
       ['l', '宽松'],
     ],
   },
+  readerGap: {
+    key: 'readerGap',
+    label: '段距',
+    attr: 'data-reader-gap',
+    small: '段落之间的留白；纯文本与结构化正文同步调整',
+    options: [
+      ['s', '紧凑'],
+      ['m', '标准'],
+      ['l', '宽松'],
+    ],
+  },
+  readerIndent: {
+    key: 'readerIndent',
+    label: '首行缩进',
+    attr: 'data-reader-indent',
+    small: '只作用于散文段，字段行不缩进',
+    options: [
+      ['s', '无'],
+      ['m', '标准'],
+      ['l', '深'],
+    ],
+  },
   readerFs: {
     key: 'readerFs',
     label: '正文字号',
@@ -117,7 +139,17 @@ type AppearanceRow = (typeof ROWS)[keyof typeof ROWS];
 const GROUPS: { title: string; accent?: boolean; rows: AppearanceRow[] }[] = [
   { title: '主题与配色', accent: true, rows: [ROWS.theme] },
   { title: '界面', rows: [ROWS.fontSize, ROWS.density, ROWS.listDensity] },
-  { title: '正文阅读', rows: [ROWS.readerFont, ROWS.readerLh, ROWS.readerFs, ROWS.readerWidth] },
+  {
+    title: '正文阅读',
+    rows: [
+      ROWS.readerFont,
+      ROWS.readerFs,
+      ROWS.readerLh,
+      ROWS.readerGap,
+      ROWS.readerIndent,
+      ROWS.readerWidth,
+    ],
+  },
 ];
 
 // 主色调板：与旧 HTML 的 title / aria-label 一致

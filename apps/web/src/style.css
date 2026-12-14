@@ -202,6 +202,10 @@
   --reader-fs: 1rem;            /* 正文`字号`默认档（m）= 16px；可被 data-reader-fs 覆盖 */
   --reader-lh: 1.8;             /* 默认档上移 1.8（旧 m = 1.75），行盒更松 */
   --reader-width: 47.5rem;      /* 默认收藏到 760px，每行约 47 字，中文阅读更省力（旧 820px） */
+  /* 段距与首行缩进：默认档 m 与改造前的硬编码值一致，老用户视觉不变 */
+  --reader-gap: 1.15em;         /* 普通正文段距；结构化正文按 --reader-gap-rich 走 */
+  --reader-gap-rich: 1.05em;
+  --reader-indent: 2em;         /* 仅散文段（is-prose）首行缩进 */
 
   /* 外观页的 6 个主色色块：跟着「当前主题」深浅换，但不跟选中的主色走，
      所以 6 个色始终能一眼分辨 */
@@ -525,6 +529,15 @@ html[data-reader-font="serif"] {
 html[data-reader-lh="s"] { --reader-lh: 1.65; }
 html[data-reader-lh="m"] { --reader-lh: 1.8; }
 html[data-reader-lh="l"] { --reader-lh: 2.1; }
+/* 段距三档：m 是原硬编码值；s 更紧凑，l 更松。
+   两套正文（纯文本 / 结构化）按同一档位等比缩放，保持原有 1.15 : 1.05 的比例。 */
+html[data-reader-gap="s"] { --reader-gap: 0.7em; --reader-gap-rich: 0.6em; }
+html[data-reader-gap="m"] { --reader-gap: 1.15em; --reader-gap-rich: 1.05em; }
+html[data-reader-gap="l"] { --reader-gap: 1.8em; --reader-gap-rich: 1.6em; }
+/* 首行缩进三档：仅散文段（is-prose）生效，字段行不缩；s=无缩进，m 是原 2em。 */
+html[data-reader-indent="s"] { --reader-indent: 0; }
+html[data-reader-indent="m"] { --reader-indent: 2em; }
+html[data-reader-indent="l"] { --reader-indent: 3em; }
 /* 正文`字号`：五档，默认 m=16px（受 html 根字号整体缩放）。
    xs / xl 是 2.2 新增，旧值 s / m / l 含义不变，老账号无需迁移。 */
 html[data-reader-fs="xs"] { --reader-fs: 0.875rem; }    /* 14px */
@@ -2322,11 +2335,13 @@ textarea:disabled {
   font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .04em;
   color: var(--text-faint); text-transform: uppercase;
 }
-/* 预览段落刻意复用正文的字体 / 行高 token，所见即所得 */
+/* 预览段落刻意复用正文的字体 / 行高 / 缩进 token，所见即所得。
+   段距需要两段才看得出来，预览只有一段，故不在这里复用 --reader-gap。 */
 .appr-preview-t {
   margin:0;
   font-family: var(--font-read);
   font-size: var(--reader-fs); line-height: var(--reader-lh);
+  text-indent: var(--reader-indent);
   color: var(--text-read, var(--text));   /* 预览所见即所得 */
 }
 
@@ -4547,10 +4562,11 @@ body.is-scrolling .card-media-actions { transition: none; }
   word-break: break-word;
   overflow-wrap: break-word;         /* 仅在词 / 音节边界断行，避免任意字符劈裂 */
 }
-/* 按句读自动分段后，段与段之间留呼吸；散文段首行缩进 2em（字段行不缩） */
+/* 按句读自动分段后，段与段之间留呼吸；散文段首行缩进（字段行不缩）。
+   段距 / 缩进走外观偏好 token，可在设置里调；m 档等于改造前的 1.15em / 2em。 */
 .art-text p { margin:0; }
-.art-text p + p { margin-top:1.15em; }   /* 段距约 11px → 18px+，段落更分明 */
-.art-text p.is-prose { text-indent: 2em; }
+.art-text p + p { margin-top: var(--reader-gap); }
+.art-text p.is-prose { text-indent: var(--reader-indent); }
 .art-text-empty { color: var(--text-faint); font-style: italic; }
 
 /* ---------- 结构化正文（bodyVersion 2） ----------
@@ -4559,7 +4575,7 @@ body.is-scrolling .card-media-actions { transition: none; }
 .art-rich { white-space: normal; }        /* 块级元素自己管空白；纯文本段仍是 pre-wrap 外的普通流 */
 .art-rich > :first-child { margin-top: 0; }
 .art-rich p { margin: 0; }
-.art-rich p + p { margin-top: 1.05em; }
+.art-rich p + p { margin-top: var(--reader-gap-rich); }
 
 .art-h2,
 .art-h3 {
