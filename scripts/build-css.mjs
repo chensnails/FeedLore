@@ -9,9 +9,13 @@
  *  - style.css 自述「断点按功能就近分散，收成一段会改变层叠结果（实测 181 处偏差）」，
  *    因此分片只能按原物理顺序切片，不允许按组件重排。
  *
+ * 登录页 login.css 的主题层同样由本脚本生成：它此前手工镜像主站 :root / dark /
+ * github 三套变量，主站一改就漂移。现在只从主站主题源与 HIG 令牌源抽取共用令牌，
+ * 写进 login.css 的 GENERATED 标记块；登录页专有派生值仍留在标记块之外。
+ *
  * 用法：
  *   node scripts/build-css.mjs --bootstrap   # 一次性：从现有单文件切出分片
- *   node scripts/build-css.mjs               # 从分片聚合生成单文件
+ *   node scripts/build-css.mjs               # 从分片聚合生成单文件（含登录页令牌）
  *   node scripts/build-css.mjs --check       # CI：校验聚合结果与提交的单文件一致
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +24,9 @@ import path from 'node:path';
 const WEB = path.resolve(import.meta.dirname, '../apps/web');
 const SRC = path.join(WEB, 'src');
 const STYLES = path.join(SRC, 'styles');
+const LOGIN_CSS = path.join(SRC, 'login.css');
+const LOGIN_BEGIN = '/* ==== LOGIN_TOKENS:GENERATED:START ====';
+const LOGIN_END = '/* ==== LOGIN_TOKENS:GENERATED:END ==== */';
 
 /**
  * 分片清单：[文件名, 起始内容行, 结束内容行]，1-based 闭区间。
@@ -78,6 +85,134 @@ function normalize(s) {
   return s.replace(/\r\n/g, '\n');
 }
 
+/**
+ * 从 CSS 源里按选择器抽取声明行（只在顶层块内取，跳过注释）。
+ * 返回 Map<selector, Map<property, value>>，属性保留首次出现值。
+ */
+function extractDeclarations(file) {
+  const css = normalize(readFileSync(file, 'utf8'));
+  const result = new Map();
+  const re = /^([^\s@/][^{\n]*)\{([^}]*)\}/gm;
+  for (const m of css.matchAll(re)) {
+    const selector = m[1].trim().replace(/\s+/g, ' ');
+    // 只取主题相关块；a:hover / input:focus 之类不参与令牌抽取
+    if (!/^(:root|html\[data-(theme|font-size)=)/.test(selector)) continue;
+    const decls = new Map();
+    for (const d of m[2].matchAll(/^\s*([a-z0-9-]+)\s*:\s*([^;]+);/gm)) {
+      if (!decls.has(d[1])) decls.set(d[1], d[2].trim());
+    }
+    if (!result.has(selector)) result.set(selector, decls);
+  }
+  return result;
+}
+
+/** 按白名单输出一组声明，保持主站源里的顺序与值。 */
+function pickDecls(decls, names, indent = '  ') {
+  const lines = [];
+  for (const name of names) {
+    if (decls.has(name)) lines.push(`${indent}${name}: ${decls.get(name)};`);
+  }
+  return lines;
+}
+
+/**
+ * 生成登录页主题令牌块：只取共用令牌，别名与登录专有派生值在 login.css 里手写。
+ * 抽取不到任何令牌时直接报错，避免静默生成空块把线上配色清空。
+ */
+function generateLoginTokens() {
+  const theme = extractDeclarations(path.join(STYLES, 'style', '01-shell-theme.css'));
+  const hig = extractDeclarations(path.join(STYLES, 'hig', '01-tokens.css'));
+  const baseNames = [
+    'color-scheme',
+    '--bg',
+    '--panel',
+    '--panel-2',
+    '--border',
+    '--border-strong',
+    '--text',
+    '--text-muted',
+    '--text-faint',
+    '--accent',
+    '--accent-strong',
+    '--on-accent',
+    '--danger',
+    '--err-bg',
+    '--err-border',
+    '--focus-ring',
+    '--focus-halo',
+    '--fs-sm',
+    '--fs-md',
+    '--fs-base',
+    '--dur-base',
+    '--radius-xs',
+    '--radius-sm',
+    '--radius-md',
+    '--radius-lg',
+    '--ease',
+  ];
+  const themeNames = [
+    'color-scheme',
+    '--bg',
+    '--panel',
+    '--panel-2',
+    '--border',
+    '--border-strong',
+    '--text',
+    '--text-muted',
+    '--text-faint',
+    '--accent',
+    '--accent-strong',
+    '--on-accent',
+    '--danger',
+    '--err-bg',
+    '--err-border',
+  ];
+  const root = theme.get(':root');
+  const dark = theme.get('html[data-theme="dark"]');
+  const github = theme.get('html[data-theme="github"]');
+  const higRoot = hig.get(':root');
+  if (!root || !dark || !github || !higRoot || !root.has('--bg') || !dark.has('--bg')) {
+    throw new Error('登录页令牌生成失败：主站主题源缺少 :root / dark / github 块');
+  }
+  const lines = [
+    `${LOGIN_BEGIN}`,
+    ' * 由 scripts/build-css.mjs 从 src/styles/style/01-shell-theme.css 与',
+    ' * src/styles/hig/01-tokens.css 抽取生成；请勿手改，改主题请改两份源文件。',
+    ' * 登录页专有派生值（渐变 / 卡片阴影 / 光晕 / 字阶别名）写在标记块之外。',
+    ' */',
+    ':root {',
+    ...pickDecls(root, baseNames),
+    '  --muted: var(--text-muted);',
+    '  --faint: var(--text-faint);',
+    ...pickDecls(higRoot, ['--hig-fill', '--hig-fill-2', '--hig-separator', '--hig-tint-halo']),
+    '}',
+    'html[data-theme="dark"] {',
+    ...pickDecls(dark, themeNames),
+    '}',
+    'html[data-theme="github"] {',
+    ...pickDecls(github, themeNames),
+    '}',
+  ];
+  for (const size of ['s', 'm', 'l']) {
+    const selector = `html[data-font-size="${size}"]`;
+    const decls = theme.get(selector);
+    if (!decls?.has('font-size')) throw new Error(`登录页令牌生成失败：主站缺 ${selector}`);
+    lines.push(`${selector} { font-size: ${decls.get('font-size')}; }`);
+  }
+  lines.push(LOGIN_END);
+  return `${lines.join('\n')}\n`;
+}
+
+/** 把 GENERATED 标记块替换为新内容，保留块外所有布局与登录专有样式。 */
+function replaceLoginTokens(css, generated) {
+  const start = css.indexOf(LOGIN_BEGIN);
+  const end = css.indexOf(LOGIN_END);
+  if (start < 0 || end < 0 || end < start) {
+    throw new Error('login.css 缺 LOGIN_TOKENS 标记块，请检查是否误删');
+  }
+  return `${css.slice(0, start)}${generated}${css.slice(end + LOGIN_END.length)}`;
+}
+
 function bootstrap() {
   for (const [target, plan] of Object.entries(PLANS)) {
     const lines = contentLines(path.join(SRC, target));
@@ -102,13 +237,47 @@ function aggregate(write) {
     results[target] = out;
     if (write) writeFileSync(path.join(SRC, target), out, 'utf8');
   }
+  const login = generateLoginTokens();
+  results['login.css'] = login;
+  if (write) {
+    writeFileSync(
+      LOGIN_CSS,
+      replaceLoginTokens(normalize(readFileSync(LOGIN_CSS, 'utf8')), login),
+      'utf8',
+    );
+  }
   return results;
+}
+
+/** 登录页只校验 GENERATED 块，块外布局与专有派生值仍由维护者手改。 */
+function checkLogin(expected) {
+  const css = normalize(readFileSync(LOGIN_CSS, 'utf8'));
+  const start = css.indexOf(LOGIN_BEGIN);
+  const end = css.indexOf(LOGIN_END);
+  if (start < 0 || end < 0 || end < start) {
+    process.stderr.write('FAIL login.css 缺 LOGIN_TOKENS 标记块\n');
+    return false;
+  }
+  const after = end + LOGIN_END.length;
+  const actual = css.slice(start, css[after] === '\n' ? after + 1 : after);
+  if (normalize(actual) !== normalize(expected)) {
+    process.stderr.write(
+      'FAIL login.css 主题令牌与源文件不一致，请运行 node scripts/build-css.mjs\n',
+    );
+    return false;
+  }
+  process.stdout.write(`OK login.css 主题令牌与源文件一致（${Buffer.byteLength(actual)} bytes）\n`);
+  return true;
 }
 
 function check() {
   let ok = true;
   const results = aggregate(false);
   for (const [target, expected] of Object.entries(results)) {
+    if (target === 'login.css') {
+      if (!checkLogin(expected)) ok = false;
+      continue;
+    }
     const actual = normalize(readFileSync(path.join(SRC, target), 'utf8'));
     if (actual === normalize(expected)) {
       process.stdout.write(
