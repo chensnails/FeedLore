@@ -20,6 +20,7 @@ import { originalImageDownloadSrc, originalImageSrc } from '../core/imageOrigina
 import type { LightboxState, ToastState } from '../core/types.ts';
 import { provide, revoke } from '../kernel/bridge.ts';
 import { EVENT, on } from '../kernel/events.ts';
+import { Icon } from './Icon.tsx';
 
 const S = () => core;
 
@@ -121,9 +122,7 @@ function ConfirmDialog({ c }: { c: OverlayConfirmState }) {
               </div>
               <AlertDialog.Cancel asChild>
                 <button className="modal-close" type="button" aria-label="取消">
-                  <svg className="ico" aria-hidden="true" focusable="false">
-                    <use href="#i-x" />
-                  </svg>
+                  <Icon n="#i-x" />
                 </button>
               </AlertDialog.Cancel>
             </div>
@@ -237,15 +236,11 @@ function Lightbox({ box, close }: { box: LightboxState; close: () => void }) {
                   aria-label="在新标签页打开原图"
                   title="在新标签页打开原图"
                 >
-                  <svg className="ico" aria-hidden="true" focusable="false">
-                    <use href="#i-external" />
-                  </svg>
+                  <Icon n="#i-external" />
                   <span className="sr-only">在新标签页打开原图</span>
                 </a>
                 <a className="lightbox-tool" href={download} aria-label="下载原图" title="下载原图">
-                  <svg className="ico" aria-hidden="true" focusable="false">
-                    <use href="#i-download" />
-                  </svg>
+                  <Icon n="#i-download" />
                   <span className="sr-only">下载原图</span>
                 </a>
               </div>
@@ -261,9 +256,7 @@ function Lightbox({ box, close }: { box: LightboxState; close: () => void }) {
                     step(-1);
                   }}
                 >
-                  <svg className="ico" aria-hidden="true" focusable="false">
-                    <use href="#i-chevron-right" />
-                  </svg>
+                  <Icon n="#i-chevron-right" />
                 </button>
                 <button
                   className="lightbox-nav is-next"
@@ -274,9 +267,7 @@ function Lightbox({ box, close }: { box: LightboxState; close: () => void }) {
                     step(1);
                   }}
                 >
-                  <svg className="ico" aria-hidden="true" focusable="false">
-                    <use href="#i-chevron-right" />
-                  </svg>
+                  <Icon n="#i-chevron-right" />
                 </button>
                 <p className="lightbox-count" aria-live="polite">
                   {box.index + 1} / {list.length}
@@ -285,9 +276,7 @@ function Lightbox({ box, close }: { box: LightboxState; close: () => void }) {
             ) : null}
             <Dialog.Close asChild>
               <button className="lightbox-close" type="button" aria-label="关闭预览">
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-x" />
-                </svg>
+                <Icon n="#i-x" />
               </button>
             </Dialog.Close>
             <p className="lightbox-hint">
@@ -345,13 +334,9 @@ export function Overlays() {
             aria-atomic="true"
           >
             {toast.ok ? (
-              <svg className="ico toast-ico" aria-hidden="true" focusable="false">
-                <use href="#i-check" />
-              </svg>
+              <Icon n="#i-check" className="toast-ico" />
             ) : (
-              <svg className="ico toast-ico err" aria-hidden="true" focusable="false">
-                <use href="#i-alert" />
-              </svg>
+              <Icon n="#i-alert" className="toast-ico err" />
             )}
             {toast.msg}
             {toast.action ? (

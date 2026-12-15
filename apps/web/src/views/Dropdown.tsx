@@ -20,6 +20,7 @@ import type {
 } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { EntityId } from '../core/types.ts';
+import { Icon } from '../ui/Icon.tsx';
 
 /* 与 style.css 的 720px 断点一致；jsdom 无 matchMedia 或无布局时按桌面处理。
    卡片详情弹窗（CardDetail）也用这条判据选弹层形态，故导出。 */
@@ -269,11 +270,7 @@ export function Dropdown<V extends DropdownValue = DropdownValue>({
         onClick={() => pick(o.value)}
       >
         <span className="dd-item-label">{o.label}</span>
-        {active ? (
-          <svg className="ico dd-check" aria-hidden="true" focusable="false">
-            <use href="#i-check" />
-          </svg>
-        ) : null}
+        {active ? <Icon n="#i-check" className="dd-check" /> : null}
       </button>
     );
   };
@@ -306,9 +303,10 @@ export function Dropdown<V extends DropdownValue = DropdownValue>({
                 if (onToggleGroup) onToggleGroup(g);
               }}
             >
-              <svg className="ico dd-group-caret" aria-hidden="true" focusable="false">
-                <use href={folded ? '#i-chevron-right' : '#i-chevron-down'} />
-              </svg>
+              <Icon
+                n={folded ? '#i-chevron-right' : '#i-chevron-down'}
+                className="dd-group-caret"
+              />
               <span className="dd-group-name">{g}</span>
               {folded ? (
                 <span className="dd-group-n" title={`该分组 ${groupTotal[g] || 0} 个频道`}>
@@ -328,9 +326,7 @@ export function Dropdown<V extends DropdownValue = DropdownValue>({
                   onGroupFilter(g);
                 }}
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-filter" />
-                </svg>
+                <Icon n="#i-filter" />
               </button>
             ) : null}
           </div>,
@@ -400,16 +396,10 @@ export function Dropdown<V extends DropdownValue = DropdownValue>({
           else openPanel();
         }}
       >
-        {icon ? (
-          <svg className="ico dd-icon" aria-hidden="true" focusable="false">
-            <use href={'#' + icon} />
-          </svg>
-        ) : null}
+        {icon ? <Icon n={'#' + icon} className="dd-icon" /> : null}
         {/* 分组筛选不是 options 里的一项（组头是折叠开关），由调用方给 valueLabel 顶上文案 */}
         <span className="dd-label">{cur ? cur.label : valueLabel || ''}</span>
-        <svg className="ico dd-caret" aria-hidden="true" focusable="false">
-          <use href="#i-chevron-down" />
-        </svg>
+        <Icon n="#i-chevron-down" className="dd-caret" />
       </button>
 
       {open && !mobile && (
@@ -443,9 +433,7 @@ export function Dropdown<V extends DropdownValue = DropdownValue>({
                 ref={sheetCloseRef}
                 onClick={close}
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-x" />
-                </svg>
+                <Icon n="#i-x" />
               </button>
             </div>
             <div

@@ -2,6 +2,7 @@ import type { Feed, RuleScope } from '@feedlore/contract';
 import type { ChangeEvent, CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from '../ui/Icon.tsx';
 import { NO_AUTOFILL_PROPS, useNoAutofillName } from '../ui/noAutofill.ts';
 
 /**
@@ -234,14 +235,10 @@ export function RuleScopePicker({
       title={empty ? '未选择适用范围，这条规则不会生效' : `适用范围：${summary}`}
       onClick={() => setOpen((v) => !v)}
     >
-      <svg className="ico" aria-hidden="true" focusable="false">
-        <use href="#i-filter" />
-      </svg>
+      <Icon n="#i-filter" />
       {compact ? null : <span className="rule-scope-btn-label">适用范围</span>}
       <span className="rule-scope-btn-value">{summary}</span>
-      <svg className="ico" aria-hidden="true" focusable="false">
-        <use href="#i-chevron-down" />
-      </svg>
+      <Icon n="#i-chevron-down" />
     </button>
   );
 
@@ -265,9 +262,7 @@ export function RuleScopePicker({
           }}
         >
           <div className="rule-scope-search">
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-search" />
-            </svg>
+            <Icon n="#i-search" />
             <input
               ref={inputRef}
               type="search"
@@ -305,9 +300,7 @@ export function RuleScopePicker({
                         aria-label={(isOpen ? '收起' : '展开') + `分组「${g.name || '未分组'}」`}
                         onClick={() => toggleExpand(g.name)}
                       >
-                        <svg className="ico" aria-hidden="true" focusable="false">
-                          <use href={isOpen ? '#i-chevron-down' : '#i-chevron-right'} />
-                        </svg>
+                        <Icon n={isOpen ? '#i-chevron-down' : '#i-chevron-right'} />
                       </button>
                       <label className="rule-scope-check">
                         <input

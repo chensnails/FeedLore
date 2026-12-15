@@ -1,6 +1,7 @@
 /* 账号面板的四个展示分组（登录 / 设备 / 用户 / 安装）：从 AccountPane.tsx 抽出，DOM 逐字对齐。 */
 
 import type { AdminUser, SessionDevice } from '@feedlore/contract';
+import { Icon } from '../ui/Icon.tsx';
 import { deviceLabel, fmtRel, openOnKey, ROLE_LABEL } from './AccountPane.utils.ts';
 import { EditToggle, ReadonlyField, Result, type ResultData, Section } from './primitives.tsx';
 
@@ -17,9 +18,7 @@ const DeviceRow = ({ d, onOpen }: { d: SessionDevice; onOpen: (id: string) => vo
     onKeyDown={openOnKey(() => onOpen(d.id))}
   >
     <span className="sl-ava">
-      <svg className="ico" aria-hidden="true" focusable="false">
-        <use href="#i-activity" />
-      </svg>
+      <Icon n="#i-activity" />
     </span>
     <div className="sl-main">
       <div className="sl-name">{deviceLabel(d.userAgent)}</div>
@@ -30,9 +29,7 @@ const DeviceRow = ({ d, onOpen }: { d: SessionDevice; onOpen: (id: string) => vo
     <span className="sl-side">
       {d.current ? <span className="sl-badge muted">本机</span> : null}
     </span>
-    <svg className="ico feed-caret" aria-hidden="true" focusable="false">
-      <use href="#i-chevron-right" />
-    </svg>
+    <Icon n="#i-chevron-right" className="feed-caret" />
   </div>
 );
 
@@ -49,9 +46,7 @@ const UserRow = ({ u, onOpen }: { u: AdminUser; onOpen: (id: string) => void }) 
     onKeyDown={openOnKey(() => onOpen(u.id))}
   >
     <span className="sl-ava">
-      <svg className="ico" aria-hidden="true" focusable="false">
-        <use href="#i-user" />
-      </svg>
+      <Icon n="#i-user" />
     </span>
     <div className="sl-main">
       <div className="sl-name">{u.username}</div>
@@ -64,9 +59,7 @@ const UserRow = ({ u, onOpen }: { u: AdminUser; onOpen: (id: string) => void }) 
         {ROLE_LABEL[u.role] || u.role}
       </span>
     </span>
-    <svg className="ico feed-caret" aria-hidden="true" focusable="false">
-      <use href="#i-chevron-right" />
-    </svg>
+    <Icon n="#i-chevron-right" className="feed-caret" />
   </div>
 );
 
@@ -300,9 +293,7 @@ export function UsersSection({
           disabled={userBusy === 'add'}
           onClick={onAddUser}
         >
-          <svg className="ico" aria-hidden="true" focusable="false">
-            <use href="#i-plus" />
-          </svg>
+          <Icon n="#i-plus" />
           添加用户
         </button>
         <span className="sl-toolbar-note">每个账号的订阅源、已读与日报相互独立</span>

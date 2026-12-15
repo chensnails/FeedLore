@@ -14,6 +14,7 @@
 
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
+import { Icon } from '../ui/Icon.tsx';
 import { hasLayerAbove } from '../ui/layers.ts';
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -154,9 +155,7 @@ export function DetailSheet({
             aria-label="返回列表"
             onClick={() => closeRef.current?.()}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-chevron-right" />
-            </svg>
+            <Icon n="#i-chevron-right" />
           </button>
           <div className="ds-head-txt">
             <h3 className="ds-title">{title}</h3>
@@ -168,9 +167,7 @@ export function DetailSheet({
             aria-label="关闭详情，返回列表"
             onClick={() => closeRef.current?.()}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-x" />
-            </svg>
+            <Icon n="#i-x" />
           </button>
         </div>
         <div className="ds-body">

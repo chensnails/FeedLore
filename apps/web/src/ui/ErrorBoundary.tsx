@@ -70,7 +70,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         <h3>{label}暂时无法显示</h3>
         <p>这部分内容遇到了一个显示问题，其他页面仍可正常使用。你可以重试或换个入口继续。</p>
         <div className="eb-actions">
-          <button type="button" className="btn primary" onClick={this.retry}>
+          <button type="button" className="btn btn-primary" onClick={this.retry}>
             重试
           </button>
           <button type="button" className="btn" onClick={this.backToReader}>

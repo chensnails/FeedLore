@@ -6,6 +6,7 @@ import { memo, useEffect, useRef } from 'react';
 import { registerSentinelCheck } from '../core/scrollSentinel.ts';
 import { EVENT, on } from '../kernel/events.ts';
 import { useTopbarHeight } from '../shell/useTopbarHeight.ts';
+import { Icon } from '../ui/Icon.tsx';
 import { NO_AUTOFILL_PROPS } from '../ui/noAutofill.ts';
 import { OverflowMenu } from '../ui/OverflowMenu.tsx';
 import { ViewNav } from '../ui/ViewNav.tsx';
@@ -190,9 +191,7 @@ export function CardsView() {
               if (s.cardsToggleDrawer) s.cardsToggleDrawer();
             }}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-menu" />
-            </svg>
+            <Icon n="#i-menu" />
             <span className="cards-menu-label">频道</span>
           </button>
           {/* 桌面 ≥721px 下拉即标题；≤720px 下拉退场、抽屉接管，文字标题回来。 */}
@@ -262,9 +261,7 @@ export function CardsView() {
                 aria-label="清除搜索"
                 onClick={onSearchClear}
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-x" />
-                </svg>
+                <Icon n="#i-x" />
               </button>
             </div>
             <button
@@ -276,9 +273,7 @@ export function CardsView() {
               title={searchOpen ? '收起搜索' : '搜索'}
               onClick={toggleSearch}
             >
-              <svg className="ico" aria-hidden="true" focusable="false">
-                <use href={searchOpen ? '#i-x' : '#i-search'} />
-              </svg>
+              <Icon n={searchOpen ? '#i-x' : '#i-search'} />
             </button>
             <ViewNav />
             <OverflowMenu view="cards" cardControls sortValue={st.sort} viewMode={view} />

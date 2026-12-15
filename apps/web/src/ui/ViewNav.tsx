@@ -8,6 +8,7 @@
 import { core } from '@core';
 import { useEffect, useState } from 'react';
 import { EVENT, onAny } from '../kernel/events.ts';
+import { Icon } from './Icon.tsx';
 
 const VIEWS = [
   { id: 'reader', label: '文章', ico: 'inbox' },
@@ -57,9 +58,7 @@ export function ViewNav() {
               aria-current={active ? 'page' : undefined}
               onClick={() => core.switchView(v.id, { restoreScroll: true, retap: true })}
             >
-              <svg className="ico" aria-hidden="true" focusable="false">
-                <use href={'#i-' + v.ico} />
-              </svg>
+              <Icon n={'#i-' + v.ico} />
               <span className="btn-label" aria-hidden="true">
                 {v.label}
               </span>

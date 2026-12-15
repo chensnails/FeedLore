@@ -7,6 +7,7 @@ import type {
   LlmVendorView,
 } from '@feedlore/contract';
 import type * as React from 'react';
+import { Icon } from '../ui/Icon.tsx';
 import { Dropdown } from '../views/Dropdown.tsx';
 import { modelLabel } from './AiCapabilities.tsx';
 import {
@@ -84,9 +85,7 @@ function ModelRow({
           <span className="sl-badge muted">旧配置</span>
         )}
       </span>
-      <svg className="ico feed-caret" aria-hidden="true" focusable="false">
-        <use href="#i-chevron-right" />
-      </svg>
+      <Icon n="#i-chevron-right" className="feed-caret" />
     </div>
   );
 }
@@ -179,9 +178,7 @@ export function ModelAccessList({
                     className="sl-ava"
                     style={{ background: 'var(--surface-2)', color: 'var(--text-muted)' }}
                   >
-                    <svg className="ico" aria-hidden="true" focusable="false">
-                      <use href="#i-link" />
-                    </svg>
+                    <Icon n="#i-link" />
                   </span>
                   <div className="sl-main">
                     <div className="sl-name">{label}</div>
@@ -208,13 +205,7 @@ export function ModelAccessList({
                       编辑
                     </button>
                   </span>
-                  <svg
-                    className="ico feed-caret sl-group-caret"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <use href="#i-chevron-right" />
-                  </svg>
+                  <Icon n="#i-chevron-right" className="feed-caret sl-group-caret" />
                 </summary>
                 <div className="sl-models">
                   {own.length ? (
@@ -240,17 +231,13 @@ export function ModelAccessList({
             <details className="sl-group" data-vendor-id="__none" open>
               <summary className="sl-row sl-group-head">
                 <span className="sl-ava warn">
-                  <svg className="ico" aria-hidden="true" focusable="false">
-                    <use href="#i-link" />
-                  </svg>
+                  <Icon n="#i-link" />
                 </span>
                 <div className="sl-main">
                   <div className="sl-name">未归入厂商</div>
                   <div className="sl-sub">{looseModels.length} 个模型 · 点开后可改选厂商</div>
                 </div>
-                <svg className="ico feed-caret sl-group-caret" aria-hidden="true" focusable="false">
-                  <use href="#i-chevron-right" />
-                </svg>
+                <Icon n="#i-chevron-right" className="feed-caret sl-group-caret" />
               </summary>
               <div className="sl-models">
                 {looseModels.map((m: LlmModelView) => renderModelRow(m, true))}

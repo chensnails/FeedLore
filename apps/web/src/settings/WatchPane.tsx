@@ -13,6 +13,7 @@
  * WatchPane.sections.tsx / WatchPane.sheets.tsx。
  */
 
+import { Icon } from '../ui/Icon.tsx';
 import { Result, Section } from './primitives.tsx';
 import { RulesEditor } from './RulesEditor.tsx';
 import { useWatchController } from './WatchPane.controller.ts';
@@ -80,9 +81,7 @@ export function WatchPane({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) 
               disabled={busy === 'rules' || rules.length >= 30 || !!prefsError}
               onClick={() => openRule(null, true)}
             >
-              <svg className="ico" aria-hidden="true" focusable="false">
-                <use href="#i-plus" />
-              </svg>
+              <Icon n="#i-plus" />
               添加规则
             </button>
             <button
@@ -93,9 +92,7 @@ export function WatchPane({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) 
               title="按当前规则重新判定全部已有文章"
               onClick={onApply}
             >
-              <svg className="ico" aria-hidden="true" focusable="false">
-                <use href="#i-refresh" />
-              </svg>
+              <Icon n="#i-refresh" />
               {busy === 'apply' ? '回溯中…' : '应用到已有文章'}
             </button>
             <span className="sl-toolbar-note">只对之后新抓取的文章生效</span>
@@ -187,9 +184,7 @@ export function WatchPane({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) 
               disabled={busy === 'filters' || filters.length >= 50 || !!prefsError}
               onClick={() => openFilter(null, true)}
             >
-              <svg className="ico" aria-hidden="true" focusable="false">
-                <use href="#i-plus" />
-              </svg>
+              <Icon n="#i-plus" />
               添加过滤规则
             </button>
             <span className="sl-toolbar-note">写入数据库之前过滤</span>

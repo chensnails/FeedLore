@@ -337,9 +337,7 @@ export function CardsSidebar({
               onClose();
             }}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-x" />
-            </svg>
+            <Icon n="#i-x" />
           </button>
         </div>
         <nav className="cards-channels" id="cardsChannels">
@@ -471,9 +469,7 @@ export function CardsMain({
                 title="清除标签筛选"
                 onClick={() => s.cardsTag(null)}
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-x" />
-                </svg>
+                <Icon n="#i-x" />
               </button>
             </span>
           ) : null}
@@ -488,9 +484,7 @@ export function CardsMain({
                 title="清除 AI 标签筛选"
                 onClick={() => s.cardsAiTag(null)}
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-x" />
-                </svg>
+                <Icon n="#i-x" />
               </button>
             </span>
           ) : null}

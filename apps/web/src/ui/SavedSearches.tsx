@@ -38,9 +38,7 @@ export function SavedSearches({ view, q, onApply }: SavedSearchesProps) {
           aria-label={`保存搜索「${word}」`}
           onClick={() => addSavedSearch(word)}
         >
-          <svg className="ico" aria-hidden="true" focusable="false">
-            <use href="#i-plus" />
-          </svg>
+          <Icon n="#i-plus" />
           保存此搜索
         </button>
       ) : null}

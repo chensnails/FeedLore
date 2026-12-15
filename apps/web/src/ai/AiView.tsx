@@ -5,6 +5,7 @@
 import type { Digest } from '@feedlore/contract';
 import { useRef } from 'react';
 import { useTopbarHeight } from '../shell/useTopbarHeight.ts';
+import { Icon } from '../ui/Icon.tsx';
 import { OverflowMenu } from '../ui/OverflowMenu.tsx';
 import { ViewNav } from '../ui/ViewNav.tsx';
 import { Dropdown } from '../views/Dropdown.tsx';
@@ -108,9 +109,7 @@ export function AiView() {
             title="开始新一轮对话（清空当前会话）"
             onClick={newSession}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-plus" />
-            </svg>
+            <Icon n="#i-plus" />
           </button>
         ) : null}
         <div className="ai-head-text">

@@ -2,6 +2,7 @@
 
 import type { Feed, FilterRule, RuleScope } from '@feedlore/contract';
 import { useState } from 'react';
+import { Icon } from '../ui/Icon.tsx';
 import { NO_AUTOFILL_PROPS } from '../ui/noAutofill.ts';
 import { Dropdown } from '../views/Dropdown.tsx';
 import { DetailSheet } from './DetailSheet.tsx';
@@ -111,9 +112,7 @@ export function RuleSheet({
             aria-pressed={draft.act === 'watch' ? 'true' : 'false'}
             onClick={() => patch({ act: 'watch' })}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-eye" />
-            </svg>
+            <Icon n="#i-eye" />
             关注
           </button>
           <button
@@ -122,9 +121,7 @@ export function RuleSheet({
             aria-pressed={draft.act === 'block' ? 'true' : 'false'}
             onClick={() => patch({ act: 'block', notify: false })}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-block" />
-            </svg>
+            <Icon n="#i-block" />
             屏蔽
           </button>
         </div>

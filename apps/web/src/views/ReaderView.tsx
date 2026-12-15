@@ -13,6 +13,7 @@ import { useTopbarHeight } from '../shell/useTopbarHeight.ts';
 import { ArtActions } from '../ui/EntryActions.tsx';
 import { EntryAiBar } from '../ui/EntryAiBar.tsx';
 import { EntryRefreshButton, type EntryRefreshPayload } from '../ui/EntryRefreshButton.tsx';
+import { Icon } from '../ui/Icon.tsx';
 import { NO_AUTOFILL_PROPS } from '../ui/noAutofill.ts';
 import { OverflowMenu } from '../ui/OverflowMenu.tsx';
 import { SavedSearches } from '../ui/SavedSearches.tsx';
@@ -178,9 +179,7 @@ export function ReaderView() {
             aria-expanded="false"
             onClick={() => s.readerToggleDrawer && s.readerToggleDrawer()}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-menu" />
-            </svg>
+            <Icon n="#i-menu" />
             <span className="reader-menu-label">频道</span>
           </button>
           <div className="reader-head-text">
@@ -223,9 +222,7 @@ export function ReaderView() {
                 aria-label="清除搜索"
                 onClick={onSearchClear}
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-x" />
-                </svg>
+                <Icon n="#i-x" />
               </button>
             </div>
             <button
@@ -237,9 +234,7 @@ export function ReaderView() {
               title={searchOpen ? '收起搜索' : '搜索文章'}
               onClick={toggleSearch}
             >
-              <svg className="ico" aria-hidden="true" focusable="false">
-                <use href={searchOpen ? '#i-x' : '#i-search'} />
-              </svg>
+              <Icon n={searchOpen ? '#i-x' : '#i-search'} />
             </button>
             <ViewNav />
             <OverflowMenu

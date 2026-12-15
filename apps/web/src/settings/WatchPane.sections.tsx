@@ -1,5 +1,6 @@
 /* 关注 / 屏蔽面板的列表行组件：从 WatchPane.tsx 抽出，DOM 与事件逐字对齐。 */
 
+import { Icon } from '../ui/Icon.tsx';
 import type { FilterDraft, RuleDraft } from './WatchPane.types.ts';
 import { actText, filterActText, filterSummary, ruleName, ruleSummary } from './WatchPane.utils.ts';
 
@@ -36,9 +37,7 @@ export function RuleRow({
       }
     >
       <span className={'sl-ava' + (blocked ? ' danger' : '')}>
-        <svg className="ico" aria-hidden="true" focusable="false">
-          <use href={blocked ? '#i-block' : '#i-eye'} />
-        </svg>
+        <Icon n={blocked ? '#i-block' : '#i-eye'} />
       </span>
       <div className="sl-main">
         <div className="sl-name">{ruleName(r)}</div>
@@ -58,9 +57,7 @@ export function RuleRow({
           <span className="switch-slider" />
         </span>
       </span>
-      <svg className="ico feed-caret" aria-hidden="true" focusable="false">
-        <use href="#i-chevron-right" />
-      </svg>
+      <Icon n="#i-chevron-right" className="feed-caret" />
     </div>
   );
 }
@@ -97,9 +94,7 @@ export function FilterRow({
       }
     >
       <span className="sl-ava">
-        <svg className="ico" aria-hidden="true" focusable="false">
-          <use href="#i-filter" />
-        </svg>
+        <Icon n="#i-filter" />
       </span>
       <div className="sl-main">
         <div className="sl-name">{f.pattern || '未填写模式'}</div>
@@ -121,9 +116,7 @@ export function FilterRow({
           <span className="switch-slider" />
         </span>
       </span>
-      <svg className="ico feed-caret" aria-hidden="true" focusable="false">
-        <use href="#i-chevron-right" />
-      </svg>
+      <Icon n="#i-chevron-right" className="feed-caret" />
     </div>
   );
 }

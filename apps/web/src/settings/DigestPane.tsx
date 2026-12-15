@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ChangeEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { invalidate, qk } from '../kernel/query.ts';
+import { Icon } from '../ui/Icon.tsx';
 import { NO_AUTOFILL_PROPS, useNoAutofillName } from '../ui/noAutofill.ts';
 import { Dropdown } from '../views/Dropdown.tsx';
 import { PaneFoot, Result, Section, useFormLoadGuard } from './primitives.tsx';
@@ -352,9 +353,7 @@ export function DigestPane({ onDirtyChange }: { onDirtyChange?: (dirty: boolean)
                 <div className="feed-pick-tools">
                   {feedsList.length > 8 ? (
                     <div className="feed-pick-search">
-                      <svg className="ico" aria-hidden="true" focusable="false">
-                        <use href="#i-search" />
-                      </svg>
+                      <Icon n="#i-search" />
                       <input
                         type="search"
                         name={feedSearchName}

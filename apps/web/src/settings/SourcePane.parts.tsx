@@ -3,12 +3,9 @@
 import { type SyntheticEvent, useRef, useState } from 'react';
 import { isImgFailed, markImgFailed } from '../imgFail.ts';
 import { withRetryParam } from '../imgSrc.ts';
+import { Icon } from '../ui/Icon.tsx';
 
-export const Ico = ({ name }: { name: string }) => (
-  <svg className="ico" aria-hidden="true" focusable="false">
-    <use href={`#i-${name}`} />
-  </svg>
-);
+export const Ico = ({ name }: { name: string }) => <Icon n={`#i-${name}`} />;
 
 export const GRIP = (
   <svg className="ico drag-grip" aria-hidden="true" focusable="false" viewBox="0 0 16 16">

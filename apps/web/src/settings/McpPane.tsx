@@ -334,9 +334,7 @@ export function McpPane() {
           {t.prefix}… · {fmtRel(t.lastUsedAt)}
         </div>
       </div>
-      <svg className="ico feed-caret" aria-hidden="true" focusable="false">
-        <use href="#i-chevron-right" />
-      </svg>
+      <Icon n="#i-chevron-right" className="feed-caret" />
     </div>
   );
 
@@ -403,9 +401,7 @@ export function McpPane() {
               type="button"
               onClick={() => openSheet({ type: 'new' })}
             >
-              <svg className="ico" aria-hidden="true" focusable="false">
-                <use href="#i-plus" />
-              </svg>
+              <Icon n="#i-plus" />
               创建令牌
             </button>
             <span className="sl-toolbar-note">按客户端分开建，吊销时互不影响</span>

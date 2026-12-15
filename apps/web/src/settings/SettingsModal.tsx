@@ -12,6 +12,7 @@ import { core } from '@core';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { get, provide, revoke } from '../kernel/bridge.ts';
+import { Icon } from '../ui/Icon.tsx';
 import { clearAutofilledInput, NO_AUTOFILL_PROPS, useNoAutofillName } from '../ui/noAutofill.ts';
 import { AboutPane } from './AboutPane.tsx';
 import { AccountPane } from './AccountPane.tsx';
@@ -413,9 +414,7 @@ export function SettingsModal() {
                 aria-label="返回设置列表"
                 onClick={goHome}
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-chevron-right" />
-                </svg>
+                <Icon n="#i-chevron-right" />
               </button>
             ) : null}
             <div className="modal-head-txt">
@@ -439,17 +438,13 @@ export function SettingsModal() {
             aria-label="关闭"
             onClick={requestClose}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-x" />
-            </svg>
+            <Icon n="#i-x" />
           </button>
         </div>
 
         <div className="settings-nav">
           <div className="settings-search">
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-search" />
-            </svg>
+            <Icon n="#i-search" />
             <input
               id="settingsSearch"
               type="search"
@@ -485,9 +480,7 @@ export function SettingsModal() {
                   modalRef.current?.querySelector<HTMLInputElement>('#settingsSearch')?.focus();
                 }}
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-x" />
-                </svg>
+                <Icon n="#i-x" />
               </button>
             ) : null}
           </div>

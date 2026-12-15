@@ -335,9 +335,7 @@ export function ReaderSidebar({
             aria-label={allCollapsed ? '展开全部分组' : '收起全部分组'}
             onClick={onToggleAll}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href={allCollapsed ? '#i-chevrons-down' : '#i-chevrons-up'} />
-            </svg>
+            <Icon n={allCollapsed ? '#i-chevrons-down' : '#i-chevrons-up'} />
           </button>
           <button
             className="reader-side-close"
@@ -346,9 +344,7 @@ export function ReaderSidebar({
             aria-label="收起频道列表"
             onClick={onClose}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-x" />
-            </svg>
+            <Icon n="#i-x" />
           </button>
         </div>
         <nav className="reader-channels" id="readerChannels">
@@ -385,9 +381,7 @@ export function ReaderHeadActions({
         }
         onClick={() => s.readerToggleAccordion && s.readerToggleAccordion()}
       >
-        <svg className="ico" aria-hidden="true" focusable="false">
-          <use href="#i-accordion" />
-        </svg>
+        <Icon n="#i-accordion" />
         <span className="btn-label" id="readerAccLabel">
           {accordionOn ? '单篇' : '多篇'}
         </span>
@@ -400,9 +394,7 @@ export function ReaderHeadActions({
         title="把当前列表全部标为已读"
         onClick={() => s.readerReadAll && s.readerReadAll()}
       >
-        <svg className="ico" aria-hidden="true" focusable="false">
-          <use href="#i-check-circle" />
-        </svg>
+        <Icon n="#i-check-circle" />
         <span className="btn-label">全部已读</span>
       </button>
       <button
@@ -413,9 +405,7 @@ export function ReaderHeadActions({
         title="收起所有展开的文章"
         onClick={() => s.readerCollapseAll && s.readerCollapseAll()}
       >
-        <svg className="ico" aria-hidden="true" focusable="false">
-          <use href="#i-chevrons-up" />
-        </svg>
+        <Icon n="#i-chevrons-up" />
         <span className="btn-label">全部收起</span>
       </button>
     </>
@@ -457,9 +447,7 @@ export function ReaderCountChip({
             title="清除标签筛选"
             onClick={onClearTag}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-x" />
-            </svg>
+            <Icon n="#i-x" />
           </button>
         </span>
       ) : null}
@@ -474,9 +462,7 @@ export function ReaderCountChip({
             title="清除 AI 标签筛选"
             onClick={onClearAiTag}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-x" />
-            </svg>
+            <Icon n="#i-x" />
           </button>
         </span>
       ) : null}

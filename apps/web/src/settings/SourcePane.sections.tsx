@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { Feed } from '../core/types.ts';
+import { Icon } from '../ui/Icon.tsx';
 import { Dropdown } from '../views/Dropdown.tsx';
 import { Result, Section } from './primitives.tsx';
 import {
@@ -447,11 +448,7 @@ export function FeedList({ c }: { c: SourceController }) {
             </label>
           </div>
         )}
-        {!c.bulk && (
-          <svg className="ico feed-caret" aria-hidden="true" focusable="false">
-            <use href="#i-chevron-right" />
-          </svg>
-        )}
+        {!c.bulk && <Icon n="#i-chevron-right" className="feed-caret" />}
       </div>
     );
   };
@@ -554,9 +551,7 @@ export function FeedList({ c }: { c: SourceController }) {
                             {GRIP}
                           </span>
                         ) : null}
-                        <svg className="ico feed-group-caret" aria-hidden="true" focusable="false">
-                          <use href="#i-chevron-down" />
-                        </svg>
+                        <Icon n="#i-chevron-down" className="feed-group-caret" />
                         <span className={'feed-group-name' + (g.name ? '' : ' muted')}>
                           {g.name || '未分组'}
                         </span>

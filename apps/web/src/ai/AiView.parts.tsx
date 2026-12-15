@@ -93,9 +93,7 @@ export function DigestView({ digest }: { digest: Digest }) {
     <>
       <div className="dg-card">
         <div className="dg-overview">
-          <svg className="ico dg-pin" aria-hidden="true" focusable="false">
-            <use href="#i-pin" />
-          </svg>
+          <Icon n="#i-pin" className="dg-pin" />
           <span>
             {d.overview || '（无概览）'}
             {d.fallback ? <span className="dg-tag-fallback">规则摘要</span> : null}

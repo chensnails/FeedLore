@@ -11,6 +11,7 @@
 import { core } from '@core';
 import { useEffect, useRef, useState } from 'react';
 import { EVENT, on } from '../kernel/events.ts';
+import { Icon } from './Icon.tsx';
 
 const SHOW_AFTER = 600;
 
@@ -50,9 +51,7 @@ export function ScrollTop() {
         if (core.scrollTop) core.scrollTop();
       }}
     >
-      <svg className="ico" aria-hidden="true" focusable="false">
-        <use href="#i-chevrons-up" />
-      </svg>
+      <Icon n="#i-chevrons-up" />
     </button>
   );
 }

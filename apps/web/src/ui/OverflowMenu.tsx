@@ -15,6 +15,7 @@ import {
 } from 'react';
 import type { SortMode, ViewMode, ViewTab } from '../core/types.ts';
 import { EVENT, on } from '../kernel/events.ts';
+import { Icon } from './Icon.tsx';
 
 const S = () => core;
 
@@ -225,9 +226,7 @@ export function OverflowMenu({
         title="更多功能"
         onClick={() => setOpen(/** @param {*} [v] */ (v) => !v)}
       >
-        <svg className="ico" aria-hidden="true" focusable="false">
-          <use href="#i-more" />
-        </svg>
+        <Icon n="#i-more" />
       </button>
       {open && (
         <div className="overflow-menu" role="menu" ref={menuRef} onKeyDown={onMenuKey}>
@@ -245,9 +244,7 @@ export function OverflowMenu({
                 aria-busy={busy ? 'true' : undefined}
                 title={refreshHint}
               >
-                <svg className={'ico' + (busy ? ' spin' : '')} aria-hidden="true" focusable="false">
-                  <use href="#i-refresh" />
-                </svg>
+                <Icon n="#i-refresh" className={busy ? 'spin' : ''} />
                 <span>{busy ? '刷新中…' : refreshLabel || '刷新'}</span>
               </button>
             </>
@@ -264,9 +261,7 @@ export function OverflowMenu({
             }}
             title={'当前：' + (snap.themeLabel || '跟随系统') + '（点击切到下一档）'}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href={'#i-' + (snap.themeIco || 'theme-auto')} />
-            </svg>
+            <Icon n={'#i-' + (snap.themeIco || 'theme-auto')} />
             <span>{'切换主题（' + (snap.themeLabel || '跟随系统') + '）'}</span>
           </button>
           <button
@@ -278,9 +273,7 @@ export function OverflowMenu({
               close();
             }}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-settings" />
-            </svg>
+            <Icon n="#i-settings" />
             <span>设置</span>
           </button>
           {readerControls && (
@@ -298,9 +291,7 @@ export function OverflowMenu({
                   close();
                 }}
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-accordion" />
-                </svg>
+                <Icon n="#i-accordion" />
                 <span>{rs.accordionOn ? '多篇展开' : '单篇展开'}</span>
               </button>
               {rs.hasUnread ? (
@@ -313,9 +304,7 @@ export function OverflowMenu({
                     close();
                   }}
                 >
-                  <svg className="ico" aria-hidden="true" focusable="false">
-                    <use href="#i-check-circle" />
-                  </svg>
+                  <Icon n="#i-check-circle" />
                   <span>全部已读</span>
                 </button>
               ) : null}
@@ -329,9 +318,7 @@ export function OverflowMenu({
                     close();
                   }}
                 >
-                  <svg className="ico" aria-hidden="true" focusable="false">
-                    <use href="#i-chevrons-up" />
-                  </svg>
+                  <Icon n="#i-chevrons-up" />
                   <span>全部收起</span>
                 </button>
               ) : null}
@@ -365,13 +352,9 @@ export function OverflowMenu({
                   }
                 }
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href="#i-sort" />
-                </svg>
+                <Icon n="#i-sort" />
                 <span>排序</span>
-                <svg className="ico overflow-caret" aria-hidden="true" focusable="false">
-                  <use href="#i-chevron-right" />
-                </svg>
+                <Icon n="#i-chevron-right" className="overflow-caret" />
               </button>
               {subOpen && (
                 <div className="overflow-submenu" role="menu" ref={subRef} onKeyDown={onSubKey}>
@@ -389,11 +372,7 @@ export function OverflowMenu({
                         }}
                       >
                         <span>{o.label}</span>
-                        {sortValue === o.v && (
-                          <svg className="ico overflow-check" aria-hidden="true" focusable="false">
-                            <use href="#i-check" />
-                          </svg>
-                        )}
+                        {sortValue === o.v && <Icon n="#i-check" className="overflow-check" />}
                       </button>
                     ),
                   )}
@@ -408,9 +387,7 @@ export function OverflowMenu({
                   close();
                 }}
               >
-                <svg className="ico" aria-hidden="true" focusable="false">
-                  <use href={viewMode === 'grid' ? '#i-list' : '#i-grid'} />
-                </svg>
+                <Icon n={viewMode === 'grid' ? '#i-list' : '#i-grid'} />
                 <span>{viewMode === 'grid' ? '列表视图' : '网格视图'}</span>
               </button>
             </>

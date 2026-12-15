@@ -174,9 +174,7 @@ export const ChannelList = memo(function ChannelList({
             aria-label="清除搜索"
             onClick={() => setQ('')}
           >
-            <svg className="ico" aria-hidden="true" focusable="false">
-              <use href="#i-x" />
-            </svg>
+            <Icon n="#i-x" />
           </button>
         ) : null}
       </div>
@@ -240,9 +238,10 @@ export const ChannelList = memo(function ChannelList({
                   title={(isCollapsed ? '展开' : '收起') + `分组「${gname || '未分组'}」`}
                   onClick={() => onFold && onFold(gname)}
                 >
-                  <svg className="ico rd-ch-caret" aria-hidden="true" focusable="false">
-                    <use href={isCollapsed ? '#i-chevron-right' : '#i-chevron-down'} />
-                  </svg>
+                  <Icon
+                    n={isCollapsed ? '#i-chevron-right' : '#i-chevron-down'}
+                    className="rd-ch-caret"
+                  />
                   <span className="rd-ch-group-name">{gname || '未分组'}</span>
                   {gUnread > 0 ? (
                     <span className="rd-ch-n hot" title={`${gUnread} 条未读`}>
@@ -257,9 +256,7 @@ export const ChannelList = memo(function ChannelList({
                     </span>
                   ) : (
                     <span className="rd-ch-group-empty" aria-hidden="true">
-                      <svg className="ico" focusable="false">
-                        <use href="#i-check" />
-                      </svg>
+                      <Icon n="#i-check" hidden={false} />
                     </span>
                   )}
                 </button>
@@ -273,9 +270,7 @@ export const ChannelList = memo(function ChannelList({
                     title={`只看「${gname || '未分组'}」分组下的${isReader ? '文章' : '卡片'}`}
                     onClick={() => onGroup(gname)}
                   >
-                    <svg className="ico" aria-hidden="true" focusable="false">
-                      <use href="#i-filter" />
-                    </svg>
+                    <Icon n="#i-filter" />
                   </button>
                 ) : null}
               </div>

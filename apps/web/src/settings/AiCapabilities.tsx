@@ -17,6 +17,7 @@ import type { LlmModelView, LlmRoute, LlmRoutes, LlmVendorView } from '@feedlore
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { qk } from '../kernel/query.ts';
+import { Icon } from '../ui/Icon.tsx';
 import { Dropdown } from '../views/Dropdown.tsx';
 import { useFormLoadGuard } from './primitives.tsx';
 
@@ -310,9 +311,7 @@ export function TaskAssignments({ ai }: { ai: ReturnType<typeof useAiSettings> }
               <div className="ai-cap-main">
                 <div className="ai-cap-top">
                   <span className="ai-cap-ico" aria-hidden="true">
-                    <svg className="ico" focusable="false">
-                      <use href={'#' + (CAP_ICONS[c.key] ?? 'i-sparkle')} />
-                    </svg>
+                    <Icon n={'#' + (CAP_ICONS[c.key] ?? 'i-sparkle')} hidden={false} />
                   </span>
                   <span className="ai-cap-name">{c.name}</span>
                   {c.key === 'ai_tags' && !enabled ? (
