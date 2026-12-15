@@ -123,7 +123,7 @@ export function ArtItemInner({
             <use href="#i-chevron-right" />
           </svg>
           <span className="art-text">
-            <span className="art-title">
+            <span className="art-title" title={e.name}>
               <HighlightText text={e.name} query={query} />
             </span>
             {desc ? (
@@ -132,7 +132,11 @@ export function ArtItemInner({
               </span>
             ) : null}
             <span className="art-meta">
-              {src ? <span className="src-pill">{src}</span> : null}
+              {src ? (
+                <span className="src-pill" title={e.feedName || src}>
+                  {src}
+                </span>
+              ) : null}
               {e.size ? <span className="art-size">{e.size}</span> : null}
               <span className="art-date" title={fmtFull(e.date)}>
                 {fmtDate(e.date)}

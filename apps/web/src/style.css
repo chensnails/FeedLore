@@ -4308,6 +4308,11 @@ body.is-scrolling .card-media-actions { transition: none; }
 .art-star:hover { background: var(--hover); color: var(--star); }
 .art-star:active { transform: scale(.9); }
 .art-item.is-fav .art-star[data-fav] { color: var(--star); }
+/* 触屏把行尾两枚动作的点击区扩到 44px（桌面维持 30px，紧凑行高不变）。
+   动作列是独立 grid 列，会在粗指针下自动让宽，标题不会被压到按钮底下。 */
+@media (pointer: coarse) {
+  .art-star { width: 44px; height: 44px; }
+}
 /* 动作列已是独立一列，不再压在缩略图上：原先那套半透明暗底 + 白图标
    是为「绝对定位叠在亮图上」准备的，现在反而让两枚动作看起来像贴纸。
    缩略图和元信息也都不必再为它让出宽度（grid 自动算）。 */
