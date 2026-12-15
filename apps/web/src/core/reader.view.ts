@@ -7,6 +7,7 @@ import { EVENT, emit } from '../kernel/events.ts';
 import { rememberChannelDrawerScroll, restoreChannelDrawerScroll } from './channelDrawerScroll.ts';
 import { groupFeeds, loadFeeds, loadPage } from './feeds.ts';
 import { loadReader, readerFilterParams, renderReader } from './reader.flow.ts';
+import { pushSearchHistory } from './searchHistory.ts';
 import {
   layoutPref,
   lockPageScroll,
@@ -395,6 +396,7 @@ export function readerSearch(q: string) {
   q = String(q || '').trim();
   if (q === state.rdQ && state.rdTag == null && state.rdAiTag == null) return;
   state.rdQ = q;
+  if (q) pushSearchHistory(q); // 本机记录最近搜索，供搜索框历史面板回填
   state.rdTag = null; // 搜索与标签互斥（与卡片页 cardsSearch 一致）
   state.rdAiTag = null;
   renderReader();

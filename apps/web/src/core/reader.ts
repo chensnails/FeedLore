@@ -17,6 +17,7 @@ export {
   focusReaderArt,
   markEntryRead,
   readerAccordionOn,
+  readerBulkPatch,
   readerCollapseAll,
   readerEntryCard,
   readerMarkUnread,

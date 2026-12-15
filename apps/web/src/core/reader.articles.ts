@@ -681,6 +681,62 @@ export function readerToggleFav(id: EntityId) {
   );
 }
 
+/** 多选批量标记：逐条 PATCH（与单条同一接口、同一口径），分批并发限制压力。
+ *  先乐观更新所有选中条目，失败条目回滚并提示；不改顺序、不重拉列表。 */
+export async function readerBulkPatch(ids: EntityId[], patch: EntryFlagPatch): Promise<number> {
+  const list = (ids || []).filter((id) => id != null);
+  if (!list.length) return 0;
+  const before = new Map<string, EntryFlagPatch>();
+  for (const id of list) {
+    const e = findEntry(id);
+    if (e) before.set(String(id), { isRead: !!e.isRead, isFavorite: !!e.isFavorite });
+  }
+  for (const id of list) applyEntryFlag(id, patch);
+  const failed: string[] = [];
+  const worker = async (id: EntityId) => {
+    try {
+      const res = await apiFetch('/api/entries/' + encodeURIComponent(String(id)), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) throw await httpError(res);
+      const d = await res.json();
+      const cur = findEntry(id);
+      if (cur && (cur.isRead !== d.isRead || cur.isFavorite !== d.isFavorite)) {
+        applyEntryFlag(id, { isRead: d.isRead, isFavorite: d.isFavorite });
+      }
+    } catch {
+      failed.push(String(id));
+    }
+  };
+  const CHUNK = 6;
+  for (let i = 0; i < list.length; i += CHUNK) {
+    await Promise.all(list.slice(i, i + CHUNK).map(worker));
+  }
+  if (failed.length) {
+    for (const key of failed) {
+      const id = list.find((x) => String(x) === key);
+      const prev = before.get(key);
+      if (id != null && prev) applyEntryFlag(id, prev);
+    }
+    toast(`有 ${failed.length} 篇标记失败，已恢复原状态`, false);
+  }
+  const ok = list.length - failed.length;
+  const what =
+    patch.isRead === true
+      ? '已标为已读'
+      : patch.isRead === false
+        ? '已标为未读'
+        : patch.isFavorite === true
+          ? '已收藏'
+          : patch.isFavorite === false
+            ? '已取消收藏'
+            : '已完成';
+  if (ok > 0) toast(`${what} ${ok} 篇`);
+  return ok;
+}
+
 /** 已读回退成未读：展开即已读之后，误点 / 想稍后再读的常见补救 */
 export function readerMarkUnread(id: EntityId) {
   const e = state.rdEntries.find((x) => String(x.id) === String(id));

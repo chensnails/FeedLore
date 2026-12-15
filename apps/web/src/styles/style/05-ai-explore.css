@@ -893,3 +893,25 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
   border-radius: var(--radius-xs); padding:0 var(--sp-1); font-size: var(--fs-2xs);
 }
 
+
+/* ---------- 探索页：回答操作与推荐追问 ---------- */
+.ex-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.ex-act {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 4px 10px;
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  background: var(--panel); color: var(--text-muted);
+  font-size: var(--fs-sm); font-family: inherit; cursor: pointer;
+}
+.ex-act:hover { background: var(--hover); color: var(--text); }
+.ex-act .ico { width: 0.875rem; height: 0.875rem; }
+.ex-followups { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.ex-followup {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 6px 12px;
+  border: 1px solid var(--accent-soft); border-radius: var(--radius-pill);
+  background: var(--accent-soft); color: var(--accent-text);
+  font-size: var(--fs-sm); font-family: inherit; cursor: pointer;
+}
+.ex-followup:hover { background: var(--hover); }
+.ex-followup .ico { width: 0.875rem; height: 0.875rem; transform: rotate(45deg); }

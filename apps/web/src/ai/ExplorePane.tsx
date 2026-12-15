@@ -158,13 +158,33 @@ function MeBubble({ turn }: { turn: ExploreTurn }) {
   );
 }
 
+/** 推荐追问：优先从本轮引用的条目标题派生（点一下就能继续深挖这条来源），
+ *  没有引用时给一条通用的换角度追问。纯前端启发式，不额外调用模型。 */
+function deriveFollowups(turn: ExploreTurn): string[] {
+  const out: string[] = [];
+  const refs = (turn.refs || []).filter((r) => r && r.name);
+  const clip = (s: string) => (s.length > 18 ? s.slice(0, 18) + '…' : s);
+  if (refs[0]) out.push(`关于「${clip(String(refs[0].name))}」再详细说说`);
+  if (refs[1]) out.push(`还有「${clip(String(refs[1].name))}」这类的内容吗？`);
+  if (!out.length) out.push('能再换个角度总结一下吗？');
+  return out.filter((q) => q !== turn.question).slice(0, 2);
+}
+
 /** AI 消息气泡（左侧）：排队/生成中显示输入动画，成功显示答案 + 引用卡，失败显示错误 + 重试。 */
 function AiBubble({
   turn,
   onOpenRef,
+  onCopy,
+  onRegenerate,
+  onFollowup,
+  showFollowups,
 }: {
   turn: ExploreTurn;
   onOpenRef: (ref: ExploreRef) => void;
+  onCopy?: (turn: ExploreTurn) => void;
+  onRegenerate?: (turn: ExploreTurn) => void;
+  onFollowup?: (q: string) => void;
+  showFollowups?: boolean;
 }) {
   const busy = turn.status === 'queued' || turn.status === 'running';
   return (
@@ -218,9 +238,50 @@ function AiBubble({
           {turn.status === 'succeeded'
             ? `${hhmm(turn.at)}${turn.model ? ` · ${turn.model}` : ''}${turn.matched ? ` · 检索 ${turn.matched} 条` : ''}`
             : busy
-              ? '正在生成…'
+              ? '正在生成中…'
               : ''}
         </div>
+        {turn.status === 'succeeded' ? (
+          <>
+            <div className="ex-actions">
+              <button
+                className="ex-act"
+                type="button"
+                title="复制回答"
+                aria-label="复制回答"
+                onClick={() => onCopy && onCopy(turn)}
+              >
+                <Icon n="copy" />
+                <span>复制</span>
+              </button>
+              <button
+                className="ex-act"
+                type="button"
+                title="重新生成这条回答"
+                aria-label="重新生成这条回答"
+                onClick={() => onRegenerate && onRegenerate(turn)}
+              >
+                <Icon n="refresh" />
+                <span>重新生成</span>
+              </button>
+            </div>
+            {showFollowups ? (
+              <div className="ex-followups" aria-label="继续追问">
+                {deriveFollowups(turn).map((q) => (
+                  <button
+                    className="ex-followup"
+                    type="button"
+                    key={q}
+                    onClick={() => onFollowup && onFollowup(q)}
+                  >
+                    {q}
+                    <Icon n="arrow-up" />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : null}
       </div>
     </div>
   );
@@ -287,15 +348,18 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
 
   /**
    * @param {*} [question]
+   * @param {*} [baseTurns] 重新生成时传入「被替换轮次之前的对话」，新轮追加在其后
    */
-  async function ask(question: string) {
+  async function ask(question: string, baseTurns?: ExploreTurn[]) {
     const q = String(question || '').trim();
     if (!q || !s || typeof s.submitAiJob !== 'function') return;
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const t0 = Date.now();
     /* 全部历史：把已经成功/失败但有内容的轮次都打包。失败的轮次不带答案，
-     * 免得把错误信息喂给模型；只带 question + answer + refs。 */
-    const history: ExploreHistoryTurn[] = turns
+     * 免得把错误信息喂给模型；只带 question + answer + refs。
+     * 重新生成时历史只取被替换轮之前的对话，避免把旧答案重复喂回。 */
+    const srcTurns = baseTurns || turns;
+    const history: ExploreHistoryTurn[] = srcTurns
       .filter((t) => t.status === 'succeeded' && t.answer)
       .map((t) => ({
         question: t.question,
@@ -306,7 +370,7 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
       if (aliveRef.current) setTurns((prev) => prev.map((t) => (t.id === id ? fn(t) : t)));
     };
     setTurns((prev) => [
-      ...prev,
+      ...(baseTurns || prev),
       { id, question: q, status: 'queued', at: new Date(t0).toISOString(), startedAt: t0 },
     ]);
     setDraft('');
@@ -341,6 +405,28 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
       }));
     }
   }
+
+  /** 复制一条回答（纯文本）。 */
+  const copyAnswer = async (turn: ExploreTurn) => {
+    const text = turn.answer || '';
+    if (!text) return;
+    if (typeof s.copyText !== 'function') {
+      s.toast('当前环境不支持复制', false);
+      return;
+    }
+    const ok = await s.copyText(text);
+    s.toast(ok ? '已复制回答' : '复制失败，请手动选择文字', ok);
+  };
+
+  /** 重新生成：截掉该轮及之后的对话，把同一问题重新提交（历史只带该轮之前）。 */
+  const regenerate = (turn: ExploreTurn) => {
+    const idx = turns.findIndex((t) => t.id === turn.id);
+    if (idx < 0) return;
+    const prefix = turns.slice(0, idx);
+    setTurns(prefix);
+    setDetail(null);
+    void ask(turn.question, prefix);
+  };
 
   const hasTurns = turns.length > 0;
 
@@ -439,7 +525,7 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
         <div className="ex-thread" ref={scrollRef} id="exploreThread" role="log" aria-live="polite">
           <p className="ex-day">本次会话 · 可连续追问</p>
           {turns.map(
-            /** @param {*} [t] */ (t) => (
+            /** @param {*} [t] @param {*} [i] */ (t, i) => (
               <div className="ex-pair" key={t.id}>
                 <MeBubble turn={t} />
                 <AiBubble
@@ -448,6 +534,12 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
                     elapsed: t.startedAt ? Math.round((Date.now() - t.startedAt) / 1000) : 0,
                   }}
                   onOpenRef={openRef}
+                  onCopy={copyAnswer}
+                  onRegenerate={regenerate}
+                  onFollowup={(q) => {
+                    void ask(q);
+                  }}
+                  showFollowups={i === turns.length - 1}
                 />
               </div>
             ),

@@ -120,6 +120,7 @@ export function useSourceActions(opts: {
       if (!res.ok) throw new Error(s.errText(data, '导入失败'));
       const parts = [`已导入 ${data.added} 个新频道`];
       if (data.duplicated) parts.push(`跳过 ${data.duplicated} 个重复`);
+      if (data.skipped) parts.push(`跳过 ${data.skipped} 个无效或不安全地址`);
       if (data.groups && data.groups.length) parts.push(`${data.groups.length} 个分组`);
       setResult({ ok: true, msg: parts.join(' · ') });
       await reloadFeeds();

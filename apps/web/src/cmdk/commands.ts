@@ -1,7 +1,7 @@
 /* 命令面板的命令清单与过滤逻辑（从原 public/app.js 的 cmdk 模块移植）。
  * 具体动作由调用方把 `core` 单例作为 S 传入，本模块只保留纯逻辑，不直接触碰全局。 */
 
-import type { EntityId, Feed, ReaderScope, ThemeMode, ViewTab } from '../core/types.ts';
+import type { Card, EntityId, Feed, ReaderScope, ThemeMode, ViewTab } from '../core/types.ts';
 import { visibleTabs } from '../settings/tabs.ts';
 import { cjkPinyin } from './pinyin.ts';
 
@@ -28,12 +28,22 @@ export interface CommandsCore {
   exportOpml: () => void;
   refresh: () => unknown;
   scrollTop: () => unknown;
-  state: { feedList?: Feed[] | null };
+  /* 文章级动作：命令面板补全阅读页已有操作（展开 / 收藏 / 标未读 / 单篇刷新 / 复制链接）。 */
+  readerToggleArt?: (id: EntityId) => unknown;
+  readerToggleFav?: (id: EntityId) => unknown;
+  readerMarkUnread?: (id: EntityId) => unknown;
+  readerRefreshEntry?: (id: EntityId) => unknown;
+  copyText?: (text: string) => Promise<boolean>;
+  state: {
+    feedList?: Feed[] | null;
+    rdEntries?: Card[];
+    rdExpanded?: Set<EntityId>;
+  };
   isReadonly?: () => boolean;
   isAdmin?: () => boolean;
   shortFeedName: (name: unknown) => string;
   feedTitle: (feed: unknown) => string;
-  toast?: (msg: string) => void;
+  toast?: (msg: string, ok?: boolean) => void;
   THEME_MODES: readonly string[];
   THEME_META: Record<string, { label: string }>;
 }
@@ -143,6 +153,86 @@ export function buildCommands(S: CommandsCore): Command[] {
       run: () => S.jumpToFeed(f.id),
     });
   });
+  /* 当前文章级动作：以「正在展开的那篇」为准；一篇都没展开时取列表第一篇。
+     只列当前状态下真实可执行的动作（没展开→展开、已读→标未读），不出现点不动的项。 */
+  const entries = S.state?.rdEntries || [];
+  const expandedRaw = S.state?.rdExpanded ? Array.from(S.state.rdExpanded) : [];
+  const curId = expandedRaw.length ? expandedRaw[expandedRaw.length - 1] : entries[0]?.id;
+  const cur = curId != null ? entries.find((e) => String(e.id) === String(curId)) : null;
+  if (cur) {
+    const isOpen = expandedRaw.some((x) => String(x) === String(cur.id));
+    const rawName = cur.name || '当前文章';
+    const shortName = rawName.length > 22 ? rawName.slice(0, 22) + '…' : rawName;
+    const nameKw = ' ' + rawName;
+    if (typeof S.readerToggleArt === 'function') {
+      cmds.push({
+        group: '当前文章',
+        icon: 'file',
+        label: isOpen ? '收起当前文章' : '展开第一篇文章',
+        hint: shortName,
+        keywords: 'article open close expand 展开 收起 当前' + nameKw,
+        run: () => {
+          S.readerToggleArt?.(cur.id);
+        },
+      });
+    }
+    if (!readonly && typeof S.readerToggleFav === 'function') {
+      cmds.push({
+        group: '当前文章',
+        icon: cur.isFavorite ? 'star' : 'star-o',
+        label: cur.isFavorite ? '取消收藏当前文章' : '收藏当前文章',
+        hint: shortName,
+        keywords: 'favorite star 收藏' + nameKw,
+        run: () => {
+          S.readerToggleFav?.(cur.id);
+        },
+      });
+    }
+    if (!readonly && cur.isRead && typeof S.readerMarkUnread === 'function') {
+      cmds.push({
+        group: '当前文章',
+        icon: 'circle',
+        label: '把当前文章标为未读',
+        hint: shortName,
+        keywords: 'unread 未读' + nameKw,
+        run: () => {
+          S.readerMarkUnread?.(cur.id);
+        },
+      });
+    }
+    if (!readonly && typeof S.readerRefreshEntry === 'function') {
+      cmds.push({
+        group: '当前文章',
+        icon: 'refresh',
+        label: '重新抓取当前文章',
+        hint: shortName,
+        keywords: 'refresh article 刷新 重新抓取' + nameKw,
+        run: () => {
+          void Promise.resolve(S.readerRefreshEntry?.(cur.id)).then(
+            () => S.toast?.('已重新抓取当前文章'),
+            () => {
+              /* 失败提示由单篇刷新自身流程与按钮反馈承担；这里不重复弹 */
+            },
+          );
+        },
+      });
+    }
+    const link = cur.link || cur.sourceUrl || (cur.links && cur.links[0]) || '';
+    if (link && typeof S.copyText === 'function') {
+      cmds.push({
+        group: '当前文章',
+        icon: 'copy',
+        label: '复制当前文章链接',
+        hint: shortName,
+        keywords: 'copy link 复制 链接' + nameKw,
+        run: () => {
+          void S.copyText?.(link).then((ok) => {
+            S.toast?.(ok ? '已复制文章链接' : '复制失败', ok);
+          });
+        },
+      });
+    }
+  }
   /* 快捷键发现入口：只列当前真实存在的键位，不恢复已下线的 j/k/o/s/u/?。
    * 点这条只弹中文说明，不新增手势、不抢 `/` 让位逻辑。 */
   cmds.push({

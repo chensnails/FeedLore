@@ -230,6 +230,7 @@ export const core = {
   readerReadAll: R.readerReadAll,
   readerToggleFav: R.readerToggleFav,
   readerMarkUnread: R.readerMarkUnread,
+  readerBulkPatch: R.readerBulkPatch,
   readerReload: R.readerReload,
   readerRefreshEntry: R.readerRefreshEntry,
   readerRetryBody: R.readerRetryBody,

@@ -8,7 +8,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from 'react';
 import { useRef, useState } from 'react';
-import type { Card, EntityId, EntryDetail } from '../core/types.ts';
+import type { Card, EntityId, EntryDetail, ReaderScope } from '../core/types.ts';
 import { isImgFailed, markImgFailed } from '../imgFail.ts';
 import { widthSrcSet } from '../imgSrc.ts';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
@@ -31,6 +31,10 @@ export interface ArtItemProps {
   bodyErr: boolean;
   flash: boolean;
   comfortable: boolean;
+  /** 多选模式：行首出现复选框，行高与普通模式一致。 */
+  selectMode?: boolean;
+  selected?: boolean;
+  onSelect?: (id: EntityId) => void;
   onToggle: (id: EntityId) => void;
   onFav: (id: EntityId) => void;
   onTag: (tag: string) => void;
@@ -49,6 +53,9 @@ export function ArtItemInner({
   bodyErr,
   flash,
   comfortable,
+  selectMode,
+  selected,
+  onSelect,
   onToggle,
   onFav,
   onTag,
@@ -77,6 +84,8 @@ export function ArtItemInner({
     (thumb ? ' has-thumb' : '') +
     (desc ? ' has-sum' : '') +
     (lineMode ? ' is-line' : '') +
+    (selectMode ? ' is-selecting' : '') +
+    (selected ? ' is-selected' : '') +
     (flash ? ' is-flash' : '');
 
   const toggle = () => {
@@ -110,7 +119,17 @@ export function ArtItemInner({
 
   return (
     <article className={cls} data-id={e.id}>
-      <div className="art-row">
+      <div className={'art-row' + (selectMode ? ' has-check' : '')}>
+        {selectMode ? (
+          <label className="art-check">
+            <input
+              type="checkbox"
+              checked={!!selected}
+              aria-label={(selected ? '取消选择：' : '选择：') + (e.name || '')}
+              onChange={() => onSelect && onSelect(e.id)}
+            />
+          </label>
+        ) : null}
         <button
           className="art-head"
           type="button"
@@ -365,14 +384,33 @@ export function ReaderHeadActions({
   accordionOn,
   hasUnread,
   anyExpanded,
+  selectMode,
+  writable,
+  onToggleSelect,
 }: {
   s: ReturnType<typeof S>;
   accordionOn: boolean;
   hasUnread: boolean;
   anyExpanded: boolean;
+  selectMode?: boolean;
+  writable?: boolean;
+  onToggleSelect?: () => void;
 }) {
   return (
     <>
+      {writable && onToggleSelect ? (
+        <button
+          className={'btn btn-ghost btn-sm vt-action' + (selectMode ? ' is-on' : '')}
+          id="readerSelectBtn"
+          type="button"
+          aria-pressed={selectMode ? 'true' : 'false'}
+          title={selectMode ? '退出多选' : '多选文章，批量标记已读 / 未读 / 收藏'}
+          onClick={onToggleSelect}
+        >
+          <Icon n="#i-check-circle" />
+          <span className="btn-label">多选</span>
+        </button>
+      ) : null}
       <button
         className="btn btn-ghost btn-sm vt-action"
         id="readerAccBtn"
@@ -422,6 +460,8 @@ export function ReaderCountChip({
   tag,
   aiTag,
   total,
+  scope,
+  onScope,
   onClearTag,
   onClearAiTag,
 }: {
@@ -429,6 +469,8 @@ export function ReaderCountChip({
   tag?: string | null;
   aiTag?: string | null;
   total: number;
+  scope?: ReaderScope;
+  onScope?: (scope: ReaderScope) => void;
   onClearTag: () => void;
   onClearAiTag: () => void;
 }) {
@@ -440,6 +482,28 @@ export function ReaderCountChip({
         </span>
       ) : null}
       {q ? <span className="count-chip">按相关度排序</span> : null}
+      {q && onScope ? (
+        <span className="count-chip count-chip-filter" role="group" aria-label="搜索结果范围过滤">
+          <button
+            type="button"
+            className={'count-filter-btn' + (scope === 'unread' ? ' is-on' : '')}
+            aria-pressed={scope === 'unread' ? 'true' : 'false'}
+            title={scope === 'unread' ? '取消未读过滤' : '只看未读'}
+            onClick={() => onScope(scope === 'unread' ? 'all' : 'unread')}
+          >
+            只看未读
+          </button>
+          <button
+            type="button"
+            className={'count-filter-btn' + (scope === 'favorite' ? ' is-on' : '')}
+            aria-pressed={scope === 'favorite' ? 'true' : 'false'}
+            title={scope === 'favorite' ? '取消收藏过滤' : '只看收藏'}
+            onClick={() => onScope(scope === 'favorite' ? 'all' : 'favorite')}
+          >
+            只看收藏
+          </button>
+        </span>
+      ) : null}
       {tag ? (
         <span className="count-chip">
           标签：{tag}

@@ -3643,6 +3643,28 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
   border-radius: var(--radius-xs); padding:0 var(--sp-1); font-size: var(--fs-2xs);
 }
 
+
+/* ---------- 探索页：回答操作与推荐追问 ---------- */
+.ex-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.ex-act {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 4px 10px;
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  background: var(--panel); color: var(--text-muted);
+  font-size: var(--fs-sm); font-family: inherit; cursor: pointer;
+}
+.ex-act:hover { background: var(--hover); color: var(--text); }
+.ex-act .ico { width: 0.875rem; height: 0.875rem; }
+.ex-followups { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.ex-followup {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 6px 12px;
+  border: 1px solid var(--accent-soft); border-radius: var(--radius-pill);
+  background: var(--accent-soft); color: var(--accent-text);
+  font-size: var(--fs-sm); font-family: inherit; cursor: pointer;
+}
+.ex-followup:hover { background: var(--hover); }
+.ex-followup .ico { width: 0.875rem; height: 0.875rem; transform: rotate(45deg); }
 /* ============================================================
  * 阅读页（文章）
  * 左频道 / 右文章的分栏。折叠态只有标题一行，点标题就地展开全文，
@@ -4798,6 +4820,66 @@ body.is-scrolling .card-media-actions { transition: none; }
 .art-loading i:nth-child(2) { animation-delay: var(--dur-base); }
 .art-loading i:nth-child(3) { animation-delay: .3s; }
 
+/* ---------- 搜索历史下拉 ---------- */
+.search-history {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius-md); box-shadow: var(--elevation-2, 0 4px 16px rgba(0, 0, 0, .12));
+  padding: var(--sp-1) 0; max-height: 280px; overflow-y: auto;
+}
+.search-history-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 4px var(--sp-3); font-size: var(--fs-sm); color: var(--text-muted);
+}
+.search-history-clear {
+  border: none; background: none; color: var(--text-muted);
+  font-size: var(--fs-sm); font-family: inherit; cursor: pointer;
+  padding: 2px 6px; border-radius: var(--radius-xs);
+}
+.search-history-clear:hover { background: var(--hover); color: var(--text); }
+.search-history-item {
+  display: flex; align-items: center; gap: var(--sp-2); width: 100%;
+  padding: 7px var(--sp-3); border: none; background: none; text-align: left;
+  color: var(--text); font-size: var(--fs-md); font-family: inherit; cursor: pointer;
+}
+.search-history-item:hover, .search-history-item:focus-visible { background: var(--hover); }
+.search-history-item .ico { width: 0.875rem; height: 0.875rem; color: var(--text-faint); flex: 0 0 auto; }
+.search-history-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 多选批量操作 ---------- */
+.rd-bulkbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
+  max-width: var(--reader-width); margin: 0 auto var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--panel); box-shadow: var(--elevation-1);
+}
+.rd-bulkbar .btn[disabled] { opacity: .45; cursor: not-allowed; }
+.rd-bulk-count { font-size: var(--fs-sm); color: var(--text-muted); margin-right: auto; }
+.art-row.has-check { grid-template-columns: auto minmax(0, 1fr) auto; }
+.art-check { display: flex; align-items: center; padding-left: var(--sp-4); cursor: pointer; }
+.art-check input {
+  width: 18px; height: 18px; margin: 0;
+  accent-color: var(--accent-text); cursor: pointer;
+}
+.art-item.is-selected { background: var(--accent-soft); }
+@media (pointer: coarse) {
+  .art-check { min-width: 40px; min-height: 44px; justify-content: center; padding-left: 0; }
+  .art-check input { width: 22px; height: 22px; }
+}
+
+/* ---------- 搜索结果范围过滤快捷 ---------- */
+.count-chip-filter { display: inline-flex; align-items: center; gap: 4px; }
+.count-filter-btn {
+  border: 1px solid var(--border); background: var(--panel); color: var(--text-muted);
+  border-radius: var(--radius-pill); padding: 2px 10px; min-height: 28px;
+  font-size: var(--fs-sm); font-family: inherit; cursor: pointer;
+}
+.count-filter-btn:hover { background: var(--hover); color: var(--text); }
+.count-filter-btn.is-on {
+  background: var(--accent-soft); color: var(--accent-text);
+  border-color: var(--accent-soft); font-weight: 600;
+}
 /* ============================================================
  * 顶栏「图标 + 文字 → 只有图标」的降级点（v1.1.17）
  * 给导航配上图标后，全文字版在 720–900px 这段已经放不下（品牌会被压没），

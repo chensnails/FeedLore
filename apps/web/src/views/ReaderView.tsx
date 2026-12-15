@@ -6,8 +6,9 @@
  * 类名 / ID / data 属性与旧 DOM 一致，样式零改动。 */
 
 import { core } from '@core';
-import { memo, type ReactNode, useCallback, useMemo, useRef } from 'react';
-import type { EntityId, EntryDetail } from '../core/types.ts';
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { clearSearchHistory, readSearchHistory } from '../core/searchHistory.ts';
+import type { EntityId, EntryDetail, EntryFlagPatch } from '../core/types.ts';
 import { useFeedsVersion } from '../kernel/useFeeds.ts';
 import { useTopbarHeight } from '../shell/useTopbarHeight.ts';
 import { ArtActions } from '../ui/EntryActions.tsx';
@@ -136,6 +137,70 @@ export function ReaderView() {
     if (c.readerToggleFav) c.readerToggleFav(id);
   }, []);
 
+  /* ---------- 多选批量操作（只对可写账户显示入口） ---------- */
+  const writable = !!(s.isWritable ? s.isWritable() : true);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const exitSelect = useCallback(() => {
+    setSelectMode(false);
+    setSelected(new Set());
+  }, []);
+  const toggleSelectMode = useCallback(() => {
+    if (selectMode) {
+      setSelectMode(false);
+      setSelected(new Set());
+    } else {
+      setSelectMode(true);
+    }
+  }, [selectMode]);
+  const onSelectOne = useCallback((id: EntityId) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      const key = String(id);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+  const toggleSelectAll = useCallback(() => {
+    setSelected((prev) => {
+      const all = entries.length > 0 && entries.every((x) => prev.has(String(x.id)));
+      return all ? new Set() : new Set(entries.map((x) => String(x.id)));
+    });
+  }, [entries]);
+  const runBulk = useCallback(
+    async (patch: EntryFlagPatch) => {
+      const c = S();
+      const ids = Array.from(selected);
+      if (!ids.length || !c.readerBulkPatch) return;
+      await c.readerBulkPatch(ids, patch);
+      setSelectMode(false);
+      setSelected(new Set());
+    },
+    [selected],
+  );
+  const allSelected = entries.length > 0 && entries.every((x) => selected.has(String(x.id)));
+
+  /* ---------- 搜索历史（本机最近搜索） ---------- */
+  const [histOpen, setHistOpen] = useState(false);
+  const [hist, setHist] = useState<string[]>(() => readSearchHistory());
+  useEffect(() => {
+    setHist(readSearchHistory());
+  }, [q, qDraft, histOpen]);
+  useEffect(() => {
+    if (!searchOpen) setHistOpen(false);
+  }, [searchOpen]);
+  const applyHistory = useCallback((word: string) => {
+    const el = vm.searchRef.current;
+    if (el) {
+      el.value = word;
+      el.dataset.hasval = '1';
+    }
+    setHistOpen(false);
+    const c = S();
+    if (c.readerSearch) c.readerSearch(word);
+  }, []);
+
   return (
     <>
       <ReaderSidebar
@@ -194,6 +259,9 @@ export function ReaderView() {
               accordionOn={accordionOn}
               hasUnread={hasUnread}
               anyExpanded={anyExpanded}
+              selectMode={selectMode}
+              writable={writable}
+              onToggleSelect={toggleSelectMode}
             />
             {/* 搜索：桌面常驻胶囊、窄屏收进放大镜，展开时独占第二行 */}
             <div className={'reader-search page-search vt-search' + (searchOpen ? ' is-open' : '')}>
@@ -212,6 +280,13 @@ export function ReaderView() {
                 aria-label="搜索文章"
                 onInput={onSearchInput}
                 onKeyDown={onSearchKey}
+                onFocus={() => {
+                  setHist(readSearchHistory());
+                  setHistOpen(true);
+                }}
+                onBlur={() => {
+                  window.setTimeout(() => setHistOpen(false), 140);
+                }}
                 {...NO_AUTOFILL_PROPS}
               />
               <button
@@ -224,6 +299,38 @@ export function ReaderView() {
               >
                 <Icon n="#i-x" />
               </button>
+              {histOpen && !qDraft && hist.length > 0 ? (
+                <div className="search-history" role="listbox" aria-label="最近搜索">
+                  <div className="search-history-head">
+                    <span>最近搜索</span>
+                    <button
+                      type="button"
+                      className="search-history-clear"
+                      onMouseDown={(ev) => ev.preventDefault()}
+                      onClick={() => {
+                        clearSearchHistory();
+                        setHist([]);
+                      }}
+                    >
+                      清空
+                    </button>
+                  </div>
+                  {hist.map((word) => (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      className="search-history-item"
+                      key={word}
+                      onMouseDown={(ev) => ev.preventDefault()}
+                      onClick={() => applyHistory(word)}
+                    >
+                      <Icon n="#i-search" />
+                      <span>{word}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <button
               className={'btn btn-ghost btn-sm reader-search-toggle' + (searchOpen ? ' is-on' : '')}
@@ -245,12 +352,67 @@ export function ReaderView() {
           </div>
         </div>
 
+        {selectMode ? (
+          <div className="rd-bulkbar" role="toolbar" aria-label="批量操作">
+            <span className="rd-bulk-count" role="status">
+              已选 {selected.size} 篇
+            </span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={toggleSelectAll}>
+              {allSelected ? '取消全选' : '全选本页'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={!selected.size}
+              onClick={() => runBulk({ isRead: true })}
+            >
+              标已读
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={!selected.size}
+              onClick={() => runBulk({ isRead: false })}
+            >
+              标未读
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={!selected.size}
+              onClick={() => runBulk({ isFavorite: true })}
+            >
+              收藏
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={!selected.size}
+              onClick={() => runBulk({ isFavorite: false })}
+            >
+              取消收藏
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm rd-bulk-done"
+              onClick={exitSelect}
+            >
+              完成
+            </button>
+          </div>
+        ) : null}
+
         {(q || st.rdTag || st.rdAiTag) && entries.length > 0 ? (
           <ReaderCountChip
             q={q}
             tag={st.rdTag}
             aiTag={st.rdAiTag}
             total={st.rdTotal}
+            scope={st.rdScope}
+            onScope={(sc) => {
+              const c = S();
+              if (c.readerSetScope) c.readerSetScope(sc);
+            }}
             onClearTag={() => s.readerSetTag('', false)}
             onClearAiTag={() => s.readerSetTag('', true)}
           />
@@ -275,6 +437,9 @@ export function ReaderView() {
                 bodyErr={bodyErrSet.has(e.id)}
                 flash={flashId != null && flashId === String(e.id)}
                 comfortable={comfortable}
+                selectMode={selectMode}
+                selected={selected.has(String(e.id))}
+                onSelect={onSelectOne}
                 onToggle={onToggleArt}
                 onFav={onFavArt}
                 onUnread={onUnreadArt}
