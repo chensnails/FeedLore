@@ -3,14 +3,13 @@ import { expect, type Page, test } from '@playwright/test';
 /*
  * 横屏 / 折叠屏固定视口矩阵。
  *
- * 断点契约来自 07-responsive.css / 10-mobile.css：
+ * 断点契约来自 07-responsive.css / 10-mobile.css / 04-settings.css：
  *   - 移动导航（抽屉 + 底栏）：max-width:720px 或（max-height:500px 且 pointer:coarse）
- *   - 设置详情下钻 JS 断点：max-width:820px（SettingsModal.tsx 的 matchMedia）
- *   - 设置详情贴底 CSS 断点：max-width:820px（07-responsive.css）
+ *   - 设置外壳下钻与详情贴底共用同一紧凑断点：
+ *     max-width:820px 或（max-height:500px 且 pointer:coarse）
  *
- * 两组断点并不完全重合：821–1080px 的粗指针矮屏（折叠展开横屏、大屏手机横屏）
- * 落在「导航已移动、设置仍桌面」的夹层里。本文件把这个夹层作为显式契约锁定，
- * 避免以后改断点时悄悄回退；若将来决定让设置也跟随矮屏降级，改这里即可。
+ * 由此 821–1080px 粗指针矮屏（折叠展开横屏、大屏手机横屏）的设置层随导航一起降级，
+ * 不再出现「导航已移动、设置仍桌面两栏」的夹层；下面的 mobileSettings 逐视口锁定该契约。
  */
 
 type Viewport = {
@@ -38,14 +37,14 @@ const VIEWPORTS: Viewport[] = [
     width: 844,
     height: 390,
     mobileNav: true,
-    mobileSettings: false,
+    mobileSettings: true,
   },
   {
     name: 'phone-landscape-932x430',
     width: 932,
     height: 430,
     mobileNav: true,
-    mobileSettings: false,
+    mobileSettings: true,
   },
   { name: 'tablet-1180x820', width: 1180, height: 820, mobileNav: false, mobileSettings: false },
   {
@@ -201,9 +200,16 @@ for (const vp of VIEWPORTS) {
       }, '设置详情层应完整落在视口内')
       .toBe(true);
 
-    // 821–1080px 粗指针矮屏是已知的「导航移动 / 设置桌面」夹层：
-    // 桌面右侧详情层纵向只剩约 40% 视口高，此处只记录，不设可用性断言。
-    // 若将来让设置跟随矮屏降级，需同步把 mobileSettings 改为 true 并收紧这里。
+    if (vp.mobileSettings) {
+      const modalBox = await rect(page, '.settings-modal');
+      const sheetBox = await rect(page, '.ds-sheet');
+      expect(sheetBox.width, '移动详情层应铺满设置弹层宽度').toBeGreaterThanOrEqual(
+        modalBox.width - 2,
+      );
+      expect(sheetBox.height, '移动详情层应利用紧凑视口的纵向空间').toBeGreaterThanOrEqual(
+        Math.min(vp.height * 0.5, 320),
+      );
+    }
   });
 }
 

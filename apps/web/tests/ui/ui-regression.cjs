@@ -9400,11 +9400,13 @@ const withEFP = (el, fn) => {
     const wide = css.match(/@media \(min-width: 1100px\) \{([\s\S]*?)\n\}/);
     if (!wide || !/pointer-events:\s*none/.test(wide[1]) || !/width:\s*min\(52%/.test(wide[1]))
       throw new Error('≥1100px 详情遮罩应透传指针、详情抽屉加宽实现并列');
-    const tablet = [...css.matchAll(/@media \(max-width: 820px\) \{([\s\S]*?)\n\}/g)].find((m) =>
-      /\.ds-mask \{ align-items: flex-end/.test(m[1]),
-    );
+    const tablet = [
+      ...css.matchAll(
+        /@media \(max-width: 820px\)(?:, \(max-height: 500px\) and \(pointer: coarse\))? \{([\s\S]*?)\n\}/g,
+      ),
+    ].find((m) => /\.ds-mask \{ align-items: flex-end/.test(m[1]));
     if (!tablet || !/\.ds-sheet \{[\s\S]*?width:\s*100%/.test(tablet[1]))
-      throw new Error('≤820px 详情层应贴底并铺满设置内容区');
+      throw new Error('紧凑视口（≤820px 或粗指针矮屏）详情层应贴底并铺满设置内容区');
     const phone = [...css.matchAll(/@media \(max-width: 720px\) \{([\s\S]*?)\n\}/g)];
     if (phone.some((m) => /\.ds-mask|\.ds-sheet/.test(m[1])))
       throw new Error('详情层不应再挂在 720px 导航断点上');

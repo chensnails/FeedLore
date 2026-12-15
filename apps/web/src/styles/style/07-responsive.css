@@ -243,9 +243,9 @@
   .art-img { max-height: 72vh; max-height: 72dvh; }
 }
 
-/* 设置详情跟随设置外壳的 820px 下钻断点，721–820px 不再停在右侧窄抽屉。
+/* 设置详情跟随设置外壳的紧凑视口断点：≤820px 或粗指针矮屏贴底，不再停在右侧窄抽屉。
    只拆详情层规则，导航 / 卡片网格仍守 720px，不把整段移动布局提前。 */
-@media (max-width: 820px) {
+@media (max-width: 820px), (max-height: 500px) and (pointer: coarse) {
   .ds-mask { align-items: flex-end; justify-content: stretch; background: var(--overlay); }
   .ds-sheet {
     width: 100%; height: auto; max-height: 100%;

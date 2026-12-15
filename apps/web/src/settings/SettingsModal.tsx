@@ -44,7 +44,7 @@ export function SettingsModal() {
   const [dirty, setDirty] = useState(false);
   const [admin, setAdmin] = useState<boolean>(isAdminNow);
   const [role, setRole] = useState<string>(() => (S().state && S().state.role) || '');
-  // 移动端（≤820）用「首页列表 → 分区内容」的两级下钻；桌面端忽略这两个状态
+  // 紧凑视口（≤820px 或粗指针矮屏）用「首页列表 → 分区内容」的两级下钻；桌面端忽略这两个状态
   const [isMobile, setIsMobile] = useState(false);
   const [mobilePane, setMobilePane] = useState(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -137,9 +137,12 @@ export function SettingsModal() {
     }, 0);
   }
 
-  // 窄屏感知（jsdom 里 matchMedia 恒 false → 走桌面路径，测试不受影响）
+  // 紧凑视口感知：与 CSS 的设置层断点同源（≤820px 或粗指针矮屏）。
+  // jsdom 里 matchMedia 恒 false → 走桌面路径，单测不受影响。
   useEffect(() => {
-    const mq = window.matchMedia ? window.matchMedia('(max-width: 820px)') : null;
+    const mq = window.matchMedia
+      ? window.matchMedia('(max-width: 820px), (max-height: 500px) and (pointer: coarse)')
+      : null;
     if (!mq) return undefined;
     const on = () => setIsMobile(!!mq.matches);
     on();
