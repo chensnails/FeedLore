@@ -128,6 +128,10 @@ export const core = {
   filterEntries: () => F.applyFilters(),
   firstPageSize: F.firstPageSize,
   cardsSearch: (v: string) => {
+    // 空白归一：首尾空格 / 连续空格与服务端分词口径一致，也避免「同词不同空格」重复请求
+    v = String(v ?? '')
+      .trim()
+      .replace(/\s+/g, ' ');
     // 同值不重拉：去抖到期 / 回车时词没变，重拉只会白闪骨架并把页面拽回顶部。
     // 但挂着标签时清标签本身就是变化，仍要重置。
     if (v === S.state.q && S.state.tag == null && S.state.aiTag == null) return;
@@ -138,7 +142,7 @@ export const core = {
      * 走 setLayout 而不是只给本次请求塞参数，是为了让排序菜单如实显示当前档位，
      * 用户也能随时改回最新 / 最早 / 名称；没词时 relevance 档等价于最新。 */
     if (v && S.state.sort !== 'relevance') S.setLayout('sort', 'relevance');
-    const p = F.loadPage(true);
+    const p = F.loadPage(true, true);
     S.scrollActiveTop('auto');
     return p;
   },

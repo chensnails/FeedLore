@@ -23,6 +23,7 @@ import {
   emitShell,
   errText,
   httpError,
+  NET_SEARCH_TIMEOUT_MS,
   NET_TIMEOUT_MS,
   noteListStale,
   toast,
@@ -223,11 +224,17 @@ export function firstPageSize() {
  * @param {*} [reset]
  */
 
-export async function loadPage(reset = false) {
+export async function loadPage(reset = false, interrupt = false) {
   // 错误空态里的「重试」：上一次可能还挂在半路，先让它失效、释放闸门再发新的。
   // 旧实现只往 pagePendingReset 排队，请求永不返回时就永远不会补跑 —— 按钮点了没反应。
   const force = reset && state.loadError;
   if (force) {
+    cancelPageLoad();
+    state.loading = false;
+    pagePendingReset = false;
+  }
+  // 搜索词变了要立刻打断旧查询：搜索可能跑上几秒，排队等它回来等于白等。
+  if (interrupt && state.loading) {
     cancelPageLoad();
     state.loading = false;
     pagePendingReset = false;
@@ -285,7 +292,16 @@ export async function loadPage(reset = false) {
 
     const res = await apiFetch(
       '/api/entries?' + qs.toString(),
-      ctrl ? { signal: ctrl.signal, timeoutMs: NET_TIMEOUT_MS } : { timeoutMs: NET_TIMEOUT_MS },
+      ctrl
+        ? {
+            signal: ctrl.signal,
+            timeoutMs: state.q ? NET_SEARCH_TIMEOUT_MS : NET_TIMEOUT_MS,
+            retry: state.q ? false : undefined,
+          }
+        : {
+            timeoutMs: state.q ? NET_SEARCH_TIMEOUT_MS : NET_TIMEOUT_MS,
+            retry: state.q ? false : undefined,
+          },
     );
     if (stale()) return; // 已被更新的请求取代 / 用户点了重试
     if (!res.ok) throw await httpError(res);
@@ -301,6 +317,7 @@ export async function loadPage(reset = false) {
     state.offset += list.length;
     state.hasMore = !!data.hasMore && list.length > 0;
     state.total = Number(data.total) || 0;
+    state.totalExact = data.totalExact !== false;
     state.loadError = false;
     state.loadMoreErr = false;
     state.loadMoreErrMsg = '';

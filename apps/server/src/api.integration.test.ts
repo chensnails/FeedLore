@@ -455,6 +455,33 @@ test('接口级：真库 + 真鉴权 + 契约校验', { skip: SKIP }, async (t) 
         body.entries.map((e) => e.name),
         ['关键词在标题', '摘要里有词', '正文里有词'],
       );
+      // 多词 = AND：两个词都要命中（可在不同字段），不再是整串子串匹配
+      const multi = parse(
+        entriesListResponse,
+        await (
+          await call(
+            `/api/entries?scope=all&q=${encodeURIComponent('关键词 正文')}&sort=relevance&limit=10`,
+          )
+        ).json(),
+        '多词搜索',
+      );
+      assert.deepEqual(
+        multi.entries.map((e) => e.name),
+        ['正文里有词'],
+      );
+      assert.equal(multi.totalExact, true);
+      // 引号短语按整段匹配：拆开不会命中
+      const phrase = parse(
+        entriesListResponse,
+        await (
+          await call(
+            `/api/entries?scope=all&q=${encodeURIComponent('"关键词 正文"')}&sort=relevance&limit=10`,
+          )
+        ).json(),
+        '短语搜索',
+      );
+      assert.equal(phrase.entries.length, 0);
+
       // 无 q 时 relevance 档退回新→旧，不能把老账号存的这一档变成乱序
       const plain = parse(
         entriesListResponse,

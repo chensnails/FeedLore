@@ -12826,8 +12826,14 @@ const withEFP = (el, fn) => {
       if (!new RegExp('const force = reset && ' + errFlag.replace('.', '\\.')).test(src)) {
         throw new Error(name + ' 错误态下的「重试」没有强制打断上一次请求');
       }
-      if (!/signal: ctrl\.signal, timeoutMs: NET_TIMEOUT_MS/.test(src))
+      if (
+        !/signal: ctrl\.signal,\s*timeoutMs:\s*(?:[\w.]+\s*\?\s*NET_SEARCH_TIMEOUT_MS\s*:\s*)?NET_TIMEOUT_MS/.test(
+          src,
+        )
+      )
         throw new Error(name + ' 列表请求没接取消信号 / 超时');
+      if (!/NET_SEARCH_TIMEOUT_MS/.test(src))
+        throw new Error(name + ' 搜索请求没放宽超时（全库正文搜索会误报 8s 超时）');
       if (!/if \(stale\(\)\) return/.test(src)) throw new Error(name + ' 缺旧请求失效判定');
     }
     const ui = fs.readFileSync(path.join(root, 'ui.nav.ts'), 'utf8').replace(/\r\n/g, '\n');
@@ -13517,7 +13523,8 @@ const withEFP = (el, fn) => {
     const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
     const hl = read('src/ui/HighlightText.tsx');
     if (/dangerouslySetInnerHTML\s*[=:]/.test(hl)) throw new Error('高亮不能拼 HTML');
-    if (!/lowerHay\.indexOf\(lowerNeedle/.test(hl)) throw new Error('高亮没用 indexOf 切文本');
+    if (!/lowerHay\.indexOf\(/.test(hl)) throw new Error('高亮没用 indexOf 切文本');
+    if (!/splitTerms|needles/.test(hl)) throw new Error('高亮未按多词搜索口径拆词');
     const saved = read('src/core/savedSearches.ts');
     if (!/feedlore\.savedSearches\.v1/.test(saved)) throw new Error('保存词键名漂移');
     if (!/SAVED_SEARCH_LIMIT = 20/.test(saved)) throw new Error('保存词缺条数上限');

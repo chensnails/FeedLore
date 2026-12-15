@@ -80,17 +80,18 @@ export function entryConditions(uid: string, f: EntryFilter): SQL[] {
     )`);
   }
   if (f.q) {
-    const kw = f.q.trim();
-    if (kw) {
-      // 转义 LIKE 通配符（% _）与转义符本身（\）：搜「100%」「a_b」要按字面命中，
-      // 而不是把 % 当任意串、_ 当任意单字符。PG 的 (I)LIKE 默认转义符就是反斜杠。
+    // 空格分隔多词 = AND（每个词都要命中任一字段）；引号短语 = 一个整体项。
+    // 这样搜「react hooks」能命中标题写 React、正文提 hooks 的文章，而不是只匹配连续整串。
+    for (const kw of searchTerms(f.q)) {
+      // 转义 LIKE 通配符（% _）与转义符本身（\）：搜「100%」「a_b」要按字面命中。
       const esc = kw.replace(/[\\%_]/g, (c) => '\\' + c);
       const pat = `%${esc}%`;
-      // 覆盖正文与标签：只搜标题/描述时，正文里的关键词搜不到（legacy v2.6.0 的同款修正）
+      // 覆盖标题/摘要/正文/标签：只搜标题/描述时，正文与标签里的关键词搜不到。
+      // 正文用裸 ilike：NULL 比较结果为 NULL 等价 false，省掉每行 coalesce 的拷贝。
       conds.push(
         sql`(${entries.title} ilike ${pat}
           or coalesce(${entries.description}, '') ilike ${pat}
-          or coalesce(${entries.content}, '') ilike ${pat}
+          or ${entries.content} ilike ${pat}
           or exists (select 1 from unnest(${entries.tags}) t where t ilike ${pat})
           or exists (select 1 from ${entryAiTags} ait
             where ait.entry_id = ${entries.id} and ait.user_id = ${uid}
@@ -114,24 +115,72 @@ export function entryConditions(uid: string, f: EntryFilter): SQL[] {
  * 同分再用发布时间 / id 稳定兜底，保证分页不重不漏。
  */
 export function relevanceScore(q: string | undefined, uid: string): SQL | null {
-  const kw = String(q ?? '')
-    .trim()
-    .toLowerCase();
-  if (!kw) return null;
-  return sql`(case when strpos(lower(coalesce(${entries.title}, '')), ${kw}) > 0
-                then 100 + case when strpos(lower(${entries.title}), ${kw}) = 1 then 20 else 0 end
-                else 0 end)
-            + (case when exists (
+  const terms = searchTerms(q);
+  if (!terms.length) return null;
+  const parts = terms.map((raw) => {
+    const kw = raw.toLowerCase();
+    const tagHit = () => sql`(exists (
                  select 1 from unnest(${entries.tags}) as tg where strpos(lower(tg), ${kw}) > 0
                ) or exists (select 1 from ${entryAiTags} ait
                  where ait.entry_id = ${entries.id} and ait.user_id = ${uid}
-                   and exists (select 1 from unnest(ait.tags) tg where strpos(lower(tg), ${kw}) > 0)
-               ) then 60 else 0 end)
+                   and exists (select 1 from unnest(ait.tags) tg where strpos(lower(tg), ${kw}) > 0)))`;
+    return sql`(case when strpos(lower(coalesce(${entries.title}, '')), ${kw}) > 0
+                then 100 + case when strpos(lower(coalesce(${entries.title}, '')), ${kw}) = 1 then 20 else 0 end
+                else 0 end)
+            + (case when ${tagHit()} then 60 else 0 end)
             + (case when strpos(lower(coalesce(${entries.description}, '')), ${kw}) > 0 then 30 else 0 end)
-            + (case when strpos(lower(coalesce(${entries.content}, '')), ${kw}) > 0 then 10 else 0 end)`;
+            + (case when strpos(lower(coalesce(${entries.title}, '')), ${kw}) = 0
+                     and strpos(lower(coalesce(${entries.description}, '')), ${kw}) = 0
+                     and not ${tagHit()}
+                then 10 else 0 end)`;
+  });
+  return parts.length === 1 ? parts[0]! : sql.join(parts, sql` + `);
 }
 
 /** 防止调用方漏 and()：单发也很常见，这里给个便捷包装。 */
 export function entryWhere(uid: string, f: EntryFilter) {
   return and(...entryConditions(uid, f));
+}
+
+/** 单个查询最多拆几个词：再多对 ilike 组合的过滤成本与收益都不划算。 */
+export const MAX_SEARCH_TERMS = 8;
+
+/**
+ * 搜索候选窗口：先按当前排序/时间取最近命中的前 N 条，再在窗口内算相关度。
+ * 全库逐行 ILIKE 正文 + 精确 count 在几十万条库上单次要 ~15s（前端 8s 超时），
+ * 限定窗口后常见词一两秒就能返回；窗口外的命中以「N+」总数表示。
+ */
+export const SEARCH_CANDIDATE_LIMIT = 300;
+
+function cleanTerm(raw: string): string {
+  return raw
+    .replace(/^"+|"+$/g, '')
+    .trim()
+    .slice(0, 100);
+}
+
+/**
+ * 把搜索词拆成「必须同时命中」的词项（空格分词，双引号包住的短语算一项）。
+ * 单字（如中文单字）保留，空项去重，最多 MAX_SEARCH_TERMS 项。
+ * 例：`react hooks` → ['react','hooks']；`"machine learning" 论文` → ['machine learning','论文']。
+ */
+export function searchTerms(q: string | undefined): string[] {
+  const s = String(q ?? '').trim();
+  if (!s) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const re = /"([^"]+)"|(\S+)/g;
+  let m: RegExpExecArray | null = re.exec(s);
+  while (m && out.length < MAX_SEARCH_TERMS) {
+    const raw = cleanTerm(m[1] ?? m[2] ?? '');
+    if (raw) {
+      const key = raw.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(raw);
+      }
+    }
+    m = re.exec(s);
+  }
+  return out;
 }

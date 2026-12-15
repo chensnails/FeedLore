@@ -87,6 +87,8 @@ export function ReaderView() {
     emptyMsg,
     emptyAction,
     onSearchInput,
+    onSearchCompositionStart,
+    onSearchCompositionEnd,
     onSearchKey,
     onSearchClear,
     toggleSearch,
@@ -279,6 +281,8 @@ export function ReaderView() {
                 enterKeyHint="search"
                 aria-label="搜索文章"
                 onInput={onSearchInput}
+                onCompositionStart={onSearchCompositionStart}
+                onCompositionEnd={onSearchCompositionEnd}
                 onKeyDown={onSearchKey}
                 onFocus={() => {
                   setHist(readSearchHistory());
@@ -408,6 +412,7 @@ export function ReaderView() {
             tag={st.rdTag}
             aiTag={st.rdAiTag}
             total={st.rdTotal}
+            totalExact={st.rdTotalExact}
             scope={st.rdScope}
             onScope={(sc) => {
               const c = S();

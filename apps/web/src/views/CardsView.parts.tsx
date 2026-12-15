@@ -452,7 +452,8 @@ export function CardsMain({
         <div className="list-count" role="status">
           {st.q ? (
             <span>
-              「{st.q}」找到 {st.total} 条结果
+              「{st.q}」找到 {st.total}
+              {st.totalExact === false ? '+' : ''} 条结果
             </span>
           ) : null}
           {st.q && st.sort === 'relevance' ? (

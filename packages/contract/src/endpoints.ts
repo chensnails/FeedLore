@@ -481,6 +481,8 @@ export const entriesListResponse = z.object({
   entries: z.array(M.CardSchema),
   hasMore: z.boolean(),
   total: z.number().int(),
+  /* 搜索走候选窗口：窗口打满时 total 只是「至少 N 条」，前端显示为 N+。 */
+  totalExact: z.boolean().optional(),
   offset: z.number().int(),
   limit: z.number().int(),
   tags: z.array(M.TagCountSchema),

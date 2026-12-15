@@ -16,6 +16,9 @@ import type { ApiFetchOpts } from './types.ts';
  */
 export const NET_TIMEOUT_MS = 8000;
 export const NET_WRITE_TIMEOUT_MS = 30000;
+/* 搜索单独放宽：全库正文 ILIKE 在几十万条库上偶发要数秒，不能按普通 GET 的 8s 直接判死；
+ * 只放宽超时，不自动重试（重试会把同一条重查询再打一遍，拖垮连接池）。 */
+export const NET_SEARCH_TIMEOUT_MS = 25000;
 /* AI 类长任务（单篇生成 / 日报 / 测试模型 / 拉模型列表）单独放宽：
  * 服务端一次模型调用允许 180s，前端若还按 30s 写超时，就会在服务端还在跑的时候先掐断，
  * 用户看到「失败」但几分钟后明细里其实成功了（实测截图：前端 30s 报错，服务端 99s 成功）。

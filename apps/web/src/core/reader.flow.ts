@@ -8,7 +8,13 @@ import { clearReaderPin, readerPinnedAt, readerPinnedId } from './reader.article
 import { registerSentinelCheck } from './scrollSentinel.ts';
 import { state } from './state.ts';
 import type { EntityId } from './types.ts';
-import { apiFetch, httpError, NET_TIMEOUT_MS, noteListStale } from './util.ts';
+import {
+  apiFetch,
+  httpError,
+  NET_SEARCH_TIMEOUT_MS,
+  NET_TIMEOUT_MS,
+  noteListStale,
+} from './util.ts';
 
 /* 当前「置顶目标」：文章列表内容变化后（翻页追加、正文异步到达）要重新对准它。
  *  列表一变动，之前算好的位置就失效了——翻页时列表总高会剧烈变化
@@ -130,10 +136,22 @@ export function cancelReaderLoad() {
   }
 }
 
-export async function loadReader({ reset = false }: { reset?: boolean } = {}) {
+export async function loadReader({
+  reset = false,
+  interrupt = false,
+}: {
+  reset?: boolean;
+  interrupt?: boolean;
+} = {}) {
   // 错误空态里的「重试」不能被上一次悬挂的请求挡住
   const force = reset && state.rdReadError;
   if (force) {
+    cancelReaderLoad();
+    state.rdLoading = false;
+    readerPendingReset = false;
+  }
+  // 换搜索词/筛选要立刻打断旧请求，而不是排队等一个可能跑数秒的旧搜索
+  if (interrupt && state.rdLoading) {
     cancelReaderLoad();
     state.rdLoading = false;
     readerPendingReset = false;
@@ -176,7 +194,16 @@ export async function loadReader({ reset = false }: { reset?: boolean } = {}) {
 
     const res = await apiFetch(
       '/api/entries?' + params.toString(),
-      ctrl ? { signal: ctrl.signal, timeoutMs: NET_TIMEOUT_MS } : { timeoutMs: NET_TIMEOUT_MS },
+      ctrl
+        ? {
+            signal: ctrl.signal,
+            timeoutMs: state.rdQ ? NET_SEARCH_TIMEOUT_MS : NET_TIMEOUT_MS,
+            retry: state.rdQ ? false : undefined,
+          }
+        : {
+            timeoutMs: state.rdQ ? NET_SEARCH_TIMEOUT_MS : NET_TIMEOUT_MS,
+            retry: state.rdQ ? false : undefined,
+          },
     );
     if (stale()) return;
     if (!res.ok) throw await httpError(res);
@@ -188,6 +215,7 @@ export async function loadReader({ reset = false }: { reset?: boolean } = {}) {
     state.rdOffset = state.rdEntries.length;
     state.rdHasMore = !!data.hasMore;
     state.rdTotal = Number(data.total) || 0;
+    state.rdTotalExact = data.totalExact !== false;
     state.rdReadError = false;
     state.rdLoadMoreErr = false;
   } catch (err) {

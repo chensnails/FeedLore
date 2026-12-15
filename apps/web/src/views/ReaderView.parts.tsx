@@ -460,6 +460,7 @@ export function ReaderCountChip({
   tag,
   aiTag,
   total,
+  totalExact,
   scope,
   onScope,
   onClearTag,
@@ -469,6 +470,8 @@ export function ReaderCountChip({
   tag?: string | null;
   aiTag?: string | null;
   total: number;
+  /** 搜索候选窗口打满时 total 只是下限，显示为「N+」 */
+  totalExact?: boolean;
   scope?: ReaderScope;
   onScope?: (scope: ReaderScope) => void;
   onClearTag: () => void;
@@ -478,7 +481,8 @@ export function ReaderCountChip({
     <div className="list-count" role="status">
       {q ? (
         <span>
-          「{q}」找到 {total} 篇文章
+          「{q}」找到 {total}
+          {totalExact === false ? '+' : ''} 篇文章
         </span>
       ) : null}
       {q ? <span className="count-chip">按相关度排序</span> : null}

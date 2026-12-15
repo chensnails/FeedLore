@@ -29,7 +29,13 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { ApiException, apiError } from '../lib/apiError';
 import { toCard, toEntryDetail } from '../lib/dto';
-import { CARD_COLUMNS, entryConditions, parseFeedIds, relevanceScore } from '../lib/entriesQuery';
+import {
+  CARD_COLUMNS,
+  entryConditions,
+  parseFeedIds,
+  relevanceScore,
+  SEARCH_CANDIDATE_LIMIT,
+} from '../lib/entriesQuery';
 import { refreshSingleEntry } from '../lib/entryRefresh';
 import { type PrefsBag, userWatchRules } from '../lib/prefs';
 import { scopeAllows } from '../lib/scope';
@@ -104,6 +110,11 @@ export function entriesRoutes(db: Db | null, auth: AuthInstance | null) {
            * 「第一页内部有序、翻页后整体乱序」比码点序难看得多。 */
           /* 搜索相关度优先于收藏时间：用户明确选了「相关度」，就不该在收藏视图里
            * 被收藏时刻盖掉。q 为空时打分函数为 null，退回原来的时间 / 名称排序。 */
+          /* 搜索走「候选窗口」：带 q 时先按所选排序取最多 SEARCH_CANDIDATE_LIMIT 条命中，
+           * 再在窗口内按相关度排序并切片分页；同时不再跑精确 count(*)（全库 ILIKE 正文的
+           * 总数统计在 30 万条库上单次要 7s+，是前端 8s 超时的主因）。窗口打满时用
+           * totalExact=false 告知前端总数是「N+」。 */
+          const hasQ = !!(q.q && q.q.trim());
           const relevance = q.sort === 'relevance' ? relevanceScore(q.q, uid) : null;
           const order: SQL[] = relevance
             ? [
@@ -119,24 +130,66 @@ export function entriesRoutes(db: Db | null, auth: AuthInstance | null) {
                   ? [sql`lower(${entriesTable.title}) asc`, asc(entriesTable.id)]
                   : [sql`${entriesTable.publishedAt} desc nulls last`, desc(entriesTable.id)];
 
-          const [rows, countRows] = await Promise.all([
-            db
-              .select(CARD_COLUMNS)
+          let page: Parameters<typeof toCard>[0][];
+          let totalCount = 0;
+          let totalExact = true;
+          let hasMore = false;
+
+          if (hasQ) {
+            /* 相关度排序必须扫完所有命中才能排序；改为先按时间顺序拿有界命中集
+             * （索引倒扫，凑够窗口即停），再在 JS 里按相关度 + 时间稳定排序。 */
+            const candOrder: SQL[] = relevance
+              ? [sql`${entriesTable.publishedAt} desc nulls last`, desc(entriesTable.id)]
+              : order;
+            const candRows = await db
+              .select({
+                ...CARD_COLUMNS,
+                __score: relevance ? sql<number>`(${relevance})::int` : sql<number>`0`,
+              })
               .from(entriesTable)
               .innerJoin(feeds, eq(feeds.id, entriesTable.feedId))
               .where(where)
-              .orderBy(...order)
-              .limit(q.limit + 1)
-              .offset(q.offset),
-            db
-              .select({ n: sql<number>`count(*)::int` })
-              .from(entriesTable)
-              .innerJoin(feeds, eq(feeds.id, entriesTable.feedId))
-              .where(where),
-          ]);
-
-          const hasMore = rows.length > q.limit;
-          const page = hasMore ? rows.slice(0, q.limit) : rows;
+              .orderBy(...candOrder)
+              .limit(SEARCH_CANDIDATE_LIMIT);
+            const scored = candRows.map(({ __score, ...row }) => ({
+              row,
+              score: Number(__score) || 0,
+            }));
+            if (relevance) {
+              scored.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                const ta = a.row.publishedAt ? new Date(a.row.publishedAt).getTime() : -Infinity;
+                const tb = b.row.publishedAt ? new Date(b.row.publishedAt).getTime() : -Infinity;
+                if (tb !== ta) return tb - ta;
+                return Number(b.row.id) - Number(a.row.id);
+              });
+            }
+            const start = q.offset;
+            const end = start + q.limit;
+            page = scored.slice(start, end).map((x) => x.row);
+            hasMore = scored.length > end;
+            totalCount = scored.length;
+            totalExact = scored.length < SEARCH_CANDIDATE_LIMIT;
+          } else {
+            const [rows, countRows] = await Promise.all([
+              db
+                .select(CARD_COLUMNS)
+                .from(entriesTable)
+                .innerJoin(feeds, eq(feeds.id, entriesTable.feedId))
+                .where(where)
+                .orderBy(...order)
+                .limit(q.limit + 1)
+                .offset(q.offset),
+              db
+                .select({ n: sql<number>`count(*)::int` })
+                .from(entriesTable)
+                .innerJoin(feeds, eq(feeds.id, entriesTable.feedId))
+                .where(where),
+            ]);
+            hasMore = rows.length > q.limit;
+            page = hasMore ? rows.slice(0, q.limit) : rows;
+            totalCount = countRows[0]?.n ?? 0;
+          }
 
           /* 标签云是「全账号条目展开聚合」，一页 50 条却每次都全表扫。
            * 10 秒短缓存足够吃掉翻页/切频道的重复调用；写路径会显式失效。 */
@@ -150,7 +203,8 @@ export function entriesRoutes(db: Db | null, auth: AuthInstance | null) {
             {
               entries: page.map(toCard),
               hasMore,
-              total: countRows[0]?.n ?? 0,
+              total: totalCount,
+              totalExact,
               offset: q.offset,
               limit: q.limit,
               tags: tagRows,

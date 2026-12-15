@@ -393,14 +393,17 @@ export async function readerReadAll() {
 }
 
 export function readerSearch(q: string) {
-  q = String(q || '').trim();
+  q = String(q || '')
+    .trim()
+    .replace(/\s+/g, ' ');
   if (q === state.rdQ && state.rdTag == null && state.rdAiTag == null) return;
   state.rdQ = q;
   if (q) pushSearchHistory(q); // 本机记录最近搜索，供搜索框历史面板回填
   state.rdTag = null; // 搜索与标签互斥（与卡片页 cardsSearch 一致）
   state.rdAiTag = null;
   renderReader();
-  loadReader({ reset: true });
+  // 打断仍在跑的旧列表/旧搜索请求：搜索耗时可到数秒，排队等待只会让新词更慢
+  loadReader({ reset: true, interrupt: true });
 }
 
 /**

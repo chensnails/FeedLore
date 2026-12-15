@@ -54,6 +54,8 @@ export function CardsView() {
     qDraft,
     searchOpen,
     onSearchInput,
+    onSearchCompositionStart,
+    onSearchCompositionEnd,
     onSearchKey,
     onSearchClear,
     onApplySearch,
@@ -233,6 +235,8 @@ export function CardsView() {
                 aria-label="搜索"
                 value={qDraft}
                 onChange={onSearchInput}
+                onCompositionStart={onSearchCompositionStart}
+                onCompositionEnd={onSearchCompositionEnd}
                 {...NO_AUTOFILL_PROPS}
                 onKeyDown={
                   /** @param {*} [ev] */ (ev) => {

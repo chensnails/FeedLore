@@ -28,6 +28,8 @@ export function useCardsVm() {
   const [, bump] = useState(0);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /* 输入法组词期间不触发搜索：拼音预编辑串会白白打出无意义的重查询 */
+  const composingRef = useRef(false);
   const searchName = useNoAutofillName('cards-q');
   const st: AppState = (s && s.state) || ({} as AppState);
   const writable = !!(s && s.isWritable ? s.isWritable() : true);
@@ -122,21 +124,39 @@ export function useCardsVm() {
   const showGrid = !showSkeleton && !showEmpty;
   const showLoadingMore = !!st.loading && !firstLoad;
 
+  const scheduleSearch = useCallback(
+    (v: string) => {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        if (s.cardsSearch) s.cardsSearch(v);
+      }, 300);
+    },
+    [s],
+  );
   /* 搜索回调引用稳定：列表项已 memo，每次输入都换函数会让整列白重绘一遍。 */
   const onSearchInput = useCallback(
     (ev: ReactSyntheticEvent<HTMLInputElement>) => {
       const v = ev.currentTarget.value;
       setQDraft(v);
-      clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => {
-        if (s.cardsSearch) s.cardsSearch(v.trim());
-      }, 300);
+      if (composingRef.current) return; // 输入法组词中：等 compositionend 再搜
+      scheduleSearch(v.trim());
     },
-    [s],
+    [scheduleSearch],
+  );
+  const onSearchCompositionStart = useCallback(() => {
+    composingRef.current = true;
+  }, []);
+  const onSearchCompositionEnd = useCallback(
+    (ev: ReactSyntheticEvent<HTMLInputElement>) => {
+      composingRef.current = false;
+      scheduleSearch(ev.currentTarget.value.trim());
+    },
+    [scheduleSearch],
   );
   const onSearchKey = useCallback(
     (ev: ReactKeyboardEvent<HTMLInputElement>) => {
       if (ev.key !== 'Enter') return;
+      if (ev.nativeEvent && ev.nativeEvent.isComposing) return;
       clearTimeout(debounceRef.current);
       if (s.cardsSearch) s.cardsSearch(String((ev.target as HTMLInputElement).value).trim());
     },
@@ -250,6 +270,8 @@ export function useCardsVm() {
     qDraft,
     searchOpen,
     onSearchInput,
+    onSearchCompositionStart,
+    onSearchCompositionEnd,
     onSearchKey,
     onSearchClear,
     onApplySearch,

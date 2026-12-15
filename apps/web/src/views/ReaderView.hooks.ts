@@ -40,6 +40,9 @@ export function useReaderVm() {
   const [, bump] = useState(0);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /* 中文输入法候选阶段也会触发 input 事件，此时输入框里还是拼音/预编辑串；
+   * 直接去抖搜索会发出一串无意义的「拼音词」请求。等 compositionend 再统一搜索。 */
+  const composingRef = useRef(false);
   const searchName = useNoAutofillName('reader-q');
   const [searchOpen, setSearchOpen] = useState(false);
   const comfortable = useArticleListPrefs();
@@ -166,18 +169,35 @@ export function useReaderVm() {
   }
 
   /* 与卡片页同理：搜索相关回调保持稳定引用，避免一次输入让整列 memo 项重绘。 */
+  const scheduleSearch = useCallback(
+    (v: string) => {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        if (s.readerSearch) s.readerSearch(v);
+      }, 300);
+    },
+    [s],
+  );
   const onSearchInput = useCallback(
     (ev: ReactSyntheticEvent<HTMLInputElement>) => {
       const v = ev.currentTarget.value;
       const box = searchRef.current;
       if (box) box.dataset.hasval = v ? '1' : '';
       setQDraft(v);
-      clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => {
-        if (s.readerSearch) s.readerSearch(v.trim());
-      }, 300);
+      if (composingRef.current) return; // 输入法组词中：等 compositionend 再搜
+      scheduleSearch(v.trim());
     },
-    [s],
+    [scheduleSearch],
+  );
+  const onSearchCompositionStart = useCallback(() => {
+    composingRef.current = true;
+  }, []);
+  const onSearchCompositionEnd = useCallback(
+    (ev: ReactSyntheticEvent<HTMLInputElement>) => {
+      composingRef.current = false;
+      scheduleSearch(ev.currentTarget.value.trim());
+    },
+    [scheduleSearch],
   );
   const onSearchClear = useCallback(() => {
     if (searchRef.current) {
@@ -191,6 +211,7 @@ export function useReaderVm() {
   const onSearchKey = useCallback(
     (ev: ReactKeyboardEvent<HTMLInputElement>) => {
       if (ev.key === 'Enter') {
+        if (ev.nativeEvent && ev.nativeEvent.isComposing) return;
         clearTimeout(debounceRef.current);
         if (s.readerSearch) s.readerSearch(String((ev.target as HTMLInputElement).value).trim());
       }
@@ -262,6 +283,8 @@ export function useReaderVm() {
     searchRef,
     searchName,
     onSearchInput,
+    onSearchCompositionStart,
+    onSearchCompositionEnd,
     onSearchKey,
     onSearchClear,
     toggleSearch,

@@ -68,6 +68,8 @@ export interface AppState {
   offset: number;
   hasMore: boolean;
   total: number;
+  /** 搜索候选窗口未打满时为 true；为 false 表示 total 只是「至少 N 条」 */
+  totalExact: boolean;
   loading: boolean;
   loadError: boolean;
   loadMoreErr: boolean;
@@ -104,6 +106,7 @@ export interface AppState {
   rdOffset: number;
   rdHasMore: boolean;
   rdTotal: number;
+  rdTotalExact: boolean;
   rdLoading: boolean;
   rdLoadMoreErr: boolean;
   rdCollapsedGroups: string[];
