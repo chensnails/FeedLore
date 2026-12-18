@@ -276,7 +276,7 @@ export function ReaderView() {
                 type="search"
                 ref={searchRef}
                 defaultValue={q}
-                placeholder="搜索标题、描述、正文或标签…"
+                placeholder="搜索标题、描述或正文…"
                 title="搜索当前列表 · ⌘K / Ctrl K 打开命令面板"
                 enterKeyHint="search"
                 aria-label="搜索文章"

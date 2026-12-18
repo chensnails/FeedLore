@@ -559,8 +559,7 @@
 body.is-scrolling .card,
 body.is-scrolling .row-item,
 body.is-scrolling .art-item,
-body.is-scrolling .card-media img,
-body.is-scrolling .card-media-actions { transition: none; }
+body.is-scrolling .card-media img { transition: none; }
 
 /* 展开态只把描边加深一档，不再抬阴影 / 换底色：
    卡片本来就是浮起的，读正文时不需要整块发亮抢视线。 */
@@ -1106,18 +1105,26 @@ body.is-scrolling .card-media-actions { transition: none; }
 }
 
 .art-tags { display: flex; align-items: center; flex-wrap: wrap; gap:var(--sp-2); }
+/* 标签是内容检索词、不是操作按钮：去掉胶囊底，退成文字 + 悬停下划线，
+   与上方「AI 摘要 / 要点 / 翻译…」那排有底色的动作按钮一眼分开。 */
+.art-tags .mini-tag { background: transparent; padding: 1px 0; }
+.art-tags .mini-tag:hover { background: transparent; text-decoration: underline; }
+.art-tags .mini-tag-ai { border-color: transparent; color: var(--text-muted); }
 .art-tags-label { font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--text-faint); }
 .art-tags-ai { margin-top: var(--sp-1); }
 /* 动作键靠右下：正文读完后视线落在末尾，复制 / 打开就在落点处等着，不用再扫回左边。
-   卡片详情弹窗复用同一族 .art-* 样式，所以一处改动两处生效。 */
-.art-actions { display: flex; align-items: center; gap:var(--sp-2); flex-wrap: wrap; justify-content: flex-end; }
-/* 正文操作收成小方块图标按钮（复制 / 打开原文章 / 收藏 / 跳文章页，纯 SVG 无文字） */
+   卡片详情弹窗复用同一族 .art-* 样式，所以一处改动两处生效。
+   复制 / 打开带文案（36px 高，见 .btn-copy.is-labeled / .btn-open.is-labeled），
+   收藏 / 跳文章页保持 36px 图标方块 —— 同一排、同一高度，主次靠底色区分。 */
+.art-actions { display: flex; align-items: center; gap:var(--sp-3); flex-wrap: wrap; justify-content: flex-end; }
 .art-actions .btn-copy,
 .art-actions .btn-open,
 .art-actions .btn-fav,
-.art-actions .btn-jump { flex: 0 0 auto; width: 34px; height: 34px; padding:0; justify-content: center; }
-/* 复制成功态自带「已复制」文字，在这一排方块里会溢出到按钮外，只留勾图标（文字靠 toast 播报） */
-.art-actions .btn-label { display: none; }
+.art-actions .btn-jump { flex: 0 0 auto; height: 36px; }
+.art-actions .btn-fav,
+.art-actions .btn-jump { width: 36px; padding: 0; justify-content: center; }
+.art-actions .btn-copy,
+.art-actions .btn-open { width: auto; }
 
 /* 单条目 AI 动作条：挂在 ArtBody 正文末尾，文章页与卡片详情共用。
    复用 .btn 体系与 --sp 令牌，视觉上与前一排 .art-actions 拉开一档间距，避免误读成同一组。 */
@@ -1128,6 +1135,10 @@ body.is-scrolling .card-media-actions { transition: none; }
 /* 动作行下沿一条淡线：让「这是工具条、下面才是正文」一眼分开 */
 .entry-ai-actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap;
   padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
+/* AI 动作是按钮：浅底实边 + 主色悬停，和下方纯文字标签区分开（见 .art-tags .mini-tag） */
+.entry-ai-actions .btn { background: var(--panel); border-color: var(--border-strong); color: var(--text); }
+.entry-ai-actions .btn:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent-text); color: var(--accent-text); }
+.entry-ai-actions .btn:disabled { opacity: var(--disabled-opacity); }
 /* 「已等待 12s」：单篇生成可能跑 1~2 分钟，给个还在动的证据 */
 .entry-ai-wait { margin-left: auto; font-size: var(--fs-xs); color: var(--text-faint);
   font-variant-numeric: tabular-nums; }

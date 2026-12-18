@@ -487,6 +487,14 @@
 /* 正文块在弹窗里不再铺自己的底色：.art-body 的文章页样式（不透明 panel-2 + 顶部分隔线）
    放进玻璃面板就成了「一个卡片三种颜色」，撤掉后整个弹窗只剩一层底。 */
 .cd-art { border-top: none; background: transparent; }
+/* 正文动作行在详情弹窗里吸底：长文不必滚到末尾，任意位置都能复制 / 打开。
+   仍在 .art-inner 内（与文章页共用 ArtActions），吸底时用面板色挡住滚过的正文。 */
+.cd-modal .art-actions {
+  position: sticky; bottom: 0; z-index: 2;
+  background: var(--panel);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line);
+}
 /* 统一的键盘可见焦点环（无障碍 + 现代观感）
  * --focus-ring（实色描边）与 --focus-halo（22% 光环）已在 :root 定义一次，
  * 6 套强调色 × 3 套主题不再各写半透明值：换主色自动跟随，也无需靠后的覆盖规则。

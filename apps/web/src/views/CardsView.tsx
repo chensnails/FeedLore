@@ -229,7 +229,7 @@ export function CardsView() {
                 name={searchName}
                 type="search"
                 ref={searchRef}
-                placeholder="搜索资源名称、描述、正文或标签…"
+                placeholder="搜索名称、描述或正文…"
                 title="搜索当前列表 · ⌘K / Ctrl K 打开命令面板"
                 enterKeyHint="search"
                 aria-label="搜索"

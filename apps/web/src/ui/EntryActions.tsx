@@ -1,13 +1,24 @@
 /* 条目级动作按钮（复制链接 / 打开原文）：卡片页、文章页、卡片详情共用这一份。
  *
- * 此前两页各写一套：卡片页在「没有链接」时渲染一个 `disabled` 的复制图标（title="无链接"），
+ * 此前两页各写一套：卡片页在「没有链接」时渲染一个 `disabled` 的复制图标（title=\"无链接\"），
  * 文章页直接不渲染。同一条目在两页表现不同，而且置灰按钮不可点也不解释，正是
  * OpenButton 注释里要避免的「像上了锁」。现在统一为「没有链接就不渲染」：
  * 一排动作按钮里出现几个，就代表能做什么，不会出现点不动的东西。
+ *
+ * 视觉分层：打开原文 = 导航型动作（主色浅底 + ↗ 图标），复制链接 = 安静的
+ * 即时确认型工具（中性描边，成功后短暂转绿）。此前复制按钮静止态是实心主色，
+ * 在正文底部 / 卡片浮层里比标题还亮。`labeled` 变体用于正文底部与详情：带文案的
+ * 胶囊按钮（复制链接 / 打开原文），图标方块只留给卡片与列表行。
  */
 
 import { core } from '@core';
-import { type MouseEvent as ReactMouseEvent, type ReactNode, useState } from 'react';
+import {
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Icon } from './Icon.tsx';
 
 const S = () => core;
@@ -35,9 +46,17 @@ export function safeHref(h: unknown): string {
 }
 
 /** 复制 + 反馈的唯一实现：成功换勾 1.6s，失败 toast 提示。
- *  两个视觉（.btn-copy / .icon-btn）共用它，避免第三份复制逻辑再长出来。 */
+ *  两个视觉（.btn-copy / .icon-btn）共用它，避免第三份复制逻辑再长出来。
+ *  连续点击重置计时，避免第二次点击被第一次的定时器提前熄灭。 */
 function useCopyAction() {
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
   const run = async (url: string) => {
     const ok = await S().copyText(url);
     if (!ok) {
@@ -45,14 +64,20 @@ function useCopyAction() {
       return;
     }
     setCopied(true);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      setCopied(false);
+    }, 1600);
     S().toast('已复制：' + (S().linkLabel ? S().linkLabel(url) : url));
-    setTimeout(() => setCopied(false), 1600);
   };
   return { copied, run };
 }
 
-/** 复制按钮：单条直接复制，多条弹选择菜单（复用 openLinkMenu） */
-export function CopyButton({ e }: { e: LinkEntry }) {
+/** 复制按钮：单条直接复制，多条弹选择菜单（复用 openLinkMenu）。
+ *  labeled=true 时显示文案（复制链接 / 已复制），用于正文底部与详情弹窗；
+ *  默认是 32px 图标方块，靠 data-tip 在指针悬停 / 键盘聚焦时出提示。 */
+export function CopyButton({ e, labeled = false }: { e: LinkEntry; labeled?: boolean }) {
   const { copied, run } = useCopyAction();
   const list = copyableLinks(e);
 
@@ -73,21 +98,18 @@ export function CopyButton({ e }: { e: LinkEntry }) {
   return (
     <button
       type="button"
-      className={'btn-copy' + (copied ? ' copied' : '')}
+      className={'btn-copy' + (labeled ? ' is-labeled' : '') + (copied ? ' copied' : '')}
       onClick={onClick}
-      title={many ? `复制链接（${list.length} 条，可选择）` : '复制链接'}
-      aria-label="复制链接"
+      aria-label={many ? `复制链接（${list.length} 条，可选择）` : '复制链接'}
+      data-tip={labeled ? undefined : many ? `复制链接（${list.length} 条）` : '复制链接'}
     >
-      {/* 成功态的「已复制」用 .btn-label 包裹：图标方块按钮里这行字会被
-          CSS 隐藏（.btn-copy .btn-label{display:none}），文字由 toast 播报 */}
-      {copied ? (
-        <>
-          <Icon n="check" />
-          <span className="btn-label">已复制</span>
-        </>
-      ) : (
-        <Icon n="copy" />
-      )}
+      <Icon n={copied ? 'check' : 'copy'} />
+      {labeled ? <span className="btn-label">{copied ? '已复制' : '复制链接'}</span> : null}
+      {!labeled ? (
+        <span className="sr-only" role="status">
+          {copied ? '已复制链接' : ''}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -105,39 +127,43 @@ export function CopyIconButton({ url }: { url?: string | null }) {
       aria-label="复制链接"
       onClick={() => run(url)}
     >
-      <Icon n={copied ? 'check' : 'link'} />
+      <Icon n={copied ? 'check' : 'copy'} />
+      <span className="sr-only" role="status">
+        {copied ? '已复制链接' : ''}
+      </span>
     </button>
   );
 }
 
 /** 打开原文：只在有「安全」地址时出现，不做禁用态。
  *  sourceUrl / link 先过 safeHref：危险协议（javascript: 等）清洗成空 → 不渲染。
- */
-export function OpenButton({ e }: { e: LinkEntry }) {
+ *  图标用右上箭头 ↗（外链 / 新标签页的通用语），不再用「方框里出箭头」的旧外链图。 */
+export function OpenButton({ e, labeled = false }: { e: LinkEntry; labeled?: boolean }) {
   const url = safeHref(e.sourceUrl) || safeHref(e.link);
   if (!url) return null;
   return (
     <a
-      className="btn-open"
+      className={'btn-open' + (labeled ? ' is-labeled' : '')}
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      title="打开原文章"
-      aria-label="打开原文章"
+      aria-label="打开原文（在新标签页打开）"
+      data-tip={labeled ? undefined : '打开原文'}
     >
-      <Icon n="external" />
+      <Icon n="arrow-up-right" />
+      {labeled ? <span className="btn-label">打开原文</span> : null}
     </a>
   );
 }
 
 /** 正文底部那一排动作（复制 / 打开原文，弹窗再加收藏 / 在文章页查看）。
  *  ArtBody 内部用它；卡片详情在「没有正文」的分支也直接渲染这一排，
- *  保证两处都是同一组按钮、同一套间距。 */
+ *  保证两处都是同一组按钮、同一套间距。复制 / 打开带文案，收藏 / 跳文章保持图标方块。 */
 export function ArtActions({ e, extraActions }: { e: LinkEntry; extraActions?: ReactNode }) {
   return (
     <div className="art-actions">
-      <CopyButton e={e} />
-      <OpenButton e={e} />
+      <CopyButton e={e} labeled />
+      <OpenButton e={e} labeled />
       {extraActions}
     </div>
   );

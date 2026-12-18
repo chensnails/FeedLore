@@ -7516,20 +7516,34 @@ const withEFP = (el, fn) => {
   C('#feedDD .dd-sheet-close').click();
   await sleep(20);
   w.matchMedia = realMM;
-  t('卡片内容：标题 / 来源短名 / 体积 / 日期（不再展示标签）', () => {
+  t('卡片内容：标题 / 来源短名 / 体积 / 日期（统一落在元信息行与底部操作条）', () => {
     const c1 = C('#grid .card[data-id="e1"]');
     if (c1.querySelector('.card-title').textContent !== '条目一') throw new Error('标题');
-    if (c1.querySelector('.badge-source').textContent !== '例子星球')
-      throw new Error('来源短名: ' + c1.querySelector('.badge-source').textContent);
-    if (c1.querySelector('.badge-size').textContent !== '1.2G') throw new Error('体积');
+    // v3.0.10：封面只留「图 + 未读点」，来源 / 体积 / 日期 / 动作全部回到正文区
+    if (c1.querySelector('.badge-source') || c1.querySelector('.badge-size'))
+      throw new Error('封面不应再叠来源 / 体积角标');
+    if (c1.querySelector('.card-media .btn-copy') || c1.querySelector('.card-media .btn-open'))
+      throw new Error('封面不应再压浮层动作按钮');
+    if (c1.querySelector('.card-date')) throw new Error('旧 .card-date 应已收进 .card-meta');
+    const meta = c1.querySelector('.card-meta .src-pill');
+    if (!meta || meta.textContent !== '例子星球')
+      throw new Error('来源短名: ' + (meta && meta.textContent));
+    const size = c1.querySelector('.card-foot .meta-size');
+    if (!size || size.textContent !== '1.2G')
+      throw new Error('体积: ' + (size && size.textContent));
     // v1.6.0：卡面标签移除 —— .mini-tag 只应出现在文章正文 .art-tags 内
     if (c1.querySelector('.mini-tag') || c1.querySelector('.card-tags'))
       throw new Error('卡面不应再有标签');
     if (c1.querySelector('.badge-idx')) throw new Error('日期角标应移出封面图');
-    if (c1.querySelector('.card-date').textContent !== '2026-10-15')
-      throw new Error('日期: ' + c1.querySelector('.card-date').textContent);
-    if (!c1.querySelector('.card-media-actions a.btn-open[href]'))
-      throw new Error('有原文地址应有打开按钮');
+    const date = c1.querySelector('.card-meta .meta-date');
+    if (!date || date.textContent !== '2026-10-15')
+      throw new Error('日期: ' + (date && date.textContent));
+    if (!c1.querySelector('.card-foot a.btn-open[href]'))
+      throw new Error('有原文地址应在底部操作条渲染打开按钮');
+    if (!c1.querySelector('.card-foot .btn-copy'))
+      throw new Error('有链接应在底部操作条渲染复制按钮');
+    // 有图卡与无图卡共用同一条元信息行（封面不再承载来源 / 日期）
+    if (!c1.querySelector('.card-body > .card-meta')) throw new Error('元信息行应固定在标题上方');
   });
   t('卡面标记：收藏强调条 + 未读圆点（已读只藏圆点，卡面不变淡）', () => {
     const c1 = C('#grid .card[data-id="e1"]');
@@ -7556,11 +7570,19 @@ const withEFP = (el, fn) => {
     if (c2.querySelector('.btn-copy')) throw new Error('无链接卡片不该渲染复制按钮');
     if (c2.querySelector('.btn-open')) throw new Error('无原文地址不应渲染打开按钮');
     if (c2.querySelector('.card-foot')) throw new Error('没有动作时不该留空的操作条');
-    // 有链接的无图卡片：动作条落在卡片底部（e1 有图，走媒体层，这里只验结构存在）
-    const foot = C('#grid .card[data-id="e1"] .card-media-actions');
+    // 有链接的无图卡与有图卡共用底部操作条（封面不再有浮层动作）
+    const foot = C('#grid .card[data-id="e1"] .card-foot');
     if (!foot || !foot.querySelector('.btn-copy') || !foot.querySelector('.btn-open')) {
-      throw new Error('有链接的卡片应渲染复制 + 打开');
+      throw new Error('有链接的卡片应在 .card-foot 渲染复制 + 打开');
     }
+    if (C('#grid .card[data-id="e1"] .card-media-actions'))
+      throw new Error('封面浮层动作 .card-media-actions 应已移除');
+    // 图标按钮用 data-tip 供悬停 / 键盘提示，不再靠原生 title 拖慢反馈
+    const copyBtn = foot.querySelector('.btn-copy');
+    if ((copyBtn.getAttribute('data-tip') || '').indexOf('复制链接') !== 0)
+      throw new Error('复制按钮缺 data-tip: ' + copyBtn.getAttribute('data-tip'));
+    if (foot.querySelector('.btn-open').getAttribute('data-tip') !== '打开原文')
+      throw new Error('打开按钮缺 data-tip');
   });
   t('统一卡高：有图卡带 card-has-media，无图卡不带', () => {
     if (!C('#grid .card[data-id="e1"]').classList.contains('card-has-media'))
@@ -8249,11 +8271,10 @@ const withEFP = (el, fn) => {
   t('P3 文案收尾：搜索占位符说清范围、页脚品牌名统一', () => {
     const root = path.join(__dirname, '..', '..');
     const cards = fs.readFileSync(path.join(root, 'src', 'views', 'CardsView.tsx'), 'utf8');
-    if (cards.indexOf('搜索资源名称、描述、正文或标签…') < 0)
-      throw new Error('卡片页搜索占位符未更新');
+    if (cards.indexOf('搜索名称、描述或正文…') < 0) throw new Error('卡片页搜索占位符未更新');
     if (cards.indexOf('笺川 · FeedLore') < 0) throw new Error('卡片页页脚品牌名未统一');
     const rv = fs.readFileSync(path.join(root, 'src', 'views', 'ReaderView.tsx'), 'utf8');
-    if (rv.indexOf('搜索标题、描述、正文或标签…') < 0) throw new Error('文章页搜索占位符未更新');
+    if (rv.indexOf('搜索标题、描述或正文…') < 0) throw new Error('文章页搜索占位符未更新');
   });
 
   // 骨架态
@@ -9349,8 +9370,8 @@ const withEFP = (el, fn) => {
     if (!/\.card-title \{[^}]*height:\s*calc\(1\.45em \* 2\)/.test(css)) {
       throw new Error('标题要预留两行高度，单行标题不能把摘要起点顶上去');
     }
-    if (!/\.card-has-media \.card-desc \{[^}]*-webkit-line-clamp:\s*3/.test(css)) {
-      throw new Error('带图卡的摘要应收在 3 行，剩余空间留给纯文字卡');
+    if (!/\.card-has-media \.card-desc \{[^}]*-webkit-line-clamp:\s*1/.test(css)) {
+      throw new Error('带图卡的摘要应收在 1 行，给标题与底部操作条留出空间');
     }
     // 同理：卡片不要 content-visibility / contain-intrinsic-size。
     // 网格项上的 CV 让每张卡「变相关」时重算轨道，实测 layout 716ms → 91ms 全靠移除。
@@ -9360,27 +9381,41 @@ const withEFP = (el, fn) => {
   });
   // 窄屏是 2–3 栏、卡宽只有 165–175px，沿用桌面 21.25rem 会把卡片拉成近 1:2 的长条。
   // 卡高、图片区限高与摘要行数必须在同一个 720 断点里一起收紧，且紧凑密度档也要覆盖。
-  t('style.css：窄屏卡片卡高收到 15.75rem（含紧凑密度档与 ≤360 兜底）', () => {
+  t('style.css：窄屏卡片卡高 17rem（含紧凑密度档，带图卡不再叠摘要）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
-    if (!/@media \(max-width: 720px\) \{[\s\S]{0,400}?--card-h:\s*15\.75rem/.test(css)) {
-      throw new Error('窄屏没有覆盖 --card-h: 15.75rem，手机会沿用桌面 21.25rem');
+    if (!/@media \(max-width: 720px\) \{[\s\S]{0,400}?--card-h:\s*17rem/.test(css)) {
+      throw new Error('窄屏没有覆盖 --card-h: 17rem，手机会沿用桌面 21.25rem');
     }
     if (!/@media \(max-width: 720px\) \{[\s\S]{0,500}?--card-media-max:\s*7\.75rem/.test(css)) {
       throw new Error('窄屏图片区没有跟着限高到 7.75rem');
     }
-    if (!/:root\[data-density="compact"\] \.grid \{[\s\S]{0,160}?--card-h:\s*15\.75rem/.test(css)) {
+    if (!/:root\[data-density="compact"\] \.grid \{[\s\S]{0,160}?--card-h:\s*17rem/.test(css)) {
       throw new Error('紧凑密度在基础层写着 20rem，窄屏必须按同一口径覆盖');
     }
     if (
-      !/@media \(max-width: 720px\) \{[\s\S]{0,600}?\.card-desc \{[^}]*-webkit-line-clamp:\s*5/.test(
+      !/@media \(max-width: 720px\) \{[\s\S]{0,700}?\.card-desc \{[^}]*-webkit-line-clamp:\s*5/.test(
         css,
       )
     ) {
       throw new Error('窄屏文字卡摘要行数应与窄屏卡高配套（5 行）');
     }
-    // 320–360px 的卡宽只有 140px 左右，需要再降一档，否则带图卡下半截空一片
-    if (!/@media \(max-width: 360px\) \{[\s\S]{0,400}?--card-h:\s*14\.75rem/.test(css)) {
-      throw new Error('≤360px 没有单独降卡高');
+    if (
+      !/@media \(max-width: 720px\) \{[\s\S]{0,900}?\.card-has-media \.card-desc \{ display: none; \}/.test(
+        css,
+      )
+    ) {
+      throw new Error('窄屏带图卡应隐藏摘要（图片 + 元信息 + 标题 + 操作条已占满卡高）');
+    }
+    // 320–360px 的卡宽只有 140px 左右：图片区再降一档，卡高与 17rem 保持一致
+    if (!/@media \(max-width: 360px\) \{[\s\S]{0,400}?--card-media-max:\s*6\.75rem/.test(css)) {
+      throw new Error('≤360px 没有单独压低图片区限高');
+    }
+    if (
+      !/@media \(max-width: 360px\) \{[\s\S]{0,500}?\.card-desc \{[^}]*-webkit-line-clamp:\s*4/.test(
+        css,
+      )
+    ) {
+      throw new Error('≤360px 文字卡摘要应收到 4 行');
     }
   });
   // 有图但没摘要的卡：剩余高度应留给图片，不能只挂一行标题、下半截全空
@@ -9392,18 +9427,108 @@ const withEFP = (el, fn) => {
       throw new Error('缺「有图无摘要」的卡片余高处理');
     }
   });
-  // v3.0.1 视觉层次优化的三条契约：无图卡来源徽记带 / 设置宽屏并列 / 顶栏两层语义分隔
-  t('视觉层次：无图卡来源徽记带锚定内容起点（含窄屏跟随内边距）', () => {
+  // v3.0.10：无图卡不再用主色徽记带锚定，两类卡共用同一条中性「来源 + 日期」元信息行
+  t('视觉：卡片元信息行中性化（来源 + 日期，不再做整条主色徽记带）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const metas = [...css.matchAll(/\.card-meta \{([^}]*)\}/g)].map((m) => m[1]);
-    const base = metas.find((body) => /background:\s*var\(--accent-soft\)/.test(body));
-    if (!base) throw new Error('无图卡来源行缺主题派生的徽记带背景');
-    if (!/margin:\s*calc\(-1 \* var\(--sp-4\)\)/.test(base))
-      throw new Error('徽记带没有负边距铺齐卡边');
-    // 窄屏 card-body 内边距是 sp-3，徽记带必须跟随，否则左右溢出
-    const narrow = css.slice(css.indexOf('@media (max-width: 720px)'));
-    if (!/\.card-meta \{ margin: calc\(-1 \* var\(--sp-3\)\)/.test(narrow))
-      throw new Error('窄屏徽记带没有跟随 sp-3 内边距');
+    if (!metas.length) throw new Error('缺 .card-meta 基础规则');
+    for (const body of metas) {
+      if (/background:\s*var\(--accent-soft\)/.test(body))
+        throw new Error('元信息行不应再带主色徽记带背景');
+      if (/margin:\s*calc\(-1 \* var\(--sp-/.test(body))
+        throw new Error('元信息行不应再用负边距铺齐卡边');
+    }
+    const base = metas.find((body) => /display:\s*flex/.test(body));
+    if (!base || !/gap:\s*var\(--sp-2\)/.test(base))
+      throw new Error('元信息行应是「圆点 + 来源 + 日期」的 flex 行');
+    if (!/\.card-meta \.src-pill \{[^}]*max-width:\s*none/.test(css))
+      throw new Error('元信息行来源不应再被 62% 上限挤压');
+  });
+  // v3.0.10：复制 / 打开按钮的视觉分层、文案变体、命中区与详情吸底
+  t('视觉：复制 / 打开按钮分层（打开=主色浅底、复制=中性描边，成功转成功色）', () => {
+    const root = path.join(__dirname, '..', '..');
+    const css = fs.readFileSync(path.join(root, 'src', 'style.css'), 'utf8');
+    const copy = css.match(/^\.btn-copy \{([^}]*)\}/m);
+    if (!copy) throw new Error('缺 .btn-copy 基础规则');
+    if (!/background:\s*transparent/.test(copy[1]))
+      throw new Error('复制按钮静止态应为透明底（不再实心主色）');
+    if (!/border:\s*1px solid var\(--border-strong\)/.test(copy[1]))
+      throw new Error('复制按钮静止态应为中性描边');
+    if (
+      !/\.btn-copy\.copied \{[^}]*background:\s*var\(--ok-bg\)[^}]*color:\s*var\(--ok-text\)/.test(
+        css,
+      )
+    )
+      throw new Error('复制成功态应切到成功色令牌（--ok-bg / --ok-text）');
+    if (
+      !/\.btn-open\.is-labeled \{[^}]*background:\s*var\(--accent-soft\)[^}]*color:\s*var\(--accent-text\)/.test(
+        css,
+      )
+    )
+      throw new Error('带文案的打开原文应为「主色浅底 + 主色文字」');
+    if (
+      !/\.btn-copy\.is-labeled,\s*\.btn-open\.is-labeled \{[^}]*width:\s*auto;\s*height:\s*36px/.test(
+        css,
+      )
+    )
+      throw new Error('带文案变体应为 36px 高、宽度自适应');
+    if (/transition:\s*all/.test(copy[1])) throw new Error('.btn-copy 不该用 transition: all');
+    const open = css.match(/^\.btn-open \{([^}]*)\}/m);
+    if (!open || /transition:\s*all/.test(open[1]))
+      throw new Error('.btn-open 不该用 transition: all');
+    const actions = css.match(/^\.art-actions \.btn-copy,\s*\.art-actions \.btn-open \{([^}]*)\}/m);
+    if (!actions || !/width:\s*auto/.test(actions[1]))
+      throw new Error('正文底部带文案按钮宽度应自适应（不再被拉成整行）');
+    if (/\.art-actions \.btn-label \{ display:\s*none/.test(css))
+      throw new Error('正文底部按钮应保留文案，不应隐藏 .btn-label');
+    const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    if (idx.indexOf('id="i-arrow-up-right"') < 0)
+      throw new Error('缺「打开原文」右上箭头图标 i-arrow-up-right');
+    const ea = fs.readFileSync(path.join(root, 'src', 'ui', 'EntryActions.tsx'), 'utf8');
+    if (!/n="arrow-up-right"/.test(ea)) throw new Error('OpenButton 应使用 arrow-up-right 图标');
+    if (/n="link"/.test(ea)) throw new Error('复制按钮不应再用 link 图标');
+    if (!/aria-label="打开原文（在新标签页打开）"/.test(ea))
+      throw new Error('打开原文 aria-label 应说明新标签页行为');
+    if (!/role="status"/.test(ea)) throw new Error('图标版复制按钮应有 sr-only 状态播报');
+  });
+  t('视觉：图标按钮提示气泡（hover/focus-visible 延迟 0.4s）与扩展命中区', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
+    const blocks = [
+      ...css.matchAll(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/g),
+    ].map((m) => m[1]);
+    const tip = blocks.find((b) => b.indexOf('[data-tip]') >= 0);
+    if (!tip) throw new Error('缺 hover 能力查询下的 [data-tip] 提示气泡');
+    if (!/content:\s*attr\(data-tip\)/.test(tip)) throw new Error('提示气泡应读 data-tip');
+    if (!/:hover::after[\s\S]{0,120}?:focus-visible::after/.test(tip))
+      throw new Error('提示气泡需同时照顾 :focus-visible');
+    if (!/transition-delay:\s*\.4s/.test(tip))
+      throw new Error('提示气泡应有 0.4s 延迟，避免扫过就弹');
+    if (!/\.card-foot \.btn-copy::before[\s\S]{0,200}inset:\s*-6px/.test(tip))
+      throw new Error('32px 图标按钮命中区应扩到 44px（inset: -6px）');
+    if (/\.card-media-actions/.test(css)) throw new Error('.card-media-actions 旧浮层样式应已清理');
+  });
+  t('视觉：正文底部 / 详情弹窗 / 探索页的细节收口', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
+    if (!/\.cd-modal \.art-actions \{[^}]*position:\s*sticky;\s*bottom:\s*0/.test(css))
+      throw new Error('卡片详情弹窗动作行应吸底');
+    if (!/\.art-tags \.mini-tag \{[^}]*background:\s*transparent/.test(css))
+      throw new Error('文章标签应去胶囊化（纯文字 + hover 下划线）');
+    if (
+      !/\.entry-ai-actions \.btn \{[^}]*background:\s*var\(--panel\)[^}]*border-color:\s*var\(--border-strong\)/.test(
+        css,
+      )
+    )
+      throw new Error('AI 动作条按钮应与纯文字标签拉开层次（浅底实边）');
+    if (
+      !/\.ex-landing-suggest \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/.test(
+        css,
+      )
+    )
+      throw new Error('探索页预设问题应为 2 列网格');
+    if (!/\.ex-landing \{[^}]*justify-content:\s*safe center/.test(css))
+      throw new Error('探索页落地区应 safe 居中（内容超屏不裁头）');
+    if (!/\.dg-item-foot \.icon-btn\.ok \{[^}]*border-color:\s*var\(--ok-border\)/.test(css))
+      throw new Error('日报复制成功态应使用成功色令牌');
   });
   t('布局结构：设置详情层宽屏并列、≤820px 贴底弹层', () => {
     const root = path.join(__dirname, '..', '..');
@@ -9951,8 +10076,8 @@ const withEFP = (el, fn) => {
       const c2 = sw.__coreForTest;
       const prevMq = sw.matchMedia;
       // 只在触屏上压历史：桌面后退必须还是「回上一页」
-      sw.matchMedia = () => ({
-        matches: true,
+      sw.matchMedia = (q) => ({
+        matches: /pointer:\s*coarse/.test(String(q)),
         media: '(pointer: coarse)',
         addListener() {},
         removeListener() {},
@@ -9973,8 +10098,8 @@ const withEFP = (el, fn) => {
         c2.releaseOverlay(desktopToken);
         if (sw.history.length !== lenDesktop) throw new Error('桌面不该压历史');
 
-        sw.matchMedia = () => ({
-          matches: true,
+        sw.matchMedia = (q) => ({
+          matches: /pointer:\s*coarse/.test(String(q)),
           media: '(pointer: coarse)',
           addListener() {},
           removeListener() {},
@@ -10012,8 +10137,8 @@ const withEFP = (el, fn) => {
     ta('移动端返回手势：关掉后立刻重开，先还历史再压，不错位也不误关', async () => {
       const c2 = sw.__coreForTest;
       const prevMq = sw.matchMedia;
-      sw.matchMedia = () => ({
-        matches: true,
+      sw.matchMedia = (q) => ({
+        matches: /pointer:\s*coarse/.test(String(q)),
         media: '(pointer: coarse)',
         addListener() {},
         removeListener() {},
@@ -10975,17 +11100,19 @@ const withEFP = (el, fn) => {
       throw new Error('下拉的标题样式应只作用于 ≥721px');
   });
 
-  // 卡片浮动按钮的悬停门控
+  // 卡片动作的悬停门控（v3.0.10：浮层移除后，门控对象改为图标按钮的提示气泡）
   t('视觉：卡片动作的显隐策略', () => {
     const root = path.join(__dirname, '..', '..');
     const css = fs.readFileSync(path.join(root, 'src', 'style.css'), 'utf8');
-    if (
-      !/@media \(hover: hover\) and \(pointer: fine\)[\s\S]{0,240}?\.card-media-actions/.test(css)
-    ) {
-      throw new Error('卡片浮动按钮应有 hover 门控（触屏那档必须继续常显）');
+    if (/\.card-media-actions/.test(css)) {
+      throw new Error('封面浮层动作样式应已移除');
     }
-    if (!/\.card:focus-within \.card-media-actions \{ opacity: 1/.test(css)) {
-      throw new Error('悬停显形的同时要照顾键盘：:focus-within 也要显形');
+    const hov = css.match(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/);
+    if (!hov || hov[1].indexOf('data-tip') < 0) {
+      throw new Error('图标动作按钮的提示气泡应有 hover 门控（触屏没有 hover，靠 aria-label）');
+    }
+    if (!/:focus-visible::after/.test(hov[1])) {
+      throw new Error('悬停显示提示的同时要照顾键盘：:focus-visible 也要显示');
     }
     // 禁止 transition: all（会把布局属性一起动画）
     const chip = css.match(/^\.tag-chip \{([\s\S]*?)\n\}/m);
@@ -11691,7 +11818,7 @@ const withEFP = (el, fn) => {
     }
   });
 
-  t('style.css：≤560 卡片动作只留复制链接，命中区仍为 44px', () => {
+  t('style.css：≤560 仅列表行收起「打开原文」（卡片底部保留两枚，命中区 44px）', () => {
     const css = fs
       .readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8')
       .replace(/\r\n/g, '\n');
@@ -11703,7 +11830,12 @@ const withEFP = (el, fn) => {
       '.card-foot .btn-open',
       '.row-actions .btn-open',
     ]) {
-      if (!hide.some((r) => r.includes(sel))) throw new Error('≤560 未收起「打开原文」：' + sel);
+      const hidden = hide.some((r) => r.includes(sel));
+      if (sel === '.row-actions .btn-open') {
+        if (!hidden) throw new Error('≤560 未收起「打开原文」：' + sel);
+      } else if (hidden) {
+        throw new Error('≤560 不应再隐藏「打开原文」：' + sel + '（卡片底部两枚 44px 放得下）');
+      }
     }
     if (/\.btn-copy[^{}]*\{[^}]*width:\s*(?:30|36|40)px/.test(block))
       throw new Error('≤560 不应把复制链接命中区缩回 40px 以下');
@@ -12573,13 +12705,14 @@ const withEFP = (el, fn) => {
       throw new Error('横屏抽屉仍会盖住整屏');
   });
 
-  /* 窄屏信息量：保留「≤720 最少两栏」硬规矩，改收卡内文字行数而不是改单栏。 */
-  t('适配：≤400px 收紧卡内摘要，不动两栏网格', () => {
+  /* 窄屏信息量：保留「≤720 最少两栏」硬规矩，≤400 只收图片区限高与摘要行数。 */
+  t('适配：≤400px 收紧图片区限高与文字卡摘要，不动两栏网格', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const b = css.match(/@media \(max-width: 400px\) \{([\s\S]*?)\n\}/);
     if (!b) throw new Error('缺 ≤400px 的卡内密度块');
-    if (!/\.card-has-media \.card-desc \{[^}]*-webkit-line-clamp: 1/.test(b[1]))
-      throw new Error('带图卡摘要未收到 1 行');
+    // 带图卡摘要在 ≤720 已整体隐藏（display: none），≤400 不再重复 clamp
+    if (/\.card-has-media \.card-desc/.test(b[1]))
+      throw new Error('≤400px 不应再给带图卡摘要写 clamp（已在 ≤720 隐藏）');
     if (/grid-template-columns/.test(b[1]))
       throw new Error('≤400px 不该改网格列数（仓库要求两栏）');
   });

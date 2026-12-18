@@ -344,8 +344,10 @@ body { font-family: var(--font-ui); }
 .reader-list .art-title { letter-spacing: .01em; }
 .reader-list .art-item.is-unread .art-title { color: var(--hig-label); }
 .reader-list .art-meta .src-pill {
-  color: var(--hig-tint-text);
-  background: var(--hig-tint-soft);
+  /* 来源是辅助元信息，不是标签：降回中性灰底（与卡片来源行一致），
+     长列表里不再让每一行的来源胶囊和标题抢视觉。 */
+  color: var(--text-muted);
+  background: var(--hig-fill-2);
 }
 .reader-list .art-date { font-variant-numeric: tabular-nums; }
 .reader-list .art-star:focus-visible,

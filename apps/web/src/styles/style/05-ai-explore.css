@@ -427,8 +427,10 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
    不写死浅色；视觉层次靠间距与一字号的克制对比，不靠重色块。 */
 .ex-landing {
   display: flex; flex-direction: column; align-items: center;
-  flex: 1 1 auto;   /* 在限宽 pane 内撑开，clamp 的 6vh 顶部留白才有意义 */
-  width: 100%; padding: clamp(var(--sp-6), 6vh, 72px) var(--sp-2) var(--sp-8);
+  flex: 1 1 auto;   /* 在限宽 pane 内撑开，垂直居中才有意义 */
+  /* 内容不足一屏时在剩余高度里垂直居中（safe：内容超出一屏时退回从顶部开始，不裁头） */
+  justify-content: safe center;
+  width: 100%; padding: clamp(var(--sp-6), 5vh, 56px) var(--sp-2) var(--sp-8);
   text-align: center;
 }
 .ex-landing-title {
@@ -477,14 +479,15 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
 .ex-landing-send[disabled] { opacity: .4; cursor: not-allowed; }
 .ex-landing-send:not([disabled]):active { transform: scale(.94); }
 .ex-landing-send .ico { width: 1.15rem; height: 1.15rem; }
-/* 预设问题：左对齐胶囊，一条一行；箭头强化「点一下就提问」的暗示。 */
+/* 预设问题：2×2 网格铺在输入框下方（此前纵向一条一行像菜单，下方大片留白）；
+   箭头仍贴右端强化「点一下就提问」的暗示；窄屏退成一列避免长问句挤成三行。 */
 .ex-landing-suggest {
-  display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2);
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2);
   width: 100%; max-width: 560px; margin-top: var(--sp-6);
 }
 .ex-landing-suggest .ex-suggest-btn {
-  display: inline-flex; align-items: center; gap: var(--sp-2);
-  max-width: 100%; text-align: left; color: var(--text);
+  display: inline-flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  width: 100%; max-width: none; text-align: left; color: var(--text);
 }
 .ex-landing-suggest .ex-suggest-btn .ico { width: .9rem; height: .9rem; color: var(--text-faint); transform: rotate(45deg); }
 /* 对话容器：消息区 / 输入栏 / 免责声明同处一个面板。面板外观（背景/边框/圆角）
@@ -641,7 +644,8 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
     height: calc(100dvh - var(--topbar-h, 52px) - 45px - var(--tabbar-h) - var(--sp-4) - 6px);
     min-height: 240px; max-height: none;
   }
-  .ex-landing { padding-top: var(--sp-7); }
+  .ex-landing { padding-top: var(--sp-7); justify-content: flex-start; }
+  .ex-landing-suggest { grid-template-columns: 1fr; }
   /* 窄屏领域标签换行居中：横向滚动会把右侧「财经 / 深度长文」裁成半截，
      用户看不出还能滑；两行完整露出，所有话题都可达。 */
   .ex-domains { width: 100%; padding: 0 0 var(--sp-1); }
@@ -769,7 +773,7 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
 }
 .dg-item-foot .icon-btn .ico { width: 1rem; height: 1rem; }
 .dg-item-foot .icon-btn:hover { border-color: var(--accent-text); color: var(--accent-text); }
-.dg-item-foot .icon-btn.ok { border-color: var(--green); color: var(--green); }
+.dg-item-foot .icon-btn.ok { border-color: var(--ok-border); color: var(--ok-text); background: var(--ok-bg); }
 .dg-item-foot .icon-btn:active { transform: scale(.96); }
 
 /* 日报设置：「自定义频道」勾选清单（A 方案紧凑行，整行命中）

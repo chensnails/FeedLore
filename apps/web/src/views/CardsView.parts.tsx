@@ -130,6 +130,9 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
   const openBtn = <OpenButton e={e} />;
   const hasActions = copyableLinks(e).length > 0 || !!(e.sourceUrl || e.link);
 
+  /* 封面只承担「图 + 未读点」：来源、体积、日期、动作全部收进正文区与底部操作条。
+     此前图片上叠着未读点、来源角标、体积角标与两枚浮层按钮，窄卡上照片被遮去一半；
+     有图卡 / 无图卡的文字块起点也不一致。 */
   const media = showMedia ? (
     <div className="card-media">
       <LazyImg
@@ -143,24 +146,14 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
         onFail={() => setImgFailed(true)}
       />
       {dot}
-      {srcName ? (
-        <span className="badge-source" title={e.feedName}>
-          {srcName}
-        </span>
-      ) : null}
-      {e.size ? <span className="badge-size">{e.size}</span> : null}
-      {hasActions ? (
-        <div className="card-media-actions">
-          {copyBtn}
-          {openBtn}
-        </div>
-      ) : null}
     </div>
   ) : null;
 
-  const metaRow = showMedia ? null : (
+  /* 两类卡片共用同一条「来源 + 日期」行（有图卡也不再把日期塞到标题下面）：
+     未读圆点在无图卡里跟这一行排在一起，有图卡时它已经压在封面上。 */
+  const metaRow = (
     <div className="card-meta">
-      {dot}
+      {showMedia ? null : dot}
       {srcName ? (
         <span className="src-pill" title={e.feedName}>
           {srcName}
@@ -179,7 +172,7 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
     </div>
   );
 
-  const footActions = !showMedia && (hasActions || !!e.size);
+  const showFoot = hasActions || !!e.size;
 
   return (
     <article
@@ -200,24 +193,12 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
             <HighlightText text={e.name} query={query} />
           </button>
         </h3>
-        {showMedia && e.date ? (
-          <div className="card-date" title={fmtFull(e.date)}>
-            {dateRelative ? (
-              <>
-                <span className="meta-date-day">{dateTokens[0]}</span>
-                <span>{dateTokens.slice(1).join(' ')}</span>
-              </>
-            ) : (
-              dateLabel
-            )}
-          </div>
-        ) : null}
         {e.desc ? (
           <p className="card-desc">
             <HighlightText text={e.desc} query={query} />
           </p>
         ) : null}
-        {footActions ? (
+        {showFoot ? (
           <div className="card-foot">
             {e.size ? <span className="meta-size">{e.size}</span> : null}
             {hasActions ? (
