@@ -9381,23 +9381,23 @@ const withEFP = (el, fn) => {
   });
   // 窄屏是 2–3 栏、卡宽只有 165–175px，沿用桌面 21.25rem 会把卡片拉成近 1:2 的长条。
   // 卡高、图片区限高与摘要行数必须在同一个 720 断点里一起收紧，且紧凑密度档也要覆盖。
-  t('style.css：窄屏卡片卡高 17rem（含紧凑密度档，带图卡不再叠摘要）', () => {
+  t('style.css：窄屏卡片卡高 16rem（含紧凑密度档，带图卡不再叠摘要）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
-    if (!/@media \(max-width: 720px\) \{[\s\S]{0,400}?--card-h:\s*17rem/.test(css)) {
-      throw new Error('窄屏没有覆盖 --card-h: 17rem，手机会沿用桌面 21.25rem');
+    if (!/@media \(max-width: 720px\) \{[\s\S]{0,400}?--card-h:\s*16rem/.test(css)) {
+      throw new Error('窄屏没有覆盖 --card-h: 16rem，手机会沿用桌面 21.25rem');
     }
     if (!/@media \(max-width: 720px\) \{[\s\S]{0,500}?--card-media-max:\s*7\.75rem/.test(css)) {
       throw new Error('窄屏图片区没有跟着限高到 7.75rem');
     }
-    if (!/:root\[data-density="compact"\] \.grid \{[\s\S]{0,160}?--card-h:\s*17rem/.test(css)) {
+    if (!/:root\[data-density="compact"\] \.grid \{[\s\S]{0,160}?--card-h:\s*16rem/.test(css)) {
       throw new Error('紧凑密度在基础层写着 20rem，窄屏必须按同一口径覆盖');
     }
     if (
-      !/@media \(max-width: 720px\) \{[\s\S]{0,700}?\.card-desc \{[^}]*-webkit-line-clamp:\s*5/.test(
+      !/@media \(max-width: 720px\) \{[\s\S]{0,700}?\.card-desc \{[^}]*-webkit-line-clamp:\s*6/.test(
         css,
       )
     ) {
-      throw new Error('窄屏文字卡摘要行数应与窄屏卡高配套（5 行）');
+      throw new Error('窄屏文字卡摘要行数应与窄屏卡高配套（6 行）');
     }
     if (
       !/@media \(max-width: 720px\) \{[\s\S]{0,900}?\.card-has-media \.card-desc \{ display: none; \}/.test(
@@ -9619,6 +9619,23 @@ const withEFP = (el, fn) => {
     if (!/\.card-foot \.btn-copy[\s\S]{0,200}width:\s*44px;\s*height:\s*44px/.test(block[1])) {
       throw new Error('文字卡底部操作条没有跟着抬到 44px');
     }
+    // 命中盒保持 44×44，但视觉必须是无框幽灵图标（去掉分隔线 / 描边 / 间距），
+    // 否则两枚描边大方块在 2 栏窄卡上占比过半，手机观感笨重。
+    if (!/\.card-foot \{ border-top: 0; padding-top: 0; gap: 0; \}/.test(block[1]))
+      throw new Error('触屏卡片底部操作条应去掉分隔线与额外留白');
+    if (
+      !/\.card-foot \.btn-copy,\s*\.card-foot \.btn-open \{\s*border: 0;\s*border-radius: var\(--radius-pill\);\s*background: transparent;/.test(
+        block[1],
+      )
+    ) {
+      throw new Error('触屏卡片底部按钮应改为无描边幽灵图标（保留 44px 真盒子命中）');
+    }
+    if (
+      !/\.card-foot \.btn-copy\.copied \{ background: var\(--ok-bg\); color: var\(--ok-text\); \}/.test(
+        block[1],
+      )
+    )
+      throw new Error('幽灵复制按钮成功态仍需成功色反馈');
   });
   // 目录树层级：组头贴左，频道行缩进到组名起线（折叠键 18 + 间隙 4 = 22px）。
   // 层级只靠这条起线表达，所以组名左侧那条 3px 色块不能长回来，

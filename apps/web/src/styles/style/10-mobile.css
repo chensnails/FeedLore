@@ -495,6 +495,22 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   .card-foot .btn-open,
   .row-actions .btn-copy,
   .row-actions .btn-open { width: 44px; height: 44px; }
+  /* 卡片底部（手机主力视图）：真盒子仍为 44×44 承担触屏命中，视觉改成无框「幽灵图标」——
+     不再像两枚带描边的 44px 大方块压在窄卡底部。去掉分隔线、上下留白与按钮间距，
+     图标放大到 17px 保持可辨；点按 / 复制成功才出现主题色底，状态反馈不变。 */
+  .card-foot { border-top: 0; padding-top: 0; gap: 0; }
+  .card-foot .btn-copy,
+  .card-foot .btn-open {
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-muted);
+  }
+  .card-foot .btn-copy:active,
+  .card-foot .btn-open:active { background: var(--chip-bg); color: var(--accent-text); }
+  .card-foot .btn-copy.copied { background: var(--ok-bg); color: var(--ok-text); }
+  .card-foot .btn-copy .ico,
+  .card-foot .btn-open .ico { width: 17px; height: 17px; }
   .empty-action { min-height: 44px; padding: 0 var(--sp-5); }
 }
 

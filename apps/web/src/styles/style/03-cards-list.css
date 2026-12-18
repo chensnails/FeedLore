@@ -190,24 +190,24 @@
 /* 移动端 / 窄屏适配：收紧内边距与字号
    （卡片网格的栏数在 ≤720px 那一段统一给，见「最少两栏」的说明）
    卡高按窄卡重算：手机是 2 栏、卡宽只有 165–175px，稳定容纳「来源+日期 / 标题两行 /
-   统一底部操作条（44px 触屏命中）」；带图卡在窄卡上不再叠摘要（那会撑破卡高或把按钮
-   挤出卡面），文字卡摘要 5 行。17rem = 272px（@16px），用 rem 跟字号档缩放。 */
+   统一底部操作条（44px 触屏命中，视觉为无框幽灵图标）」；带图卡在窄卡上不再叠摘要
+   （那会撑破卡高或把按钮挤出卡面），文字卡摘要 6 行。16rem = 256px（@16px），用 rem 跟字号档缩放。 */
 @media (max-width: 720px) {
   .grid {
     padding:var(--sp-4) 0 var(--sp-1);
-    --card-h: 17rem;
+    --card-h: 16rem;
     --card-media-max: 7.75rem;
   }
   /* 紧凑密度在基础层写着 20rem，特异度更高；窄屏下两种密度共用同一卡高，
      密度差只体现在栏宽与间距 */
   :root[data-density="compact"] .grid {
-    --card-h: 17rem;
+    --card-h: 16rem;
     --card-media-max: 7.75rem;
   }
   .card-body { padding:var(--sp-3) var(--sp-3) var(--sp-3); }
   .card-meta { margin-bottom: var(--sp-1); }
   .card-title { font-size: var(--fs-md); margin-bottom:var(--sp-1); line-height: 1.4; height: calc(1.4em * 2); }
-  .card-desc { font-size: var(--fs-sm); margin-bottom:var(--sp-2); line-height: 1.55; -webkit-line-clamp: 5; }
+  .card-desc { font-size: var(--fs-sm); margin-bottom:var(--sp-2); line-height: 1.55; -webkit-line-clamp: 6; }
   /* 有图卡不展示摘要：图片 + 来源/日期 + 标题 + 操作条已经占满窄卡，摘要留给无图卡 */
   .card-has-media .card-desc { display: none; }
   /* 窄卡上「今天 / 昨天」前缀让位给来源名称，只留具体时间 */
