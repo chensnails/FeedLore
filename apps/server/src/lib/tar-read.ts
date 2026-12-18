@@ -18,7 +18,8 @@ import { ApiException } from './apiError';
 
 const BLOCK = 512;
 
-/** 图片缓存键允许的字符；宽度变体带 `:w640` 这类后缀（见 imageVariantKey）。 */
+/** 图片缓存键允许的字符：新格式为 `sha256_c1-1280x78[_w640]`（全在 [A-Za-z0-9._-] 内），
+ *  同时兼容旧数据里带 `:w640` 后缀的键（见 imageVariantKey）。 */
 const IMAGE_KEY_SOURCE = '[A-Za-z0-9._-]{1,150}(?::w\\d{1,4})?';
 
 /** 导出器可能写出的全部文件名。images/ 下是图片缓存键。 */

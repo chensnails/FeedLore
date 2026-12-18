@@ -12,19 +12,22 @@
  *   ② `safeFetch` 自己跟重定向并**逐跳**重判（否则 302 到 127.0.0.1 就绕过了）；
  *   ③ 连接钉定到已校验 IP（防 DNS rebinding 的 TOCTOU）。
  *
- * 缓存两层，与 legacy 一致但补了两处：
- *  - L1 内存（500 条，LRU 近似）+ L2 `image_cache` 表；
+ * 缓存两层，与 legacy 一致但补了几处：
+ *  - L1 内存（500 条 + 字节上限，LRU 近似）+ L2 `image_cache` 表；
  *  - 过期走 **stale-while-revalidate**：先给旧图，后台静默刷新，用户永远不等待；
- *  - 【新增】同键**并发去重** —— 一屏 30 张图同时请求、缓存又恰好过期时，
- *    legacy 会向同一张图并发回源 30 次；这里只放一个过去，其余等它的结果。
+ *    L1 与 L2 命中一视同仁过期检查（热图不能因为一直留在内存里就永不刷新）；
+ *  - 刷新失败按 key 指数退避（5m→1h），避免上游挂了之后每个请求都重试一遍；
+ *  - 同键**并发去重**，并且回源 / 压缩统一走并发闸（默认 6），一屏图同时未命中
+ *    也不会打满源站和 sharp 线程池；
+ *  - 小档位未命中先尝试从已缓存的更大档位 downscale，省一次回源与编码；
+ *  - 缓存键带压缩参数指纹：改 imgMaxDim / imgQuality 立即换键空间。
  *
  * 安全响应头（legacy 缺，这里必须补）：
  *  - `X-Content-Type-Options: nosniff`；
- *  - `Content-Security-Policy: default-src 'none'; sandbox` —— 关键在 **sandbox**：
- *    SVG 是"带脚本的图片"，通过 <img> 引用时不执行，但用户右键「在新标签打开」
- *    就是**同源**打开一个能跑 JS 的文档。sandbox 让它即使被直接打开也是无源沙箱。
+ *  - `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`；
  *  - Content-Type 严格限定 `image/*`，非图片一律 502（防上游拿 HTML 错误页当图，
- *    那会变成同源 XSS）。
+ *    那会变成同源 XSS）；
+ *  - 浏览器缓存用 `private`（接口要登录，不允许中间共享缓存保存受保护响应）。
  */
 
 import dns from 'node:dns/promises';
@@ -32,17 +35,21 @@ import type { AuthInstance } from '@feedlore/auth';
 import { img as imgSpec } from '@feedlore/contract';
 import { type Db, imageCache } from '@feedlore/db';
 import { zValidator } from '@hono/zod-validator';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { APP_VERSION } from '../env';
 import { ApiException } from '../lib/apiError';
 import {
   compressImage,
+  DEFAULT_IMG_MAX_DIM,
+  DEFAULT_IMG_QUALITY,
+  effectiveImageDim,
   IMG_MAX_BYTES,
   imageFileName,
   imageVariantKey,
   isImageType,
+  largerVariantKeys,
   normalizeImageWidth,
 } from '../lib/image';
 import { IMAGE_FETCH_ATTEMPTS, imageFetchHeaders } from '../lib/imageFetch';
@@ -52,6 +59,7 @@ import {
   negativeCacheSet,
   resetNegativeCache,
 } from '../lib/imgNegative';
+import { createRefreshBackoff, createSemaphore } from '../lib/imgThrottle';
 import { log } from '../lib/logger';
 import { assertPublicHost, safeFetch } from '../lib/net';
 import { sourceSnapshot } from '../lib/settings';
@@ -69,14 +77,37 @@ const UPSTREAM_TIMEOUT_MS =
   Number.isFinite(TIMEOUT_ENV) && TIMEOUT_ENV > 0 ? Math.min(TIMEOUT_ENV, 90_000) : 40_000;
 const L1_MAX = 500;
 
-/** 缓存新鲜期：超过就转后台刷新（但**仍然先返回旧图**）。 */
-/** 缓存新鲜期：超过就转后台刷新（但**仍然先返回旧图**）。每次读快照，管理员改参数即时生效。 */
+/** L1 字节上限（MB）：只限条数时，500 条大图（非栅格原样缓存）可能吃掉数百 MB。
+ *  默认 96MB；同时保留条数上限。 */
+const L1_MAX_BYTES = (() => {
+  const mb = Number(process.env.IMG_L1_MAX_MB);
+  const n = Number.isFinite(mb) && mb > 0 ? mb : 96;
+  return Math.min(n, 4096) * 1024 * 1024;
+})();
+
+/** L2 总量水位（MB）：0 = 不限；默认 512MB。prune 时先删过期，再按最旧行淘汰到水位以下。 */
+const L2_MAX_BYTES = (() => {
+  const mb = Number(process.env.IMG_CACHE_MAX_MB);
+  if (mb === 0) return 0;
+  const n = Number.isFinite(mb) && mb > 0 ? mb : 512;
+  return Math.min(n, 1_000_000) * 1024 * 1024;
+})();
+
+/** 回源 + 压缩的并发上限（可用 IMG_FETCH_CONCURRENCY 覆盖，1–32，默认 6）。 */
+const TASK_CONCURRENCY = (() => {
+  const n = Number(process.env.IMG_FETCH_CONCURRENCY);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.max(Math.floor(n), 1), 32) : 6;
+})();
+
+/** 缓存新鲜期：超过就转后台刷新（但**仍然先返回旧图**）。
+ *  每次读快照，管理员改参数即时生效。 */
 const ttlMs = (): number => Math.max(1, sourceSnapshot()?.imgTtlDays ?? 7) * 86_400_000;
 /** 库内保留天数：更老的直接删（由 `pruneImageCache` 在调度 tick 里清）。 */
 export const imgKeepDays = (): number => Math.max(1, sourceSnapshot()?.imgKeepDays ?? 90);
 
-/** 浏览器缓存时长：一天（内容按 key + 刷新时间戳打 ETag，过期后可 304 复用）。 */
-const BROWSER_CACHE = 'public, max-age=86400, immutable';
+/** 浏览器缓存时长：一天（内容按 key + 刷新时间戳打 ETag，过期后可 304 复用）。
+ *  `private`：接口需要登录，不能进中间共享缓存。 */
+const BROWSER_CACHE = 'private, max-age=86400, immutable';
 
 /** 出网预检的 DNS 结果短缓存：一屏几十张图不必每张都解析一次。
  *  只用于路由层的第一次出网判定；safeFetch 仍逐跳重新 assertPublicHost，
@@ -113,8 +144,32 @@ interface Cached {
   stamp: number;
 }
 
+/** 观测计数器（随管理端「清空图片缓存」一起归零；GET /api/image-cache 返回快照）。 */
+interface ImgCounters {
+  l1Hits: number;
+  l2Hits: number;
+  l2Stale: number;
+  negativeHits: number;
+  variantReuses: number;
+  upstreamFetches: number;
+  refreshes: number;
+  refreshFails: number;
+}
+
+const counters: ImgCounters = {
+  l1Hits: 0,
+  l2Hits: 0,
+  l2Stale: 0,
+  negativeHits: 0,
+  variantReuses: 0,
+  upstreamFetches: 0,
+  refreshes: 0,
+  refreshFails: 0,
+};
+
 /** L1：内存。重启即失，只为扛住「同一张图一屏出现 5 次」这种热路径。 */
 const l1 = new Map<string, Cached>();
+let l1Bytes = 0;
 
 function l1Get(key: string): Cached | undefined {
   const hit = l1.get(key);
@@ -126,23 +181,53 @@ function l1Get(key: string): Cached | undefined {
 }
 
 function l1Set(key: string, v: Cached): void {
-  l1.delete(key);
+  const prev = l1.get(key);
+  if (prev) {
+    l1Bytes -= prev.buf.length;
+    l1.delete(key);
+  }
   l1.set(key, v);
-  if (l1.size > L1_MAX) {
+  l1Bytes += v.buf.length;
+  // 条数超限或字节超限都从最旧的开始丢；至少保留刚写入的这一条
+  while (l1.size > L1_MAX || (l1Bytes > L1_MAX_BYTES && l1.size > 1)) {
     const oldest = l1.keys().next();
-    if (!oldest.done) l1.delete(oldest.value);
+    if (oldest.done) break;
+    const evicted = l1.get(oldest.value);
+    if (evicted) l1Bytes -= evicted.buf.length;
+    l1.delete(oldest.value);
   }
 }
 
 /** 同键并发去重：in-flight 的请求共享同一个 Promise。 */
 const inFlight = new Map<string, Promise<Cached | null>>();
 
+/** 回源 / 压缩并发闸：排队不丢请求。 */
+const imageSlot = createSemaphore(TASK_CONCURRENCY);
+/** 过期刷新失败退避：5m 起、翻倍、封顶 1h。 */
+const refreshBackoff = createRefreshBackoff();
+
+/** 统计快照（管理端接口用）。 */
+export function imageCacheStats(): ImgCounters & { l1Entries: number; l1Bytes: number } {
+  return { ...counters, l1Entries: l1.size, l1Bytes };
+}
+
 /** 清空内存缓存与在途表。测试用；管理端「清空图片缓存」也复用它（L1 不清会看起来没删掉）。 */
 export function resetImageCache(): void {
   l1.clear();
+  l1Bytes = 0;
   inFlight.clear();
   lookupCache.clear();
   resetNegativeCache();
+  refreshBackoff.clear();
+  for (const k of Object.keys(counters) as Array<keyof ImgCounters>) counters[k] = 0;
+}
+
+/** 读取压缩参数快照（管理员保存后即时生效）。 */
+function compressParams(): { cap: number; quality: number } {
+  const snap = sourceSnapshot();
+  const cap = Math.max(Math.floor(Number(snap?.imgMaxDim) || 0), 0) || DEFAULT_IMG_MAX_DIM;
+  const quality = Math.max(Math.floor(Number(snap?.imgQuality) || 0), 0) || DEFAULT_IMG_QUALITY;
+  return { cap, quality };
 }
 
 /* ============================================================================
@@ -243,68 +328,237 @@ async function fetchUpstreamWithRefresh(
   }
 }
 
-/** 回源 → 压缩 → 写 L2/L1。失败抛带 status 的错误，调用方决定怎么回。
- *  `width` 是前端指定的变体宽度（0 = 默认长边），压缩上限取它与站点设置里较小者。 */
+interface CachedMeta {
+  width?: number | null;
+  height?: number | null;
+  origSize?: number | null;
+}
+
+/** 写入 L2（已有则更新、刷新 created_at 与 ETag 时间戳）与 L1；库写失败不致命。 */
+async function persistImage(
+  db: Db | null,
+  key: string,
+  out: Cached,
+  meta: CachedMeta = {},
+): Promise<void> {
+  if (db) {
+    const width = meta.width ?? null;
+    const height = meta.height ?? null;
+    const origSize = meta.origSize ?? null;
+    try {
+      await db
+        .insert(imageCache)
+        .values({
+          key,
+          contentType: out.type,
+          data: out.buf,
+          width,
+          height,
+          origSize,
+          size: out.buf.length,
+        })
+        .onConflictDoUpdate({
+          target: imageCache.key,
+          set: {
+            contentType: out.type,
+            data: out.buf,
+            width,
+            height,
+            origSize,
+            size: out.buf.length,
+            createdAt: new Date(),
+          },
+        });
+    } catch (e) {
+      // 落库失败不致命：图已经拿到，L1 还能用，用户这次不该看到错误
+      log.warn('[img] image cache table write failed:', (e as Error)?.message ?? e);
+    }
+  }
+  l1Set(key, out);
+}
+
+/** 回源 → 压缩 → 写 L2/L1。失败抛带 status 的错误，调用方决定怎么回。 */
 async function fetchAndCache(
   db: Db | null,
   key: string,
   url: string,
-  width: number,
+  targetDim: number,
+  params: { cap: number; quality: number },
+  negKey: string,
 ): Promise<Cached> {
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), UPSTREAM_TIMEOUT_MS);
-  try {
-    const { buf: raw, type, origSize } = await fetchUpstreamWithRefresh(db, url, ctl.signal);
-
-    const snap = sourceSnapshot();
-    const cap = Math.max(Number(snap?.imgMaxDim) || 0, 0);
-    const maxDim = width > 0 ? (cap > 0 ? Math.min(width, cap) : width) : cap || undefined;
-    const comp = await compressImage(raw, type, {
-      maxDim,
-      quality: snap?.imgQuality,
-    });
-    const out: Cached = comp
-      ? { type: comp.contentType, buf: comp.buf, stamp: Date.now() }
-      : { type, buf: raw, stamp: Date.now() };
-
-    if (db) {
-      try {
-        await db
-          .insert(imageCache)
-          .values({
-            key,
-            contentType: out.type,
-            data: out.buf,
-            width: comp?.width ?? null,
-            height: comp?.height ?? null,
-            origSize,
-            size: out.buf.length,
-          })
-          .onConflictDoUpdate({
-            target: imageCache.key,
-            set: {
-              contentType: out.type,
-              data: out.buf,
-              width: comp?.width ?? null,
-              height: comp?.height ?? null,
-              origSize,
-              size: out.buf.length,
-              createdAt: new Date(),
-            },
-          });
-      } catch (e) {
-        // 落库失败不致命：图已经拿到，L1 还能用，用户这次不该看到错误
-        log.warn('[img] image cache table write failed:', (e as Error)?.message ?? e);
-      }
+  return imageSlot.run(async () => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), UPSTREAM_TIMEOUT_MS);
+    try {
+      counters.upstreamFetches += 1;
+      const { buf: raw, type, origSize } = await fetchUpstreamWithRefresh(db, url, ctl.signal);
+      const comp = await compressImage(raw, type, {
+        maxDim: targetDim,
+        quality: params.quality,
+      });
+      const out: Cached = comp
+        ? { type: comp.contentType, buf: comp.buf, stamp: Date.now() }
+        : { type, buf: raw, stamp: Date.now() };
+      await persistImage(db, key, out, {
+        width: comp?.width ?? null,
+        height: comp?.height ?? null,
+        origSize,
+      });
+      // 真图写入时清掉该源图的负条目（负缓存按源图记，与宽度无关）：
+      // 图恢复了就不该继续按 404 回
+      negativeCacheDelete(negKey);
+      return out;
+    } finally {
+      clearTimeout(timer);
     }
+  });
+}
 
-    l1Set(key, out);
-    // 真图写入时清掉该源图的负条目（负缓存按源图记，与宽度无关）：
-    // 图恢复了就不该继续按 404 回
-    negativeCacheDelete(imageVariantKey(url, 0));
-    return out;
-  } finally {
-    clearTimeout(timer);
+/**
+ * 从已缓存（且仍在新鲜期内）的更大档位 downscale 出目标档位。
+ * 常见收益：桌面先缓存了 640/960/默认大图，手机请求 320 时直接派生，不必再回源。
+ * 只认新鲜源；源不是栅格图或 sharp 解不开时返回 null，由调用方回源。
+ */
+async function deriveFromLargerVariant(
+  db: Db | null,
+  url: string,
+  width: number,
+  params: { cap: number; quality: number },
+  key: string,
+  targetDim: number,
+): Promise<Cached | null> {
+  const candidates = largerVariantKeys(url, width, params.cap, params.quality);
+  if (!candidates.length) return null;
+  const now = Date.now();
+  const ttl = ttlMs();
+  let source: { buf: Buffer; type: string; dim: number } | null = null;
+
+  // L1 先看（热路径，不查库）
+  for (const cand of candidates) {
+    const hot = l1Get(cand.key);
+    if (hot && now - hot.stamp < ttl) {
+      source = { buf: hot.buf, type: hot.type, dim: cand.dim };
+      break;
+    }
+  }
+  if (!source && db) {
+    try {
+      const rows = await db
+        .select({
+          key: imageCache.key,
+          contentType: imageCache.contentType,
+          data: imageCache.data,
+          createdAt: imageCache.createdAt,
+        })
+        .from(imageCache)
+        .where(
+          inArray(
+            imageCache.key,
+            candidates.map((x) => x.key),
+          ),
+        );
+      const byKey = new Map(rows.map((r) => [r.key, r]));
+      for (const cand of candidates) {
+        const row = byKey.get(cand.key);
+        if (!row) continue;
+        if (now - new Date(row.createdAt).getTime() >= ttl) continue;
+        source = { buf: row.data, type: row.contentType, dim: cand.dim };
+        break;
+      }
+    } catch (e) {
+      log.warn('[img] variant lookup failed:', (e as Error)?.message ?? e);
+    }
+  }
+  if (!source) return null;
+
+  const src = source;
+  const comp = await imageSlot.run(() =>
+    compressImage(src.buf, src.type, { maxDim: targetDim, quality: params.quality }),
+  );
+  if (!comp) return null;
+  const out: Cached = { type: comp.contentType, buf: comp.buf, stamp: Date.now() };
+  await persistImage(db, key, out, {
+    width: comp.width,
+    height: comp.height,
+    origSize: null,
+  });
+  counters.variantReuses += 1;
+  return out;
+}
+
+/** 未命中的产出：先尝试从更大档位派生，没有才回源。 */
+async function produceImage(
+  db: Db | null,
+  url: string,
+  width: number,
+  params: { cap: number; quality: number },
+  key: string,
+  targetDim: number,
+  negKey: string,
+): Promise<Cached> {
+  const derived = await deriveFromLargerVariant(db, url, width, params, key, targetDim);
+  if (derived) {
+    negativeCacheDelete(negKey);
+    refreshBackoff.ok(key);
+    return derived;
+  }
+  const out = await fetchAndCache(db, key, url, targetDim, params, negKey);
+  refreshBackoff.ok(key);
+  return out;
+}
+
+/** 过期条目的后台刷新：同键去重 + 失败指数退避；成功刷新 ETag 时间戳。 */
+function scheduleRefresh(
+  db: Db | null,
+  key: string,
+  url: string,
+  targetDim: number,
+  params: { cap: number; quality: number },
+  negKey: string,
+): void {
+  if (inFlight.has(key) || !refreshBackoff.can(key)) return;
+  counters.refreshes += 1;
+  const job = fetchAndCache(db, key, url, targetDim, params, negKey)
+    .then((out) => {
+      refreshBackoff.ok(key);
+      return out;
+    })
+    .catch(() => {
+      counters.refreshFails += 1;
+      refreshBackoff.fail(key);
+      return null;
+    })
+    .finally(() => {
+      inFlight.delete(key);
+    });
+  inFlight.set(key, job);
+}
+
+/** 读 L2 一行并判断是否新鲜；库抖一下当作未命中（直接回源）。 */
+async function readL2(
+  db: Db | null,
+  key: string,
+): Promise<{ cached: Cached; fresh: boolean } | null> {
+  if (!db) return null;
+  try {
+    const [row] = await db
+      .select({
+        contentType: imageCache.contentType,
+        data: imageCache.data,
+        createdAt: imageCache.createdAt,
+      })
+      .from(imageCache)
+      .where(eq(imageCache.key, key))
+      .limit(1);
+    if (!row) return null;
+    const stamp = new Date(row.createdAt).getTime();
+    return {
+      cached: { type: row.contentType, buf: row.data, stamp },
+      fresh: Date.now() - stamp < ttlMs(),
+    };
+  } catch (e) {
+    log.warn('[img] image cache table read failed:', (e as Error)?.message ?? e);
+    return null;
   }
 }
 
@@ -312,7 +566,7 @@ async function fetchAndCache(
  * 响应
  * ==========================================================================*/
 
-/** 强校验 ETag：缓存键（URL+档位的 sha256）+ 本次内容时间戳。
+/** 强校验 ETag：缓存键（URL + 压缩指纹 + 档位）+ 本次内容时间戳。
  *  刷新后时间戳变化，If-None-Match 不会把旧图当成新图永远 304。 */
 export function imageEtag(key: string, stamp: number): string {
   return `"${key}-${stamp.toString(36)}"`;
@@ -355,7 +609,7 @@ function notModified(v: Cached, key: string): Response {
 const imgQuery = z.object({ u: z.string().min(1).max(4000), w: z.string().optional() });
 const rawQuery = z.object({ u: z.string().min(1).max(4000), dl: z.string().optional() });
 
-/** 原图不入库缓存（可能 20MB），只在浏览器短缓存一小时。 */
+/** 原图不入库缓存（可能几十 MB），只在浏览器短缓存一小时。 */
 const RAW_BROWSER_CACHE = 'private, max-age=3600';
 
 function rawResponse(buf: Buffer, type: string, url: string, download: boolean): Response {
@@ -388,7 +642,7 @@ export function imgRoutes(db: Db | null, auth: AuthInstance | null) {
         zValidator('query', imgQuery),
         async (c) => {
           const { u: raw, w } = c.req.valid('query');
-          // 只接受白名单档位；其余值忽略（当作默认 1280 长边），不因此报错
+          // 只接受白名单档位；其余值忽略（当作默认长边），不因此报错
           const width = normalizeImageWidth(w);
 
           /* 重复协议头归一：个别源把图标写成 `https:https://...`，
@@ -404,71 +658,54 @@ export function imgRoutes(db: Db | null, auth: AuthInstance | null) {
           // 预检用 30s DNS 短缓存省掉「每张图一次解析」；真正回源的 safeFetch 不受影响。
           const info = await assertPublicHost(cleaned, { lookup: cachedImageLookup });
           const url = info.url;
-          const key = imageVariantKey(url, width);
+          const params = compressParams();
+          const targetDim = effectiveImageDim(width, params.cap);
+          const key = imageVariantKey(url, width, params.cap, params.quality);
+          const negKey = imageVariantKey(url, 0, params.cap, params.quality);
           const inm = c.req.header('If-None-Match');
 
-          // ② L1
+          // ② L1：命中也要判新鲜期——否则一张图只要一直留在 LRU 里就永不刷新
           const hot = l1Get(key);
-          if (hot)
+          if (hot) {
+            counters.l1Hits += 1;
+            if (Date.now() - hot.stamp >= ttlMs()) {
+              scheduleRefresh(db, key, url, targetDim, params, negKey);
+            }
             return inm === imageEtag(key, hot.stamp)
               ? notModified(hot, key)
               : imageResponse(hot, key);
-
-          // 负缓存按**源图**记、不带宽度：上游 404 与要哪个档位无关，而浏览器首屏请求的是
-          // `?w=320` 变体、前端重试的 `?r=1` 又不带 w —— 按宽度记的话重试必然穿透。
-          const negKey = imageVariantKey(url, 0);
-
-          // ③ L2
-          let l2: Cached | null = null;
-          let fresh = false;
-          if (db) {
-            try {
-              const [row] = await db
-                .select({
-                  contentType: imageCache.contentType,
-                  data: imageCache.data,
-                  createdAt: imageCache.createdAt,
-                })
-                .from(imageCache)
-                .where(eq(imageCache.key, key))
-                .limit(1);
-              if (row) {
-                const stamp = new Date(row.createdAt).getTime();
-                l2 = { type: row.contentType, buf: row.data, stamp };
-                fresh = Date.now() - stamp < ttlMs();
-              }
-            } catch (e) {
-              // 库抖一下不该让图片全挂：当作未命中，直接回源
-              log.warn('[img] image cache table read failed:', (e as Error)?.message ?? e);
-            }
           }
 
+          // ③ L2
+          const l2 = await readL2(db, key);
           if (l2) {
-            l1Set(key, l2);
-            const hit = inm === imageEtag(key, l2.stamp);
+            counters.l2Hits += 1;
+            l1Set(key, l2.cached);
+            const hit = inm === imageEtag(key, l2.cached.stamp);
             // 过期就该刷新，与 ETag 是否命中无关：immutable + 旧 ETag 会一直拿 304，
             // 若在这里短路返回，stamp 永远不前进，源图换了也永远看不到。
-            // 过期时仍先把旧图发出去（用户不等待），刷新走后台去重表。
-            if (!fresh && !inFlight.has(key)) {
-              const job = fetchAndCache(db, key, url, width)
-                .catch(() => null)
-                .finally(() => inFlight.delete(key));
-              inFlight.set(key, job);
+            // 过期时仍先把旧图发出去（用户不等待），刷新走后台去重表（带失败退避）。
+            if (!l2.fresh) {
+              counters.l2Stale += 1;
+              scheduleRefresh(db, key, url, targetDim, params, negKey);
             }
-            return hit ? notModified(l2, key) : imageResponse(l2, key);
+            return hit ? notModified(l2.cached, key) : imageResponse(l2.cached, key);
           }
 
           // ③.5 失败负缓存：只在 L1/L2 都没有时拦。
           // 不能提到 L2 之前 —— 否则「新宽度变体 404」会把已缓存的其它宽度真图一起遮住。
           const failedStatus = negativeCacheGet(negKey);
           if (failedStatus) {
+            counters.negativeHits += 1;
             throw new ApiException('E_IMAGE_UPSTREAM_ERROR', { status: failedStatus });
           }
 
-          // ④ 未命中：并发去重后再回源
+          // ④ 未命中：并发去重后再产出（先尝试从更大档位派生，没有才回源）
           let job = inFlight.get(key);
           if (!job) {
-            job = fetchAndCache(db, key, url, width).finally(() => inFlight.delete(key));
+            job = produceImage(db, url, width, params, key, targetDim, negKey).finally(() =>
+              inFlight.delete(key),
+            );
             inFlight.set(key, job);
           }
 
@@ -491,7 +728,7 @@ export function imgRoutes(db: Db | null, auth: AuthInstance | null) {
         },
       )
       /* 原图透传：与 /api/img 共用出网校验、403 升级、体积/超时上限，但绝不压缩、
-       * 不写 image_cache（避免把 20MB 原图塞进缓存表）。错误负缓存仍共用源图键。 */
+       * 不写 image_cache（避免把几十 MB 原图塞进缓存表）。错误负缓存仍共用源图键。 */
       .get(
         imgSpec.raw.path,
         requireAuth(auth, 'user'),
@@ -503,7 +740,8 @@ export function imgRoutes(db: Db | null, auth: AuthInstance | null) {
 
           const info = await assertPublicHost(cleaned, { lookup: cachedImageLookup });
           const url = info.url;
-          const negKey = imageVariantKey(url, 0);
+          const params = compressParams();
+          const negKey = imageVariantKey(url, 0, params.cap, params.quality);
           const failedStatus = negativeCacheGet(negKey);
           if (failedStatus) {
             throw new ApiException('E_IMAGE_UPSTREAM_ERROR', { status: failedStatus });
@@ -512,7 +750,7 @@ export function imgRoutes(db: Db | null, auth: AuthInstance | null) {
           const ctl = new AbortController();
           const timer = setTimeout(() => ctl.abort(), UPSTREAM_TIMEOUT_MS);
           try {
-            const got = await fetchUpstreamWithRefresh(db, url, ctl.signal);
+            const got = await imageSlot.run(() => fetchUpstreamWithRefresh(db, url, ctl.signal));
             negativeCacheDelete(negKey);
             return rawResponse(got.buf, got.type, url, dl === '1');
           } catch (e) {
@@ -529,22 +767,49 @@ export function imgRoutes(db: Db | null, auth: AuthInstance | null) {
 }
 
 /**
- * 清理超期图片缓存；返回删除行数。
- * ⚠️ 必须在**调度 tick** 里调用（不是请求路径上）：`image_cache` 会随订阅量线性增长，
- *    legacy 每日跑一次，v2 挂在每小时最多一次的节流里。
+ * 清理超期 / 超量的图片缓存；返回删除行数。
+ * ⚠️ 必须在**调度 tick** 里调用（不是请求路径上）：`image_cache` 会随订阅量线性增长。
+ *    两步：① 删超过 imgKeepDays 的行；② 若总量仍超过 IMG_CACHE_MAX_MB，按 created_at
+ *    从最旧的开始删到水位以下（按 `size` 累计）。
  */
 export async function pruneImageCache(db: Db | null): Promise<number> {
   if (!db) return 0;
   const before = new Date(Date.now() - imgKeepDays() * 86_400_000);
+  let removed = 0;
   try {
     // ⚠️ 不用 `.returning()`：几万行的 key 会被全拉回内存（entries 清理踩过同款）。
     // 走原始 SQL 只取 rowCount。
     const res = await db.execute(sql`
       delete from image_cache where created_at < ${before}
     `);
-    return Number((res as unknown as { rowCount?: number | null }).rowCount ?? 0);
+    removed += Number((res as unknown as { rowCount?: number | null }).rowCount ?? 0);
   } catch (e) {
     log.warn('[img] image cache prune failed:', (e as Error)?.message ?? e);
-    return 0;
+    return removed;
   }
+
+  if (L2_MAX_BYTES > 0) {
+    try {
+      const totalRes = await db.execute(
+        sql`select coalesce(sum(size), 0)::bigint as total from image_cache`,
+      );
+      const rows = (totalRes as unknown as { rows?: Array<{ total?: string | number }> }).rows;
+      const total = Number(rows?.[0]?.total ?? 0);
+      const excess = total - L2_MAX_BYTES;
+      if (excess > 0) {
+        const res = await db.execute(sql`
+          with ranked as (
+            select key, size, sum(size) over (order by created_at asc, key asc) as running
+            from image_cache
+          )
+          delete from image_cache
+          where key in (select key from ranked where running - size < ${excess})
+        `);
+        removed += Number((res as unknown as { rowCount?: number | null }).rowCount ?? 0);
+      }
+    } catch (e) {
+      log.warn('[img] image cache size cap failed:', (e as Error)?.message ?? e);
+    }
+  }
+  return removed;
 }

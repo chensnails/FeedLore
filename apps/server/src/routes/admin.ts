@@ -39,7 +39,7 @@ import { getSource, saveSource } from '../lib/settings';
 import { buildStatus, compareVersion, GITHUB_REPO, VERSION_TTL_MS } from '../lib/status';
 import { assertResponse, BadRequest } from '../lib/validate';
 import { type AppEnv, requireAuth } from '../middleware/auth';
-import { resetImageCache } from './img';
+import { imageCacheStats, resetImageCache } from './img';
 
 /** 原始 SQL 的行结果（drizzle `execute` 的 rows 是 unknown[]）。 */
 type Row = Record<string, unknown>;
@@ -172,7 +172,12 @@ export function adminImageCacheRoutes(db: Db | null, auth: AuthInstance | null) 
         return c.json(
           assertResponse(
             adminSpec.imageCacheGet.response,
-            { ok: true, count: Number(r.n ?? 0), bytes: Number(r.bytes ?? 0) },
+            {
+              ok: true,
+              count: Number(r.n ?? 0),
+              bytes: Number(r.bytes ?? 0),
+              stats: imageCacheStats(),
+            },
             'GET /api/image-cache',
           ),
         );

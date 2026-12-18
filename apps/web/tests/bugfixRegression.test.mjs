@@ -8,15 +8,38 @@ import { fileURLToPath } from 'node:url';
 const ROOT = new URL('../../../', import.meta.url);
 const read = (p) => readFileSync(fileURLToPath(new URL(p, ROOT)), 'utf8');
 
-test('图片缓存：L2 过期即使 ETag 命中也必须转后台刷新（不许 fresh||hit 短路）', () => {
+test('图片缓存：L1/L2 过期即使 ETag 命中也必须转后台刷新（不许 fresh||hit 短路）', () => {
   const s = read('apps/server/src/routes/img.ts');
-  assert.ok(s.includes('if (!fresh && !inFlight.has(key))'), '过期刷新的判据必须是 !fresh');
   assert.ok(
     !/if \(fresh \|\| hit\)/.test(s),
     '不能回到 fresh||hit 短路 —— 那会让过期图永远 304 不刷新',
   );
-  const block = s.slice(s.indexOf('if (l2) {'), s.indexOf('// ③.5'));
-  assert.match(block, /return hit \? notModified\(l2, key\) : imageResponse\(l2, key\);/);
+  // L1 命中同样要判新鲜期：热图不能因为一直留在内存里就永不刷新
+  const l1 = s.slice(s.indexOf('// ② L1'), s.indexOf('// ③ L2'));
+  assert.match(l1, /Date\.now\(\) - hot\.stamp >= ttlMs\(\)/, 'L1 命中要判过期');
+  assert.match(
+    l1,
+    /scheduleRefresh\(db, key, url, targetDim, params, negKey\)/,
+    'L1 过期转后台刷新',
+  );
+  const l2 = s.slice(s.indexOf('// ③ L2'), s.indexOf('// ③.5'));
+  assert.match(l2, /if \(!l2\.fresh\)/, 'L2 过期刷新的判据必须是 !l2.fresh');
+  assert.match(
+    l2,
+    /scheduleRefresh\(db, key, url, targetDim, params, negKey\)/,
+    'L2 过期转后台刷新',
+  );
+  assert.match(
+    l2,
+    /return hit \? notModified\(l2\.cached, key\) : imageResponse\(l2\.cached, key\);/,
+  );
+  // 后台刷新必须同键去重 + 失败退避
+  const sched = s.slice(s.indexOf('function scheduleRefresh('), s.indexOf('/** 读 L2'));
+  assert.ok(
+    sched.includes('inFlight.has(key) || !refreshBackoff.can(key)'),
+    '刷新前先看去重与退避',
+  );
+  assert.ok(sched.includes('refreshBackoff.fail(key)'), '刷新失败要记退避');
 });
 
 test('命令面板：懒挂载用 pending 意图补开，不靠合成 keydown 竞态', () => {

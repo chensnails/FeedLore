@@ -65,10 +65,61 @@ export function normalizeImageWidth(v: unknown): number {
   return Number.isInteger(n) && (IMG_WIDTHS as readonly number[]).includes(n) ? n : 0;
 }
 
-/** 宽度变体独立缓存：默认图键保持不变（老缓存继续命中），变体加 `:w<宽>` 后缀。 */
-export function imageVariantKey(u: string, width: number): string {
-  const base = imageCacheKey(u);
-  return width > 0 ? `${base}:w${width}` : base;
+/** 压缩参数缺省值（与 sourceDefaults / env 兜底一致）。 */
+export const DEFAULT_IMG_MAX_DIM = 1280;
+export const DEFAULT_IMG_QUALITY = 78;
+
+/** 压缩参数指纹版本：日后改压缩流程（输出格式/算法）时加一，旧缓存自然作废。 */
+export const COMPRESS_KEY_VERSION = 1;
+
+/** 压缩参数指纹：写进缓存键。管理员改 imgMaxDim / imgQuality 后立刻换一套键空间，
+ *  不会继续按旧 TTL 发旧参数的图，也不用全库手动清缓存。 */
+export function compressFingerprint(maxDim: number, quality: number): string {
+  const cap = Number.isFinite(maxDim) && maxDim > 0 ? Math.floor(maxDim) : DEFAULT_IMG_MAX_DIM;
+  const q = Number.isFinite(quality) && quality > 0 ? Math.floor(quality) : DEFAULT_IMG_QUALITY;
+  return `c${COMPRESS_KEY_VERSION}-${cap}x${q}`;
+}
+
+/** 某请求档位实际落盘的长边：白名单档位被 imgMaxDim 封顶，0 = 默认档（= imgMaxDim）。
+ *  顶到上线的档位与默认档落盘尺寸相同，缓存键也就归一到同一个，不再重复存多份。 */
+export function effectiveImageDim(width: number, maxDim: number): number {
+  const cap = Number.isFinite(maxDim) && maxDim > 0 ? Math.floor(maxDim) : DEFAULT_IMG_MAX_DIM;
+  return width > 0 && width < cap ? width : cap;
+}
+
+/** 键空间：`sha256(归一化 URL)_<压缩指纹>`；默认（最大）档用 base，更小档位为 `base_w<尺寸>`。
+ *  分隔符用 `_` 而非 `:`：缓存键会作为整站备份里的文件名（`images/<key>`），避免冒号。 */
+export function imageKeyBase(u: string, maxDim: number, quality: number): string {
+  return `${imageCacheKey(u)}_${compressFingerprint(maxDim, quality)}`;
+}
+
+/** 宽度变体独立缓存：有效尺寸等于默认档时复用 base 键，否则加 `_w<尺寸>` 后缀。 */
+export function imageVariantKey(u: string, width: number, maxDim: number, quality: number): string {
+  const base = imageKeyBase(u, maxDim, quality);
+  const dim = effectiveImageDim(width, maxDim);
+  return dim >= effectiveImageDim(0, maxDim) ? base : `${base}_w${dim}`;
+}
+
+/** 比目标档位更大的已存在档位（按尺寸升序、逐档尝试）：
+ *  小图未命中时先从它 downscale，省掉一次回源和一次上游压缩；没有才回源。 */
+export function largerVariantKeys(
+  u: string,
+  width: number,
+  maxDim: number,
+  quality: number,
+): Array<{ key: string; dim: number }> {
+  const capDim = effectiveImageDim(0, maxDim);
+  const target = effectiveImageDim(width, maxDim);
+  const base = imageKeyBase(u, maxDim, quality);
+  const dims = new Set<number>([capDim]);
+  for (const w of IMG_WIDTHS) {
+    const d = effectiveImageDim(w, maxDim);
+    if (d < capDim) dims.add(d);
+  }
+  return [...dims]
+    .filter((d) => d > target)
+    .sort((a, b) => a - b)
+    .map((d) => ({ key: d >= capDim ? base : `${base}_w${d}`, dim: d }));
 }
 
 export interface CompressResult {

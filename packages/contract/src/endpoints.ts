@@ -749,7 +749,24 @@ export const admin = {
     method: 'get',
     path: '/api/image-cache',
     auth: 'admin',
-    response: z.object({ ok: z.boolean(), count: z.number().int(), bytes: z.number().int() }),
+    response: z.object({
+      ok: z.boolean(),
+      count: z.number().int(),
+      bytes: z.number().int(),
+      // 图片缓存进程内计数器（自上次清空缓存 / 进程启动起累加）
+      stats: z.object({
+        l1Hits: z.number().int(),
+        l2Hits: z.number().int(),
+        l2Stale: z.number().int(),
+        negativeHits: z.number().int(),
+        variantReuses: z.number().int(),
+        upstreamFetches: z.number().int(),
+        refreshes: z.number().int(),
+        refreshFails: z.number().int(),
+        l1Entries: z.number().int(),
+        l1Bytes: z.number().int(),
+      }),
+    }),
   },
   imageCacheClear: {
     method: 'post',
