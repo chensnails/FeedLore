@@ -130,9 +130,8 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
   const openBtn = <OpenButton e={e} />;
   const hasActions = copyableLinks(e).length > 0 || !!(e.sourceUrl || e.link);
 
-  /* 封面只承担「图 + 未读点」：来源、体积、日期、动作全部收进正文区与底部操作条。
-     此前图片上叠着未读点、来源角标、体积角标与两枚浮层按钮，窄卡上照片被遮去一半；
-     有图卡 / 无图卡的文字块起点也不一致。 */
+  /* 封面只承担「图」：未读点、来源、体积、日期、动作全部在正文区。
+     封面保持干净，不压任何角标或浮层按钮。 */
   const media = showMedia ? (
     <div className="card-media">
       <LazyImg
@@ -145,18 +144,22 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
         priority={priority}
         onFail={() => setImgFailed(true)}
       />
-      {dot}
     </div>
   ) : null;
 
-  /* 两类卡片共用同一条「来源 + 日期」行（有图卡也不再把日期塞到标题下面）：
-     未读圆点在无图卡里跟这一行排在一起，有图卡时它已经压在封面上。 */
+  /* 标题下方的署名行：未读圆点 + 来源 + 时间。两类卡片完全同一套结构 ——
+     有图卡的圆点不再压在图角，而是与纯文字卡一样排在署名行行首。 */
   const metaRow = (
     <div className="card-meta">
-      {showMedia ? null : dot}
+      {dot}
       {srcName ? (
         <span className="src-pill" title={e.feedName}>
           {srcName}
+        </span>
+      ) : null}
+      {srcName ? (
+        <span className="meta-sep" aria-hidden="true">
+          ·
         </span>
       ) : null}
       <span className="meta-date" title={fmtFull(e.date)}>
@@ -172,7 +175,9 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
     </div>
   );
 
-  const showFoot = hasActions || !!e.size;
+  /* 卡片不展示体积 / 大小标签；操作条只放复制 + 打开，桌面悬停（或聚焦）才浮出，
+     触屏 / 窄屏常显，在 10-mobile 里抬到 44px 实盒。 */
+  const showFoot = hasActions;
 
   return (
     <article
@@ -182,7 +187,6 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
     >
       {media}
       <div className="card-body">
-        {metaRow}
         <h3 className="card-title" title={e.name}>
           <button
             type="button"
@@ -193,6 +197,7 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
             <HighlightText text={e.name} query={query} />
           </button>
         </h3>
+        {metaRow}
         {e.desc ? (
           <p className="card-desc">
             <HighlightText text={e.desc} query={query} />
@@ -200,13 +205,8 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
         ) : null}
         {showFoot ? (
           <div className="card-foot">
-            {e.size ? <span className="meta-size">{e.size}</span> : null}
-            {hasActions ? (
-              <>
-                {copyBtn}
-                {openBtn}
-              </>
-            ) : null}
+            {copyBtn}
+            {openBtn}
           </div>
         ) : null}
       </div>

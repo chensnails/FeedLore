@@ -1032,18 +1032,15 @@ textarea:disabled {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
-  gap:var(--sp-5);
-  padding:var(--sp-6) 0 var(--sp-2);
-  /* 统一卡高：同一屏的卡片不随「有没有图 / 文字多少」伸缩。
-     图片区按 4:3 取高并限在 --card-media-max，正文区吃掉剩余高度，
-     标题固定两行、摘要按剩余空间截断（纯文字卡能多显示几行）。
-     卡高用 rem 而不是 px：设置里的「字号 小/中/大」改的是 html font-size，
-     文字整体缩放；卡高若钉死 px，大字号下最后一行会被卡底裁掉。 */
-  --card-h: 21.25rem;      /* 340px @16px */
-  --card-media-max: 10rem; /* 160px @16px */
+  gap: var(--sp-5);
+  padding: var(--sp-6) 0 var(--sp-2);
+  /* v3.0.11 卡片重设计：不再用 --card-h 把每张卡钉死在同一高度。
+     卡片高度由内容决定，同一行由 grid 的默认 stretch 自动拉齐（行内等高、行间可不同），
+     底部操作条靠 margin-top:auto 压到同一水平线。带图卡 / 纯文字卡 / 短标题 / 无摘要
+     都不必再靠隐藏内容或裁剪去填固定高度，字号档（html font-size）放大时也只会长高不会裁字。
+     ⚠️ 不要再加回固定卡高或 height:100%：那会让短内容卡片在正文区留出大片空白。 */
   /* v3.0.1：超宽屏给网格一个可读上限并居中。此前 268px 自适应在 4K 上排到 8 列，
-     单卡过窄、标题两行截断后信息量反而下降；1440px 上约 5 列，标题更完整。
-     只加容器宽度，不改 minmax / 密度 / 卡高，窄屏与两栏守卫不受影响。 */
+     单卡过窄、标题两行截断后信息量反而下降；1440px 上约 5 列，标题更完整。 */
   max-width: 1440px;
   margin-inline: auto;
 }
@@ -1052,27 +1049,22 @@ textarea:disabled {
   grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
   gap: var(--sp-4);
   padding: var(--sp-5) 0 var(--sp-2);
-  --card-h: 20rem;          /* 320px @16px */
-  --card-media-max: 8.75rem; /* 140px @16px */
 }
 
 .card {
+  position: relative;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
   display: flex; flex-direction: column;
-  height: var(--card-h);
+  /* 不写 height：grid 项默认 stretch，同一行卡片自动等高；内容更高的卡撑高整行，不裁文字。 */
   /* v2.5.0：卡片改成「薄边 + 一层浅影」，与文章页的无边框行列表同一语言。
      整页几十张卡各带一层深影，视觉噪音比卡片本身的图还重。 */
   box-shadow: var(--elevation-1);
   transition: transform var(--dur-slow) ease, box-shadow var(--dur-slow) ease, border-color var(--dur-slow);
   cursor: pointer;
-  /* ⚠️ 这里**不要**加 content-visibility: auto。
-     曾经给每张卡都加了离屏跳过渲染 + contain-intrinsic-size，本意是长列表更顺，
-     实测正相反：卡片是网格项，CV 让每张卡「变相关」时都要重算网格轨道，
-     滚动期间布局时间暴涨。真滚轮实测（.workbuddy/ui-lab/perf.mjs，80 项）：
-     掉帧 12.6% → 0.8%、p95 48.6ms → 13.8ms、layout 716ms → 91ms，只改这一项。
+  /* ⚠️ 这里**不要**加 content-visibility: auto（网格项 CV 会重算轨道，滚动性能实测更差）。
      卡片 DOM 很轻（十来个节点），省下的渲染远不值得这份布局开销。 */
 }
 .card:hover {
@@ -1081,11 +1073,16 @@ textarea:disabled {
   border-color: var(--border-strong);
 }
 
+/* 封面：整宽出血的 16:10 横图。封面不叠任何角标与浮层按钮（未读点已移入正文的元信息行）。
+   外层 .card 已有 overflow:hidden + 大圆角，这里把 hig 层给的 radius-sm 压成 0，
+   让图片直接跟随卡片外圆角，不在四角露出内外两层圆角之间的细缝。 */
+.card .card-media {
+  border-radius: 0;
+}
 .card-media {
   position: relative;
   flex: 0 0 auto;
-  aspect-ratio: 4 / 3;
-  max-height: var(--card-media-max);
+  aspect-ratio: 16 / 10;
   background: var(--media-bg);
   overflow: hidden;
 }
@@ -1113,17 +1110,18 @@ textarea:disabled {
 }
 
 .card-body {
-  padding:var(--sp-4) var(--sp-4) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4) var(--sp-3);
   display: flex; flex-direction: column; flex: 1;
   min-height: 0;
-  overflow: hidden;
 }
 
+/* 标题在正文最上面：先看到「是什么」，再看来源 / 时间 / 摘要。
+   固定两行高度让同一行卡片的元信息行与摘要起点保持齐平；标题只有一行时，
+   空出的那一行自然成为标题与署名之间的留白。 */
 .card-title {
-  font-size: var(--fs-lg); font-weight: 600; line-height: 1.45;
-  /* 固定两行高度：标题只有一行时也占满，避免同一排的摘要起点参差 */
-  height: calc(1.45em * 2);
-  margin:0 0 var(--sp-2);
+  font-size: var(--fs-lg); font-weight: 600; line-height: 1.4;
+  height: calc(1.4em * 2);
+  margin: 0 0 var(--sp-1);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1145,26 +1143,18 @@ textarea:disabled {
   -webkit-box-orient: vertical;
 }
 
+/* 摘要：纯文字卡 6 行（无图时它是主要内容），带图卡 2 行（图片已经给出视觉信息）。
+   ⚠️ 不能给 .card-desc 写 flex-grow：会纵向拉伸 line-clamp 盒子，导致截断失效、
+   文字被 overflow 拦腰切掉（Chromium 实测）。底部操作条靠 .card-foot 的 margin-top:auto 压底。 */
 .card-desc {
   font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.6;
-  margin:0 0 var(--sp-3);
-  /* 摘要按行数截断（带图卡 1 行 / 纯文字卡 6 行，底部操作条由 .card-foot 的 margin-top:auto 压底）。
-     不能再写 flex: 1 1 auto：flex-grow 会把 line-clamp 的盒子纵向拉伸，导致截断失效、
-     文字被 overflow 拦腰切掉（Chromium 159 实测）。 */
+  margin: 0 0 var(--sp-2);
   display: -webkit-box;
   -webkit-line-clamp: 6;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.card-has-media .card-desc { -webkit-line-clamp: 1; margin-bottom: 0; }
-/* 有图但没有摘要：正文只剩一行标题，固定卡高会在下半截留一大块空白。
-   这时把剩余高度让给图片（放开 4:3 与限高），图片一直铺到标题上方。 */
-.card-has-media:not(:has(.card-desc)) .card-media {
-  flex: 1 1 auto;
-  aspect-ratio: auto;
-  max-height: none;
-}
-.card-has-media:not(:has(.card-desc)) .card-body { flex: 0 0 auto; }
+.card-has-media .card-desc { -webkit-line-clamp: 2; }
 
 /* v1.6.0：卡片不再有 .card-tags（卡面标签已移除）；.mini-tag 仅供文章正文 .art-tags 使用 */
 .mini-tag {
@@ -1184,77 +1174,83 @@ textarea:disabled {
 }
 .mini-tag-ai:hover { background: var(--accent-soft); }
 
-/* 所有卡片共用一条底部操作条：体积（淡色说明文字，不能像按钮）+ 复制 + 打开。
-   此前有图卡的体积角标与两枚按钮压在封面右下角、无图卡放在卡底，同一种动作两套皮肤。 */
+/* 复制 / 打开：悬浮透明按钮（右下角，绝对定位直接浮在正文上，不占正文流、不留底部空带）。
+   桌面静止态隐藏（透明 + 下移 4px），卡片悬停或键盘聚焦时淡入浮现；按钮本身仍是无框
+   幽灵图标（32px 真盒子，命中区用伪元素扩到 44px），悬停 / 点按才出现底色。
+   ::before 是一小片向右加深的面板色渐变（只垫在按钮后面、不是按钮自身的底），
+   让被压住的尾行文字自然淡出，图标在字面上也保持清晰。
+   触屏没有 hover：在下方能力查询里常显，并由 10-mobile 把真盒子抬到 44px；
+   有图卡在触屏上改贴封面右上角（见 10-mobile），不压标题与署名行。 */
 .card-foot {
-  margin-top:auto;
-  display: flex; align-items: center; gap:var(--sp-3); justify-content: flex-end;
-  padding-top:var(--sp-2);
-  border-top: var(--divider-w) solid var(--border);
+  position: absolute;
+  right: var(--sp-1);
+  bottom: var(--sp-1);
+  isolation: isolate;
+  display: flex; align-items: center;
+  gap: var(--sp-3);
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity var(--dur-base) ease, transform var(--dur-base) ease;
 }
-/* 卡片底部操作收成同族描边方块（32px）；复制成功态只短暂切到成功色（主题令牌）。 */
+.card-foot::before {
+  content: '';
+  position: absolute;
+  inset: -4px -4px -4px -32px;
+  z-index: -1;
+  background: linear-gradient(90deg, transparent, var(--panel) 30px);
+  pointer-events: none;
+}
+.card:hover .card-foot,
+.card:focus-within .card-foot {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+/* 触屏 / 无悬停设备：操作按钮必须常显，不能依赖 hover 才能发现 */
+@media (hover: none), (pointer: coarse) {
+  .card-foot { opacity: 1; transform: none; pointer-events: auto; }
+}
 .card-foot .btn-copy,
 .card-foot .btn-open {
   flex: 0 0 auto;
-  width: 32px; height: 32px; padding:0;
+  width: 32px; height: 32px; padding: 0;
   justify-content: center;
-  border-radius: var(--radius-sm);
+  border: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
-  border: 1px solid var(--border-strong);
-  transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), transform var(--dur-fast);
+  transition: background var(--dur-base), color var(--dur-base), transform var(--dur-fast);
 }
+.card-foot .btn-copy .ico,
+.card-foot .btn-open .ico { width: 17px; height: 17px; }
 .card-foot .btn-copy:hover,
 .card-foot .btn-open:hover {
   background: var(--chip-bg);
-  border-color: var(--accent-text);
   color: var(--accent-text);
 }
-.card-foot .btn-copy.copied {
-  background: var(--ok-bg);
-  color: var(--ok-text);
-  border-color: var(--ok-border);
+.card-foot .btn-copy:active,
+.card-foot .btn-open:active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  transform: scale(.94);
 }
+.card-foot .btn-copy.copied { background: var(--ok-bg); color: var(--ok-text); }
 
-/* 移动端 / 窄屏适配：收紧内边距与字号
-   （卡片网格的栏数在 ≤720px 那一段统一给，见「最少两栏」的说明）
-   卡高按窄卡重算：手机是 2 栏、卡宽只有 165–175px，稳定容纳「来源+日期 / 标题两行 /
-   统一底部操作条（44px 触屏命中，视觉为无框幽灵图标）」；带图卡在窄卡上不再叠摘要
-   （那会撑破卡高或把按钮挤出卡面），文字卡摘要 6 行。16rem = 256px（@16px），用 rem 跟字号档缩放。 */
+/* 移动端 / 窄屏适配：同一套结构，只收内边距、字号与信息量。
+   720 断点里卡宽 160–180px：标题 13px 两行、署名 12px 一行、带图卡不叠摘要
+   （图片 + 标题 + 来源时间 + 44px 操作条已占满窄卡），纯文字卡摘要 5 行。
+   底部内边距交给 44px 操作条自己吃掉（10-mobile 里卡片底栏 padding-top 归零、按钮贴底），
+   图标距卡底约 13px，与桌面留白同一观感。 */
 @media (max-width: 720px) {
-  .grid {
-    padding:var(--sp-4) 0 var(--sp-1);
-    --card-h: 16rem;
-    --card-media-max: 7.75rem;
-  }
-  /* 紧凑密度在基础层写着 20rem，特异度更高；窄屏下两种密度共用同一卡高，
-     密度差只体现在栏宽与间距 */
-  :root[data-density="compact"] .grid {
-    --card-h: 16rem;
-    --card-media-max: 7.75rem;
-  }
-  .card-body { padding:var(--sp-3) var(--sp-3) var(--sp-3); }
-  .card-meta { margin-bottom: var(--sp-1); }
-  .card-title { font-size: var(--fs-md); margin-bottom:var(--sp-1); line-height: 1.4; height: calc(1.4em * 2); }
-  .card-desc { font-size: var(--fs-sm); margin-bottom:var(--sp-2); line-height: 1.55; -webkit-line-clamp: 6; }
-  /* 有图卡不展示摘要：图片 + 来源/日期 + 标题 + 操作条已经占满窄卡，摘要留给无图卡 */
+  .grid { padding: var(--sp-3) 0 var(--sp-1); }
+  .card-body { padding: var(--sp-3) var(--sp-3) var(--sp-3); }
+  .card-title { font-size: var(--fs-md); margin-bottom: var(--sp-1); }
+  .card-desc { line-height: 1.55; -webkit-line-clamp: 5; }
+  /* 有图卡不展示摘要：图片 + 标题 + 署名 + 操作条已经占满窄卡，摘要留给无图卡 */
   .card-has-media .card-desc { display: none; }
   /* 窄卡上「今天 / 昨天」前缀让位给来源名称，只留具体时间 */
   .meta-date-day { display: none; }
-}
-
-/* 小屏手机（320–360px）：卡宽掉到 140px 左右，4:3 图片只有约 105px，图片区与卡高一起再降一档；
-   14.75rem = 236px 恰好容纳「图 108 + 元信息 + 两行标题 + 44px 操作条」，不再留大块空白。 */
-@media (max-width: 360px) {
-  .grid {
-    --card-h: 14.75rem;
-    --card-media-max: 6.75rem; /* 108px @16px */
-  }
-  :root[data-density="compact"] .grid {
-    --card-h: 14.75rem;
-    --card-media-max: 6.75rem;
-  }
-  .card-desc { -webkit-line-clamp: 5; }
 }
 
 /* 复制 / 打开的统一按钮族（v3.0.10）。
@@ -1352,9 +1348,8 @@ textarea:disabled {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
-  height: var(--card-h);
 }
-.sk-media { aspect-ratio: 4/3; max-height: var(--card-media-max); background: linear-gradient(90deg, var(--sk-a) 25%, var(--sk-b) 37%, var(--sk-a) 63%); background-size: 400% 100%; animation: sk 1.4s ease infinite; }
+.sk-media { aspect-ratio: 16 / 10; background: linear-gradient(90deg, var(--sk-a) 25%, var(--sk-b) 37%, var(--sk-a) 63%); background-size: 400% 100%; animation: sk 1.4s ease infinite; }
 .sk-line { height: 12px; border-radius: var(--radius-xs); margin:var(--sp-3) var(--sp-4); background: linear-gradient(90deg, var(--sk-a) 25%, var(--sk-b) 37%, var(--sk-a) 63%); background-size: 400% 100%; animation: sk 1.4s ease infinite; }
 .sk-line.w60 { width: 60%; }
 .sk-line.w85 { width: 85%; }
@@ -1504,18 +1499,19 @@ textarea:disabled {
 }
 .toast-stack .toast.show { transform: none; }
 
-/* ---------- 无图卡片的紧凑信息行 ----------
-   v3.0.1：无图卡与带图卡混排时，带图卡的图片区是明确的「内容起点」，无图卡却只有一行
-   极淡的小字，视觉重心掉到卡片下半截，同一排看起来参差。这里给来源行一条与主色派生的
-   徽记带背景，让无图卡顶端也有一个稳定的视觉锚；纯装饰，DOM 与读屏语义不变。 */
-/* 来源 + 日期行：有图卡与无图卡共用同一条中性元信息行（不再用整条主色徽记带，
-   图片也不再叠来源 / 体积角标）。位置固定在标题上方，两类卡片的标题起点一致。 */
+/* ---------- 标题下方的署名行（来源 · 时间） ----------
+   v3.0.11 卡片重设计：元信息从标题上方移到标题下方，两类卡片共用。
+   来源不再是实心胶囊（整页几十张卡、每张一枚深色胶囊，视觉噪音盖过标题），
+   降为安静的次要文字；未读圆点也统一放在这一行行首，封面因此不再叠任何角标。 */
 .card-meta {
   display: flex; align-items: center; gap:var(--sp-2);
   margin-bottom:var(--sp-2);
   font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-faint);
   min-width: 0;
 }
+.meta-sep { flex: 0 0 auto; margin: 0 -4px; color: var(--text-faint); }
 .src-pill {
   color: var(--chip-text);
   background: var(--chip-solid);
@@ -1525,9 +1521,16 @@ textarea:disabled {
   max-width: 62%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-/* 无图卡的来源行只保留「圆点 + 来源 + 日期」：来源吃掉剩余宽度、日期固定右端，
-   不再用 62% 上限和日期互相挤压（窄卡上曾把来源截成 H...）。 */
-.card-meta .src-pill { flex: 0 1 auto; min-width: 0; max-width: none; }
+/* 署名行里的来源：纯文字（无底色 / 无胶囊），吃掉剩余宽度、放不下就省略号。 */
+.card-meta .src-pill {
+  flex: 0 1 auto; min-width: 0; max-width: none;
+  color: var(--text-muted);
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .meta-size {
   color: var(--text-muted);
   background: var(--accent-soft);
@@ -1537,24 +1540,8 @@ textarea:disabled {
   line-height: 1.5;
   white-space: nowrap;
 }
-/* 底部操作栏左侧的体积只是说明文字，不能沿用元信息胶囊的底色和圆角——
-   放在 32px 图标按钮旁边会被当成第三个可点按钮。这里降为淡色小字，对齐按钮中线。 */
-.card-foot .meta-size {
-  margin-right: auto;
-  flex: 0 1 auto; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis;
-  padding: 0;
-  background: none;
-  border-radius: 0;
-  color: var(--text-faint);
-  font-size: var(--fs-2xs);
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: .01em;
-  font-variant-numeric: tabular-nums;
-}
 .meta-date {
-  margin-left:auto; color: var(--text-faint); flex: 0 0 auto;
+  color: var(--text-faint); flex: 0 0 auto;
   white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .meta-date-day { margin-right: .35em; }
@@ -1569,8 +1556,8 @@ textarea:disabled {
   transition: opacity var(--dur-slow);
 }
 .card-dot.is-read { opacity: 0; }
-/* 压在图上的圆点：加一圈底色，深浅图片上都看得清（媒体区 / 列表缩略图共用） */
-.card-media .card-dot,
+/* 列表缩略图上的圆点：压在图上，加一圈底色，深浅图片上都看得清。
+   卡片封面上不再放圆点（未读状态统一由标题下方署名行行首的 .card-meta .card-dot 承担）。 */
 .row-dot {
   position: absolute; left: 10px; top: 10px;
   width: 8px; height: 8px;
@@ -5003,9 +4990,10 @@ body.is-scrolling .card-media img { transition: none; }
   /* 卡片网格最少两栏：min(160px, 50% - 半格) 把单栏下限压到半宽，
      320px 宽也能并排两张卡（窄屏一栏 = 一张卡占满整屏，读起来像详情页）。
      紧凑密度的基础规则（216px）特异度更高，必须在同一断点里按同一口径覆盖。 */
-  .grid { grid-template-columns: repeat(auto-fill, minmax(min(160px, calc(50% - var(--sp-2))), 1fr)); gap:var(--sp-4); }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(min(160px, calc(50% - var(--sp-2))), 1fr)); gap: var(--sp-3); }
   :root[data-density="compact"] .grid {
     grid-template-columns: repeat(auto-fill, minmax(min(140px, calc(50% - var(--sp-2))), 1fr));
+    gap: var(--sp-3);
   }
   /* ⚠️ 这里曾有「复制链接独占一行」的规则（.btn-copy{flex:1 0 100%}）：那是复制按钮
      还是带文字的整宽按钮时的设计。v1.7.0 起复制按钮已收成图标方块（宽度定死 32/34px），
@@ -7008,22 +6996,36 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   .card-foot .btn-open,
   .row-actions .btn-copy,
   .row-actions .btn-open { width: 44px; height: 44px; }
-  /* 卡片底部（手机主力视图）：真盒子仍为 44×44 承担触屏命中，视觉改成无框「幽灵图标」——
-     不再像两枚带描边的 44px 大方块压在窄卡底部。去掉分隔线、上下留白与按钮间距，
-     图标放大到 17px 保持可辨；点按 / 复制成功才出现主题色底，状态反馈不变。 */
-  .card-foot { border-top: 0; padding-top: 0; gap: 0; }
-  .card-foot .btn-copy,
-  .card-foot .btn-open {
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: transparent;
-    color: var(--text-muted);
-  }
-  .card-foot .btn-copy:active,
-  .card-foot .btn-open:active { background: var(--chip-bg); color: var(--accent-text); }
-  .card-foot .btn-copy.copied { background: var(--ok-bg); color: var(--ok-text); }
+  /* 卡片浮动操作（手机主力视图）：真盒子 44×44 承担触屏命中，视觉是 18px 幽灵图标
+     （无框、透明底、两枚按钮紧邻；点按 / 复制成功才出现主题色底）。不再为它留底部空带。
+     有图卡：贴封面右上角浮在图片上（白色图标 + 投影保证深浅图都看得清），不压标题与署名行；
+     纯文字卡：贴卡片右下角浮在摘要上，由 ::before 的面板色渐变淡掉被压住的尾行。 */
+  .card-foot { right: 0; bottom: 0; gap: 0; }
   .card-foot .btn-copy .ico,
-  .card-foot .btn-open .ico { width: 17px; height: 17px; }
+  .card-foot .btn-open .ico { width: 18px; height: 18px; }
+  .card-has-media > .card-body > .card-foot {
+    top: 0; right: 0; bottom: auto;
+    transform: none;
+  }
+  /* 封面右上角压一层很浅的暗角（只垫在按钮后面），白图标在浅色照片上也清晰 */
+  .card-has-media > .card-body > .card-foot::before {
+    inset: -10px -10px -14px -34px;
+    background: radial-gradient(120% 130% at 100% 0%, rgba(0, 0, 0, .42), transparent 68%);
+  }
+  .card-has-media > .card-body > .card-foot .btn-copy,
+  .card-has-media > .card-body > .card-foot .btn-open { color: #fff; }
+  .card-has-media > .card-body > .card-foot .ico {
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55));
+  }
+  .card-has-media > .card-body > .card-foot .btn-copy:active,
+  .card-has-media > .card-body > .card-foot .btn-open:active {
+    background: rgba(0, 0, 0, .32);
+    color: #fff;
+  }
+  .card-has-media > .card-body > .card-foot .btn-copy.copied {
+    background: var(--ok-bg);
+    color: var(--ok-text);
+  }
   .empty-action { min-height: 44px; padding: 0 var(--sp-5); }
 }
 
@@ -7088,7 +7090,7 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
    摘要行数已由 ≤720（6 行）与 ≤360（4 行）统一给，这里不要再压成 2 行 ——
    卡高固定时会把下半截空出来。 */
 @media (max-width: 400px) {
-  .card-body { padding: var(--sp-2); }
+  .card-body { padding: var(--sp-2) var(--sp-2) var(--sp-2); }
   .card-title { line-height: 1.35; height: calc(1.35em * 2); }
 }
 

@@ -7516,7 +7516,7 @@ const withEFP = (el, fn) => {
   C('#feedDD .dd-sheet-close').click();
   await sleep(20);
   w.matchMedia = realMM;
-  t('卡片内容：标题 / 来源短名 / 体积 / 日期（统一落在元信息行与底部操作条）', () => {
+  t('卡片内容：标题 / 来源短名 / 日期（署名行在标题下方，卡片不放体积标签）', () => {
     const c1 = C('#grid .card[data-id="e1"]');
     if (c1.querySelector('.card-title').textContent !== '条目一') throw new Error('标题');
     // v3.0.10：封面只留「图 + 未读点」，来源 / 体积 / 日期 / 动作全部回到正文区
@@ -7528,9 +7528,10 @@ const withEFP = (el, fn) => {
     const meta = c1.querySelector('.card-meta .src-pill');
     if (!meta || meta.textContent !== '例子星球')
       throw new Error('来源短名: ' + (meta && meta.textContent));
-    const size = c1.querySelector('.card-foot .meta-size');
-    if (!size || size.textContent !== '1.2G')
-      throw new Error('体积: ' + (size && size.textContent));
+    // v3.0.11 卡片重设计：体积 / 大小标签从卡片移除（列表视图仍保留），封面不叠未读点
+    if (c1.querySelector('.card .meta-size')) throw new Error('卡片不应再展示体积 / 大小标签');
+    if (c1.querySelector('.card-media .card-dot'))
+      throw new Error('未读圆点应统一放进标题下方的署名行，封面不叠角标');
     // v1.6.0：卡面标签移除 —— .mini-tag 只应出现在文章正文 .art-tags 内
     if (c1.querySelector('.mini-tag') || c1.querySelector('.card-tags'))
       throw new Error('卡面不应再有标签');
@@ -7538,18 +7539,21 @@ const withEFP = (el, fn) => {
     const date = c1.querySelector('.card-meta .meta-date');
     if (!date || date.textContent !== '2026-10-15')
       throw new Error('日期: ' + (date && date.textContent));
+    if (!c1.querySelector('.card-meta .meta-sep')) throw new Error('来源与日期之间应有分隔点');
     if (!c1.querySelector('.card-foot a.btn-open[href]'))
-      throw new Error('有原文地址应在底部操作条渲染打开按钮');
-    if (!c1.querySelector('.card-foot .btn-copy'))
-      throw new Error('有链接应在底部操作条渲染复制按钮');
-    // 有图卡与无图卡共用同一条元信息行（封面不再承载来源 / 日期）
-    if (!c1.querySelector('.card-body > .card-meta')) throw new Error('元信息行应固定在标题上方');
+      throw new Error('有原文地址应渲染打开按钮');
+    if (!c1.querySelector('.card-foot .btn-copy')) throw new Error('有链接应渲染复制按钮');
+    // 正文顺序：标题 → 署名 → 摘要（标题优先，来源与时间作为署名紧随其后）
+    const kids = [...c1.querySelector('.card-body').children].map((x) => x.className.split(' ')[0]);
+    if (kids[0] !== 'card-title' || kids[1] !== 'card-meta' || kids[2] !== 'card-desc')
+      throw new Error('正文顺序应为 标题 → 署名 → 摘要：' + kids.join(','));
   });
   t('卡面标记：收藏强调条 + 未读圆点（已读只藏圆点，卡面不变淡）', () => {
     const c1 = C('#grid .card[data-id="e1"]');
     const c2 = C('#grid .card[data-id="e2"]');
-    if (!c1.querySelector('.card-media .card-dot') || c1.querySelector('.card-dot.is-read'))
-      throw new Error('未读有图卡缺圆点');
+    if (!c1.querySelector('.card-meta .card-dot:not(.is-read)'))
+      throw new Error('未读有图卡缺圆点（应统一在标题下方的署名行行首）');
+    if (c1.querySelector('.card-media .card-dot')) throw new Error('封面不该再叠未读圆点');
     if (!c2.querySelector('.card-meta .card-dot.is-read')) throw new Error('已读无图卡应藏掉圆点');
     if (c2.classList.contains('is-read') || c2.classList.contains('is-unread'))
       throw new Error('卡片本身不该带已读 / 未读态');
@@ -9335,107 +9339,109 @@ const withEFP = (el, fn) => {
   t('响应式：≤720px 卡片网格最少两栏（含紧凑密度）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     if (
-      !/\.grid \{ grid-template-columns: repeat\(auto-fill, minmax\(min\(160px, calc\(50% - var\(--sp-2\)\)\), 1fr\)\); gap:var\(--sp-4\); \}/.test(
+      !/\.grid \{ grid-template-columns: repeat\(auto-fill, minmax\(min\(160px, calc\(50% - var\(--sp-2\)\)\), 1fr\)\); gap: var\(--sp-3\); \}/.test(
         css,
       )
     ) {
       throw new Error('≤720px 卡片网格要用 min(160px, 50% - 半格) 保证最少两栏');
     }
     if (
-      !/:root\[data-density="compact"\] \.grid \{\s*grid-template-columns: repeat\(auto-fill, minmax\(min\(140px, calc\(50% - var\(--sp-2\)\)\), 1fr\)\);/.test(
+      !/:root\[data-density="compact"\] \.grid \{\s*grid-template-columns: repeat\(auto-fill, minmax\(min\(140px, calc\(50% - var\(--sp-2\)\)\), 1fr\)\);\s*gap: var\(--sp-3\);\s*\}/.test(
         css,
       )
     ) {
-      throw new Error('紧凑密度的移动端网格同样要保证最少两栏');
+      throw new Error('紧凑密度的移动端网格同样要保证最少两栏（间距同收到 12px）');
     }
     if (/\.grid \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/.test(css)) {
       throw new Error('卡片网格不要再写死两栏（宽屏应自适应更多栏）');
     }
   });
-  t('style.css：卡片统一卡高（固定高度 + 图片区限高 + 标题固定两行）', () => {
+  // v3.0.11 卡片重设计：卡片高度由内容决定（无固定卡高），同一行由 grid 的 stretch 拉齐。
+  t('style.css：卡片高度随内容（无固定卡高、同行 grid stretch 拉齐、封面 16:10）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
-    if (!/--card-h:\s*21\.25rem/.test(css) || !/--card-media-max:\s*10rem/.test(css)) {
-      throw new Error('卡片网格缺统一卡高 / 图片区限高变量');
-    }
-    // 字号偏好（html 上的 s/m/l）按 rem 缩放，卡高若写 px 会在「大」字号下裁掉末行
-    if (/--card-h:\s*\d+px|--card-media-max:\s*\d+px/.test(css)) {
-      throw new Error('卡高 / 图片区限高必须用 rem，不能退回 px（字号档会裁字）');
-    }
-    if (!/\.card \{[^}]*height:\s*var\(--card-h\)/.test(css)) {
-      throw new Error('.card 必须按 --card-h 固定高度，否则行高仍随内容伸缩');
-    }
-    if (!/\.card-media \{[^}]*max-height:\s*var\(--card-media-max\)/.test(css)) {
-      throw new Error('图片区要限高，否则 4:3 大图会把整排撑高');
-    }
-    if (!/\.card-title \{[^}]*height:\s*calc\(1\.45em \* 2\)/.test(css)) {
-      throw new Error('标题要预留两行高度，单行标题不能把摘要起点顶上去');
-    }
-    if (!/\.card-has-media \.card-desc \{[^}]*-webkit-line-clamp:\s*1/.test(css)) {
-      throw new Error('带图卡的摘要应收在 1 行，给标题与底部操作条留出空间');
-    }
-    // 同理：卡片不要 content-visibility / contain-intrinsic-size。
-    // 网格项上的 CV 让每张卡「变相关」时重算轨道，实测 layout 716ms → 91ms 全靠移除。
-    if (/\.card \{[^}]*content-visibility/.test(css.replace(/\/\*[\s\S]*?\*\//g, ''))) {
-      throw new Error('.card 不要用 content-visibility（滚动期重算网格轨道，见 ui-lab/perf.mjs）');
-    }
-  });
-  // 窄屏是 2–3 栏、卡宽只有 165–175px，沿用桌面 21.25rem 会把卡片拉成近 1:2 的长条。
-  // 卡高、图片区限高与摘要行数必须在同一个 720 断点里一起收紧，且紧凑密度档也要覆盖。
-  t('style.css：窄屏卡片卡高 16rem（含紧凑密度档，带图卡不再叠摘要）', () => {
-    const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
-    if (!/@media \(max-width: 720px\) \{[\s\S]{0,400}?--card-h:\s*16rem/.test(css)) {
-      throw new Error('窄屏没有覆盖 --card-h: 16rem，手机会沿用桌面 21.25rem');
-    }
-    if (!/@media \(max-width: 720px\) \{[\s\S]{0,500}?--card-media-max:\s*7\.75rem/.test(css)) {
-      throw new Error('窄屏图片区没有跟着限高到 7.75rem');
-    }
-    if (!/:root\[data-density="compact"\] \.grid \{[\s\S]{0,160}?--card-h:\s*16rem/.test(css)) {
-      throw new Error('紧凑密度在基础层写着 20rem，窄屏必须按同一口径覆盖');
-    }
-    if (
-      !/@media \(max-width: 720px\) \{[\s\S]{0,700}?\.card-desc \{[^}]*-webkit-line-clamp:\s*6/.test(
-        css,
-      )
-    ) {
-      throw new Error('窄屏文字卡摘要行数应与窄屏卡高配套（6 行）');
-    }
-    // line-clamp 的盒子不能被 flex-grow 纵向拉伸，否则截断失效、末行被 overflow 拦腰切掉
-    const descBase = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/^\.card-desc \{([^}]*)\}/m);
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    if (/--card-h\s*:/.test(bare) || /--card-media-max\s*:/.test(bare))
+      throw new Error('固定卡高变量应已移除（卡片改由内容驱动高度，同行靠 grid stretch 等高）');
+    const card = bare.match(/^\.card \{([^}]*)\}/m);
+    if (!card) throw new Error('缺 .card 规则');
+    if (/height:\s*var\(--card-h\)/.test(card[1])) throw new Error('.card 不应再写固定高度');
+    if (!/flex-direction:\s*column/.test(card[1])) throw new Error('.card 应是纵向 flex 容器');
+    if (!/position:\s*relative/.test(card[1]))
+      throw new Error('.card 需 position:relative 作悬浮操作条的定位上下文');
+    if (!/^\.card-media \{([^}]*)\}/m.test(bare)) throw new Error('缺 .card-media 规则');
+    const media = bare.match(/^\.card-media \{([^}]*)\}/m)[1];
+    if (!/aspect-ratio:\s*16 \/ 10/.test(media)) throw new Error('封面应为整宽 16:10 横图');
+    if (/max-height:/.test(media)) throw new Error('封面不应再按固定 max-height 裁切');
+    if (!/^\.card-title \{[^}]*height:\s*calc\(1\.4em \* 2\)/m.test(bare))
+      throw new Error('标题要固定两行高度，同一行卡片的署名行 / 摘要起点保持齐平');
+    if (/\.card:has\(\.card-foot\) \.card-body/.test(bare))
+      throw new Error('操作按钮应直接浮在正文上，不应再给底部留出操作带');
+    const foot = bare.match(/^\.card-foot \{([^}]*)\}/m);
+    if (!foot || !/position:\s*absolute/.test(foot[1]))
+      throw new Error('.card-foot 应绝对定位悬浮在卡片上（不占正文流、不留底部空白）');
+    if (!/\.card-has-media \.card-desc \{[^}]*-webkit-line-clamp:\s*2/.test(bare))
+      throw new Error('带图卡摘要应收在 2 行（纯文字卡 6 行）');
+    const descBase = bare.match(/^\.card-desc \{([^}]*)\}/m);
     if (!descBase || /flex:\s*1/.test(descBase[1]))
       throw new Error('摘要不应 flex-grow（会拉伸 line-clamp 盒子，导致文字半行截断）');
-    if (
-      !/@media \(max-width: 720px\) \{[\s\S]{0,900}?\.card-has-media \.card-desc \{ display: none; \}/.test(
-        css,
-      )
-    ) {
-      throw new Error('窄屏带图卡应隐藏摘要（图片 + 元信息 + 标题 + 操作条已占满卡高）');
-    }
-    // 320–360px 的卡宽只有 140px 左右：图片区与卡高一起再降一档（14.75rem 刚好容纳图 + 元信息 + 两行标题 + 44px 操作条）
-    if (!/@media \(max-width: 360px\) \{[\s\S]{0,300}?--card-h:\s*14\.75rem/.test(css)) {
-      throw new Error('≤360px 没有单独压低卡高（14.75rem，消除文字卡底部大块空白）');
-    }
-    if (!/:root\[data-density="compact"\] \.grid \{[\s\S]{0,160}?--card-h:\s*14\.75rem/.test(css)) {
-      throw new Error('≤360px 紧凑密度同样要压低卡高');
-    }
-    if (!/@media \(max-width: 360px\) \{[\s\S]{0,400}?--card-media-max:\s*6\.75rem/.test(css)) {
-      throw new Error('≤360px 没有单独压低图片区限高');
-    }
-    if (
-      !/@media \(max-width: 360px\) \{[\s\S]{0,500}?\.card-desc \{[^}]*-webkit-line-clamp:\s*5/.test(
-        css,
-      )
-    ) {
-      throw new Error('≤360px 文字卡摘要应收到 5 行（14.75rem 卡高刚好容纳）');
-    }
+    if (/^\.card \{[^}]*content-visibility/m.test(bare))
+      throw new Error('.card 不要用 content-visibility（滚动期重算网格轨道，见 ui-lab/perf.mjs）');
   });
-  // 有图但没摘要的卡：剩余高度应留给图片，不能只挂一行标题、下半截全空
-  t('style.css：有图无摘要的卡把剩余高度让给图片', () => {
+  // 窄屏（≤720）退回同一套卡片结构，只收字号 / 内边距 / 信息量，不再靠固定卡高硬塞。
+  t('style.css：窄屏卡片同结构收字号与信息量（带图卡隐藏摘要、纯文字 5 行、操作带 44px）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
+    const segs = [...css.matchAll(/@media \(max-width: 720px\) \{([\s\S]*?)\n\}/g)].map(
+      (x) => x[1],
+    );
+    const block = segs.find((b) => /\.card-title \{ font-size: var\(--fs-md\);/.test(b));
+    if (!block) throw new Error('缺窄屏卡片适配段（720）');
+    if (/--card-h|height:\s*var\(--card-h\)/.test(block)) throw new Error('窄屏不应再覆盖固定卡高');
+    if (!/\.card-body \{ padding: var\(--sp-3\) var\(--sp-3\) var\(--sp-3\); \}/.test(block))
+      throw new Error('窄屏卡内边距应收到 12px');
+    if (/\.card:has\(\.card-foot\) \.card-body/.test(block))
+      throw new Error('窄屏也不应给浮动操作留底部空带');
+    if (!/\.card-has-media \.card-desc \{ display: none; \}/.test(block))
+      throw new Error('窄屏带图卡应隐藏摘要（图片 + 标题 + 署名 + 操作条已占满窄卡）');
+    if (!/\.card-desc \{[^}]*-webkit-line-clamp:\s*5/.test(block))
+      throw new Error('窄屏纯文字卡摘要应收在 5 行');
+    if (!/\.meta-date-day \{ display: none; \}/.test(block))
+      throw new Error('窄卡上「今天 / 昨天」前缀应让位给来源名称');
+  });
+  // v3.0.11：复制 / 打开改成悬浮透明按钮 —— 桌面悬停（或键盘聚焦）才浮出，触屏常显。
+  t('style.css：复制 / 打开悬浮透明按钮（桌面悬停浮现、触屏常显）', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const foot = bare.match(/^\.card-foot \{([^}]*)\}/m);
+    if (!foot) throw new Error('缺 .card-foot 规则');
+    if (!/position:\s*absolute/.test(foot[1]))
+      throw new Error('操作条应悬浮在卡片上（绝对定位，不占正文流）');
+    if (!/opacity:\s*0/.test(foot[1]) || !/pointer-events:\s*none/.test(foot[1]))
+      throw new Error('桌面静止态操作条应隐藏且不可被误点');
     if (
-      !/\.card-has-media:not\(:has\(\.card-desc\)\) \.card-media \{[^}]*flex:\s*1 1 auto/.test(css)
-    ) {
-      throw new Error('缺「有图无摘要」的卡片余高处理');
-    }
+      !/\.card:hover \.card-foot,\s*\.card:focus-within \.card-foot \{[^}]*opacity:\s*1[^}]*pointer-events:\s*auto/.test(
+        bare,
+      )
+    )
+      throw new Error('卡片悬停 / 键盘聚焦时应浮现操作条');
+    if (
+      !/@media \(hover: none\), \(pointer: coarse\) \{[^}]*\.card-foot \{ opacity:\s*1; transform: none; pointer-events: auto; \}/.test(
+        bare,
+      )
+    )
+      throw new Error('无悬停能力的设备上操作条必须常显');
+    const copy = bare.match(/^\.card-foot \.btn-copy,\s*\.card-foot \.btn-open \{([^}]*)\}/m);
+    if (!copy) throw new Error('缺卡片操作按钮基础规则');
+    if (!/background:\s*transparent/.test(copy[1]) || !/border:\s*0/.test(copy[1]))
+      throw new Error('卡片操作按钮应为透明无框幽灵按钮');
+    if (/\.card-foot \.meta-size/.test(bare)) throw new Error('卡片底部体积标签样式应已移除');
+    if (
+      !/\.card-foot::before \{[^}]*background:\s*linear-gradient\(90deg, transparent, var\(--panel\) 30px\)/.test(
+        bare,
+      )
+    )
+      throw new Error('浮动按钮下面应垫一小片面板色渐变，让被压住的尾行文字淡出');
+    if (!/\.card-foot \{[^}]*isolation:\s*isolate/.test(bare))
+      throw new Error('.card-foot 需 isolation:isolate 让 ::before 只垫在按钮后、不盖住卡片背景');
   });
   // v3.0.10：无图卡不再用主色徽记带锚定，两类卡共用同一条中性「来源 + 日期」元信息行
   t('视觉：卡片元信息行中性化（来源 + 日期，不再做整条主色徽记带）', () => {
@@ -9622,30 +9628,44 @@ const withEFP = (el, fn) => {
       throw new Error('失败汇总量化丢失');
   });
   // 触屏上卡片的两组操作按钮尺寸要一致，且实盒达到 44px，不再用视觉尺寸冒充命中区。
-  t('style.css：触屏卡片底部操作条与浮层按钮同为 44px', () => {
+  t('style.css：触屏卡片浮动操作 44px 实盒 + 18px 幽灵图标', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const block = css.match(/@media \(pointer: coarse\), \(max-width: 720px\) \{([\s\S]*?)\n\}/);
     if (!block) throw new Error('缺触屏命中区媒体段');
-    if (!/\.card-foot \.btn-copy[\s\S]{0,200}width:\s*44px;\s*height:\s*44px/.test(block[1])) {
-      throw new Error('文字卡底部操作条没有跟着抬到 44px');
-    }
-    // 命中盒保持 44×44，但视觉必须是无框幽灵图标（去掉分隔线 / 描边 / 间距），
-    // 否则两枚描边大方块在 2 栏窄卡上占比过半，手机观感笨重。
-    if (!/\.card-foot \{ border-top: 0; padding-top: 0; gap: 0; \}/.test(block[1]))
-      throw new Error('触屏卡片底部操作条应去掉分隔线与额外留白');
     if (
-      !/\.card-foot \.btn-copy,\s*\.card-foot \.btn-open \{\s*border: 0;\s*border-radius: var\(--radius-pill\);\s*background: transparent;/.test(
+      !/\.card-foot \.btn-copy,\s*\.card-foot \.btn-open,\s*\.row-actions \.btn-copy,\s*\.row-actions \.btn-open \{ width: 44px; height: 44px; \}/.test(
         block[1],
       )
     ) {
-      throw new Error('触屏卡片底部按钮应改为无描边幽灵图标（保留 44px 真盒子命中）');
+      throw new Error('触屏卡片 / 列表操作按钮实盒未抬到 44px');
     }
+    if (!/\.card-foot \{ right: 0; bottom: 0; gap: 0; \}/.test(block[1]))
+      throw new Error('触屏浮动操作应贴右下角、两枚紧邻（不留空白按钮间距）');
     if (
-      !/\.card-foot \.btn-copy\.copied \{ background: var\(--ok-bg\); color: var\(--ok-text\); \}/.test(
+      !/\.card-foot \.btn-copy \.ico,\s*\.card-foot \.btn-open \.ico \{ width: 18px; height: 18px; \}/.test(
         block[1],
       )
     )
-      throw new Error('幽灵复制按钮成功态仍需成功色反馈');
+      throw new Error('触屏幽灵图标应放大到 18px 保持可辨');
+    // 有图卡在触屏上改贴封面右上角：不压标题 / 署名，也不再为操作留底部空带
+    if (
+      !/\.card-has-media > \.card-body > \.card-foot \{\s*top: 0; right: 0; bottom: auto;/.test(
+        block[1],
+      )
+    )
+      throw new Error('触屏有图卡的浮动按钮应贴封面右上角');
+    if (
+      !/\.card-has-media > \.card-body > \.card-foot \.btn-copy,\s*\.card-has-media > \.card-body > \.card-foot \.btn-open \{ color: #fff; \}/.test(
+        block[1],
+      )
+    )
+      throw new Error('封面上的图标应为白色（配合暗角在深浅照片上都清晰）');
+    if (
+      !/\.card-has-media > \.card-body > \.card-foot::before \{[^}]*radial-gradient\([^)]*rgba\(0, 0, 0, \.42\)/.test(
+        block[1],
+      )
+    )
+      throw new Error('封面上的浮动按钮应垫一层浅暗角保证白图标可辨');
   });
   // 目录树层级：组头贴左，频道行缩进到组名起线（折叠键 18 + 间隙 4 = 22px）。
   // 层级只靠这条起线表达，所以组名左侧那条 3px 色块不能长回来，
@@ -12737,12 +12757,12 @@ const withEFP = (el, fn) => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const b = css.match(/@media \(max-width: 400px\) \{([\s\S]*?)\n\}/);
     if (!b) throw new Error('缺 ≤400px 的卡内密度块');
-    if (!/\.card-body \{ padding: var\(--sp-2\); \}/.test(b[1]))
+    if (!/\.card-body \{ padding: var\(--sp-2\) var\(--sp-2\) var\(--sp-2\); \}/.test(b[1]))
       throw new Error('≤400px 应把卡内边距收到 8px');
     if (!/\.card-title \{ line-height: 1\.35;/.test(b[1])) throw new Error('≤400px 应收紧标题行距');
-    // 摘要行数由 ≤720（6 行）与 ≤360（4 行）统一给；这里再写 clamp 2 会在固定卡高下空出下半截
+    // 摘要行数由 ≤720 统一给；这里再写 clamp 会在窄屏双栏下把文字截得更短
     if (/\.card-desc/.test(b[1]))
-      throw new Error('≤400px 不应再覆盖 .card-desc（摘要行数由 720 / 360 段统一给）');
+      throw new Error('≤400px 不应再覆盖 .card-desc（摘要行数由 720 段统一给）');
     if (/\.card-has-media \.card-desc/.test(b[1]))
       throw new Error('≤400px 不应再给带图卡摘要写 clamp（已在 ≤720 隐藏）');
     if (/grid-template-columns/.test(b[1]))
