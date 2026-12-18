@@ -159,6 +159,14 @@
   -webkit-box-orient: vertical;
 }
 
+.card-date {
+  font-size: var(--fs-2xs); color: var(--text-faint);
+  font-variant-numeric: tabular-nums; line-height: 1.4;
+  margin: 0 0 var(--sp-2);
+  white-space: nowrap;
+}
+.card-has-media .card-title { margin-bottom: 2px; }
+.card-has-media .card-desc { margin-bottom: 0; }
 .card-desc {
   font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.6;
   margin:0 0 var(--sp-3);
@@ -200,7 +208,7 @@
 
 .card-foot {
   margin-top:auto;
-  display: flex; gap:var(--sp-2); justify-content: flex-end;
+  display: flex; align-items: center; gap:var(--sp-2); justify-content: flex-end;
   padding-top:var(--sp-2);
   border-top: var(--divider-w) solid var(--border);
 }
@@ -253,8 +261,11 @@
   .card-title { font-size: var(--fs-md); margin-bottom:var(--sp-1); line-height: 1.4; height: calc(1.4em * 2); }
   .card-desc { font-size: var(--fs-sm); margin-bottom:var(--sp-2); line-height: 1.55; -webkit-line-clamp: 5; }
   .card-has-media .card-desc { -webkit-line-clamp: 2; }
+  .card-date { margin-bottom: var(--sp-1); }
   /* 来源徽记带跟随窄屏内边距，避免负边距溢出卡片 */
   .card-meta { margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3)) var(--sp-2); padding: var(--sp-2) var(--sp-3); }
+  /* 窄卡上「今天 / 昨天」前缀让位给来源名称，只留具体时间 */
+  .meta-date-day { display: none; }
   .card-media-actions { right: 8px; bottom: 8px; gap:var(--sp-2); }
 }
 
@@ -508,14 +519,24 @@
   max-width: 62%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* 无图卡的来源行只保留「圆点 + 来源 + 日期」：来源吃掉剩余宽度、日期固定右端，
+   不再用 62% 上限和日期互相挤压（窄卡上曾把来源截成 H...）。 */
+.card-meta .src-pill { flex: 0 1 auto; min-width: 0; max-width: none; }
 .meta-size {
   color: var(--text-muted);
   background: var(--accent-soft);
   border-radius: var(--radius-pill);
-  padding:2px var(--sp-2);
+  padding: 2px var(--sp-2);
   font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
 }
-.meta-date { margin-left:auto; color: var(--text-faint); flex: 0 0 auto; }
+.card-foot .meta-size { margin-right: auto; }
+.meta-date {
+  margin-left:auto; color: var(--text-faint); flex: 0 0 auto;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.meta-date-day { margin-right: .35em; }
 
 /* 未读圆点（v2.2.0）：与文章页 .art-dot 同一语义。已读只把圆点藏掉、卡面不变淡；
    圆点始终占位，来源行 / 角标不会因为已读与否左右跳。 */

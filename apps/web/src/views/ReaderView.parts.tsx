@@ -226,7 +226,7 @@ export function ArtItemInner({
                 }
               }
             >
-              <Icon n="circle" />
+              <Icon n="rotate-ccw" />
             </button>
           ) : null}
         </span>

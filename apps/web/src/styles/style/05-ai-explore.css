@@ -376,10 +376,13 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
    桌面与窄屏都显示（探索无频道抽屉，这个位置改放清会话）。 */
 .ai-new-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  flex: 0 0 auto; width: 34px; height: 34px; padding: 0;
+  gap: 6px;
+  flex: 0 0 auto; min-width: 34px; height: 34px; width: auto; padding: 0 var(--sp-3);
   border-radius: var(--radius-sm, 8px);
+  white-space: nowrap;
 }
 .ai-new-btn .ico { width: 1.15rem; height: 1.15rem; }
+.ai-new-btn span { font-size: var(--fs-sm); font-weight: 600; }
 
 .ai-pane { min-width: 0; }
 /* 子页里的一行说明（如日报页的那句「把…整理成一份中文简报」） */
@@ -464,16 +467,8 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
   font-size: var(--fs-lg); color: var(--text); padding: var(--sp-2) var(--sp-1);
 }
 .ex-landing-field input::placeholder { color: var(--text-faint); }
-/* 工具行：左「+」次级图标钮，右圆形发送实心强调。 */
-.ex-landing-bar { display: flex; align-items: center; justify-content: space-between; margin-top: var(--sp-2); }
-.ex-landing-plus {
-  appearance: none; cursor: pointer; flex: 0 0 auto;
-  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
-  background: transparent; color: var(--text-muted);
-  border: 1px solid var(--border); border-radius: 50%;
-}
-.ex-landing-plus:hover { color: var(--text); border-color: var(--text-faint); }
-.ex-landing-plus .ico { width: 1.1rem; height: 1.1rem; }
+/* 工具行：圆形发送实心强调贴右；空态没有会话可重开，不再放同义的「+」。 */
+.ex-landing-bar { display: flex; align-items: center; justify-content: flex-end; margin-top: var(--sp-2); }
 .ex-landing-send {
   appearance: none; cursor: pointer; flex: 0 0 auto;
   width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
@@ -612,20 +607,12 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
   font-size: var(--fs-md); color: var(--text); padding: var(--sp-1) 0;
 }
 .ex-compose-field input::placeholder { color: var(--text-faint); }
-/* 工具行：左圆形 + （新对话）、右圆形发送，风格与空态一致。 */
-.ex-compose-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
-.ex-compose-plus, .ex-compose-send {
-  appearance: none; cursor: pointer; flex: 0 0 auto;
-  display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
-}
-.ex-compose-plus {
-  width: 28px; height: 28px; background: transparent; color: var(--text-muted);
-  border: 1px solid var(--border);
-}
-.ex-compose-plus:hover { color: var(--text); border-color: var(--text-faint); }
-.ex-compose-plus .ico { width: 1rem; height: 1rem; }
+/* 工具行：右圆形发送，风格与空态一致；新对话只保留顶栏一个入口。 */
+.ex-compose-bar { display: flex; align-items: center; justify-content: flex-end; margin-top: 2px; }
 .ex-compose-send {
-  width: 32px; height: 32px; background: var(--accent); color: var(--panel); border: 0;
+  appearance: none; cursor: pointer; flex: 0 0 auto;
+  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--accent); color: var(--panel); border: 0;
 }
 .ex-compose-send[disabled] { opacity: .4; cursor: not-allowed; }
 .ex-compose-send:not([disabled]):active { transform: scale(.94); }
@@ -655,14 +642,11 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
     min-height: 240px; max-height: none;
   }
   .ex-landing { padding-top: var(--sp-7); }
-  /* 窄屏领域标签横向滑动保持单行，不把大输入框挤下去 */
-  .ex-domains { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto;
-    width: calc(100% + var(--sp-4) * 2); margin-left: calc(var(--sp-4) * -1);
-    padding: 0 var(--sp-4) var(--sp-1); scrollbar-width: none; }
-  .ex-domains::-webkit-scrollbar { display: none; }
+  /* 窄屏领域标签换行居中：横向滚动会把右侧「财经 / 深度长文」裁成半截，
+     用户看不出还能滑；两行完整露出，所有话题都可达。 */
+  .ex-domains { width: 100%; padding: 0 0 var(--sp-1); }
   .ex-landing-send { width: 44px; height: 44px; }
   .ex-compose-send { width: 44px; height: 44px; }
-  .ex-compose-plus { width: 36px; height: 36px; }
   .ex-shell { flex: 0 0 auto; min-height: 200px; max-height: 70vh; }
   .ex-thread { padding: var(--sp-3) var(--sp-2) var(--sp-4); }
   /* 窄屏气泡里「读文章」收成纯图标，把宽度让给来源/日期

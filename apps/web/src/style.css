@@ -1189,6 +1189,14 @@ textarea:disabled {
   -webkit-box-orient: vertical;
 }
 
+.card-date {
+  font-size: var(--fs-2xs); color: var(--text-faint);
+  font-variant-numeric: tabular-nums; line-height: 1.4;
+  margin: 0 0 var(--sp-2);
+  white-space: nowrap;
+}
+.card-has-media .card-title { margin-bottom: 2px; }
+.card-has-media .card-desc { margin-bottom: 0; }
 .card-desc {
   font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.6;
   margin:0 0 var(--sp-3);
@@ -1230,7 +1238,7 @@ textarea:disabled {
 
 .card-foot {
   margin-top:auto;
-  display: flex; gap:var(--sp-2); justify-content: flex-end;
+  display: flex; align-items: center; gap:var(--sp-2); justify-content: flex-end;
   padding-top:var(--sp-2);
   border-top: var(--divider-w) solid var(--border);
 }
@@ -1283,8 +1291,11 @@ textarea:disabled {
   .card-title { font-size: var(--fs-md); margin-bottom:var(--sp-1); line-height: 1.4; height: calc(1.4em * 2); }
   .card-desc { font-size: var(--fs-sm); margin-bottom:var(--sp-2); line-height: 1.55; -webkit-line-clamp: 5; }
   .card-has-media .card-desc { -webkit-line-clamp: 2; }
+  .card-date { margin-bottom: var(--sp-1); }
   /* 来源徽记带跟随窄屏内边距，避免负边距溢出卡片 */
   .card-meta { margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3)) var(--sp-2); padding: var(--sp-2) var(--sp-3); }
+  /* 窄卡上「今天 / 昨天」前缀让位给来源名称，只留具体时间 */
+  .meta-date-day { display: none; }
   .card-media-actions { right: 8px; bottom: 8px; gap:var(--sp-2); }
 }
 
@@ -1538,14 +1549,24 @@ textarea:disabled {
   max-width: 62%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* 无图卡的来源行只保留「圆点 + 来源 + 日期」：来源吃掉剩余宽度、日期固定右端，
+   不再用 62% 上限和日期互相挤压（窄卡上曾把来源截成 H...）。 */
+.card-meta .src-pill { flex: 0 1 auto; min-width: 0; max-width: none; }
 .meta-size {
   color: var(--text-muted);
   background: var(--accent-soft);
   border-radius: var(--radius-pill);
-  padding:2px var(--sp-2);
+  padding: 2px var(--sp-2);
   font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
 }
-.meta-date { margin-left:auto; color: var(--text-faint); flex: 0 0 auto; }
+.card-foot .meta-size { margin-right: auto; }
+.meta-date {
+  margin-left:auto; color: var(--text-faint); flex: 0 0 auto;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.meta-date-day { margin-right: .35em; }
 
 /* 未读圆点（v2.2.0）：与文章页 .art-dot 同一语义。已读只把圆点藏掉、卡面不变淡；
    圆点始终占位，来源行 / 角标不会因为已读与否左右跳。 */
@@ -2033,7 +2054,8 @@ textarea:disabled {
 .pane-scroll {
   flex: 1; min-height: 0;
   overflow-y: auto;
-  padding-bottom:var(--sp-1);
+  /* 底部留出一档呼吸：滚到尽头时最后一行不会贴着页脚被半裁 */
+  padding-bottom: var(--sp-5);
 }
 
 /* ---------- 可折叠分组（设置页用） ----------
@@ -2225,8 +2247,9 @@ textarea:disabled {
   gap:var(--sp-3);
   padding:var(--sp-4) var(--sp-6) var(--sp-5);
   border-top: 1px solid var(--border);
-  /* 浅一档底色把「动作栏」和可滚动正文分开；不加阴影/模糊，避免长面板里的重绘开销 */
+  /* 浅一档底色 + 一层极浅上投影：明确「正文在下面继续滚动」的边界，但不做模糊重绘 */
   background: var(--panel-2);
+  box-shadow: 0 -6px 12px -10px rgba(0, 0, 0, .18);
   flex: 0 0 auto;
 }
 .pane-foot-btns { display: flex; gap:var(--sp-2); align-items: center; flex-wrap: wrap; justify-content: flex-end; }
@@ -3126,10 +3149,13 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
    桌面与窄屏都显示（探索无频道抽屉，这个位置改放清会话）。 */
 .ai-new-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  flex: 0 0 auto; width: 34px; height: 34px; padding: 0;
+  gap: 6px;
+  flex: 0 0 auto; min-width: 34px; height: 34px; width: auto; padding: 0 var(--sp-3);
   border-radius: var(--radius-sm, 8px);
+  white-space: nowrap;
 }
 .ai-new-btn .ico { width: 1.15rem; height: 1.15rem; }
+.ai-new-btn span { font-size: var(--fs-sm); font-weight: 600; }
 
 .ai-pane { min-width: 0; }
 /* 子页里的一行说明（如日报页的那句「把…整理成一份中文简报」） */
@@ -3214,16 +3240,8 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
   font-size: var(--fs-lg); color: var(--text); padding: var(--sp-2) var(--sp-1);
 }
 .ex-landing-field input::placeholder { color: var(--text-faint); }
-/* 工具行：左「+」次级图标钮，右圆形发送实心强调。 */
-.ex-landing-bar { display: flex; align-items: center; justify-content: space-between; margin-top: var(--sp-2); }
-.ex-landing-plus {
-  appearance: none; cursor: pointer; flex: 0 0 auto;
-  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
-  background: transparent; color: var(--text-muted);
-  border: 1px solid var(--border); border-radius: 50%;
-}
-.ex-landing-plus:hover { color: var(--text); border-color: var(--text-faint); }
-.ex-landing-plus .ico { width: 1.1rem; height: 1.1rem; }
+/* 工具行：圆形发送实心强调贴右；空态没有会话可重开，不再放同义的「+」。 */
+.ex-landing-bar { display: flex; align-items: center; justify-content: flex-end; margin-top: var(--sp-2); }
 .ex-landing-send {
   appearance: none; cursor: pointer; flex: 0 0 auto;
   width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
@@ -3362,20 +3380,12 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
   font-size: var(--fs-md); color: var(--text); padding: var(--sp-1) 0;
 }
 .ex-compose-field input::placeholder { color: var(--text-faint); }
-/* 工具行：左圆形 + （新对话）、右圆形发送，风格与空态一致。 */
-.ex-compose-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
-.ex-compose-plus, .ex-compose-send {
-  appearance: none; cursor: pointer; flex: 0 0 auto;
-  display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
-}
-.ex-compose-plus {
-  width: 28px; height: 28px; background: transparent; color: var(--text-muted);
-  border: 1px solid var(--border);
-}
-.ex-compose-plus:hover { color: var(--text); border-color: var(--text-faint); }
-.ex-compose-plus .ico { width: 1rem; height: 1rem; }
+/* 工具行：右圆形发送，风格与空态一致；新对话只保留顶栏一个入口。 */
+.ex-compose-bar { display: flex; align-items: center; justify-content: flex-end; margin-top: 2px; }
 .ex-compose-send {
-  width: 32px; height: 32px; background: var(--accent); color: var(--panel); border: 0;
+  appearance: none; cursor: pointer; flex: 0 0 auto;
+  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--accent); color: var(--panel); border: 0;
 }
 .ex-compose-send[disabled] { opacity: .4; cursor: not-allowed; }
 .ex-compose-send:not([disabled]):active { transform: scale(.94); }
@@ -3405,14 +3415,11 @@ body.is-dragging-feeds .feed-row .drag-handle { opacity: 1; }
     min-height: 240px; max-height: none;
   }
   .ex-landing { padding-top: var(--sp-7); }
-  /* 窄屏领域标签横向滑动保持单行，不把大输入框挤下去 */
-  .ex-domains { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto;
-    width: calc(100% + var(--sp-4) * 2); margin-left: calc(var(--sp-4) * -1);
-    padding: 0 var(--sp-4) var(--sp-1); scrollbar-width: none; }
-  .ex-domains::-webkit-scrollbar { display: none; }
+  /* 窄屏领域标签换行居中：横向滚动会把右侧「财经 / 深度长文」裁成半截，
+     用户看不出还能滑；两行完整露出，所有话题都可达。 */
+  .ex-domains { width: 100%; padding: 0 0 var(--sp-1); }
   .ex-landing-send { width: 44px; height: 44px; }
   .ex-compose-send { width: 44px; height: 44px; }
-  .ex-compose-plus { width: 36px; height: 36px; }
   .ex-shell { flex: 0 0 auto; min-height: 200px; max-height: 70vh; }
   .ex-thread { padding: var(--sp-3) var(--sp-2) var(--sp-4); }
   /* 窄屏气泡里「读文章」收成纯图标，把宽度让给来源/日期
@@ -4394,6 +4401,9 @@ body.is-scrolling .card-media-actions { transition: none; }
   margin-top: 0;
   flex-wrap: nowrap;
 }
+/* 紧凑单行里动作横排：已读行多一枚「标为未读」，竖排会把 30px 按钮叠成 60px 高、
+   把整行从约 48px 撑到约 62px。横排后未读 / 已读行保持同一高度。 */
+.art-item.is-line .art-acts { flex-direction: row; gap: 2px; }
 /* 同一行里来源最多占 120px，剩下的宽度留给标题；窄屏也不放开 */
 .art-item.is-line .art-meta .src-pill { max-width: 120px; }
 
@@ -6202,6 +6212,10 @@ body { overflow: hidden; }
    多出来的那 16px 会让卡片页的栏比文章页高出一截，两页同构就只剩选择器同构。 */
 
 @media (min-width: 721px) {
+  /* 桌面页标题提一档：与下方文章 / 卡片标题（15px）拉开，先认出「当前在哪个页面」。
+     只提升标题本身，工具栏控件仍守 --rd-head-fs / --fs-lg，不连带变大。 */
+  .reader-head h2,
+  .ai-head h2.page-title { font-size: var(--fs-xl); font-weight: 700; }
   /* ---------- 卡片页：下拉即标题 ----------
    * 上一版桌面这里是「标题『全部频道』+ 右侧下拉『全部频道（46）』」—— 同一句话写两遍，
    * 而且只有下拉可点，标题是不可点的死文本。现在标题位置交给下拉本身：它显示当前频道
@@ -6217,7 +6231,7 @@ body { overflow: hidden; }
     padding: 0 var(--sp-1) 0 0;
     border: 1px solid transparent;
     background: none;
-    font-size: var(--fs-lg); font-weight: 500; color: var(--text);
+    font-size: var(--fs-xl); font-weight: 700; color: var(--text);
   }
   .cards-head > #feedDD .dd-trigger:hover {
     background: var(--hover); border-color: var(--border);

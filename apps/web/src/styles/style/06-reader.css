@@ -728,6 +728,9 @@ body.is-scrolling .card-media-actions { transition: none; }
   margin-top: 0;
   flex-wrap: nowrap;
 }
+/* 紧凑单行里动作横排：已读行多一枚「标为未读」，竖排会把 30px 按钮叠成 60px 高、
+   把整行从约 48px 撑到约 62px。横排后未读 / 已读行保持同一高度。 */
+.art-item.is-line .art-acts { flex-direction: row; gap: 2px; }
 /* 同一行里来源最多占 120px，剩下的宽度留给标题；窄屏也不放开 */
 .art-item.is-line .art-meta .src-pill { max-width: 120px; }
 

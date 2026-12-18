@@ -38,7 +38,8 @@ interface ExploreTurn {
 
 interface ExplorePaneProps {
   hidden?: boolean;
-  onNewSession?: () => void;
+  /** 对话是否为空：为空时顶栏不显示「新对话」，避免着陆页出现两个同义入口。 */
+  onChattingChange?: (chatting: boolean) => void;
   /** 透传给 <section> 的 tabpanel 属性（id / role / aria-labelledby）。 */
   panelProps?: HTMLAttributes<HTMLElement>;
 }
@@ -287,9 +288,10 @@ function AiBubble({
   );
 }
 
-export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePaneProps) {
+export function ExplorePane({ hidden, onChattingChange, panelProps }: ExplorePaneProps) {
   const s = S();
   const [turns, setTurns] = useState<ExploreTurn[]>([]);
+  const hasTurns = turns.length > 0;
   const [draft, setDraft] = useState('');
   const aliveRef = useRef(true);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -319,12 +321,10 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
     }
   };
 
-  /* 「+」= 开始新一轮对话：与顶栏那枚按钮同一语义（重挂载整个面板、清空内存历史），
-   * 不是只把草稿清掉 —— 两个入口长得一样，行为也得一样。 */
-  const startNew = () => {
-    if (typeof onNewSession === 'function') onNewSession();
-    else setDraft('');
-  };
+  /* 有对话后顶栏才出现「新对话」；回到空态着陆页时收起来，避免和输入区入口重复。 */
+  useEffect(() => {
+    if (typeof onChattingChange === 'function') onChattingChange(hasTurns);
+  }, [hasTurns, onChattingChange]);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -428,8 +428,6 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
     void ask(turn.question, prefix);
   };
 
-  const hasTurns = turns.length > 0;
-
   /* 空态 = 着陆页（居中大标题 + 领域标签 + 大输入框 + 纵向预设问题），
      对齐参考设计的层次；任一入口提问后立刻切到下面的 IM 对话流。
      对话态保持既有实现不动——滚动目标、ID、四态、引用卡全部原样。 */
@@ -477,15 +475,6 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
               />
             </div>
             <div className="ex-landing-bar">
-              <button
-                className="ex-landing-plus"
-                type="button"
-                aria-label="开始新一轮对话"
-                title="开始新一轮对话"
-                onClick={startNew}
-              >
-                <Icon n="plus" />
-              </button>
               <button
                 className="ex-landing-send"
                 type="submit"
@@ -569,15 +558,6 @@ export function ExplorePane({ hidden, onNewSession, panelProps }: ExplorePanePro
             />
           </div>
           <div className="ex-compose-bar">
-            <button
-              className="ex-compose-plus"
-              type="button"
-              aria-label="开始新一轮对话"
-              title="开始新一轮对话"
-              onClick={startNew}
-            >
-              <Icon n="plus" />
-            </button>
             <button
               className="ex-compose-send"
               type="submit"

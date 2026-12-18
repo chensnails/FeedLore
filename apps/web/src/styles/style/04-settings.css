@@ -331,7 +331,8 @@
 .pane-scroll {
   flex: 1; min-height: 0;
   overflow-y: auto;
-  padding-bottom:var(--sp-1);
+  /* 底部留出一档呼吸：滚到尽头时最后一行不会贴着页脚被半裁 */
+  padding-bottom: var(--sp-5);
 }
 
 /* ---------- 可折叠分组（设置页用） ----------
@@ -523,8 +524,9 @@
   gap:var(--sp-3);
   padding:var(--sp-4) var(--sp-6) var(--sp-5);
   border-top: 1px solid var(--border);
-  /* 浅一档底色把「动作栏」和可滚动正文分开；不加阴影/模糊，避免长面板里的重绘开销 */
+  /* 浅一档底色 + 一层极浅上投影：明确「正文在下面继续滚动」的边界，但不做模糊重绘 */
   background: var(--panel-2);
+  box-shadow: 0 -6px 12px -10px rgba(0, 0, 0, .18);
   flex: 0 0 auto;
 }
 .pane-foot-btns { display: flex; gap:var(--sp-2); align-items: center; flex-wrap: wrap; justify-content: flex-end; }

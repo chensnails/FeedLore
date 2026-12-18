@@ -330,6 +330,10 @@ body { overflow: hidden; }
    多出来的那 16px 会让卡片页的栏比文章页高出一截，两页同构就只剩选择器同构。 */
 
 @media (min-width: 721px) {
+  /* 桌面页标题提一档：与下方文章 / 卡片标题（15px）拉开，先认出「当前在哪个页面」。
+     只提升标题本身，工具栏控件仍守 --rd-head-fs / --fs-lg，不连带变大。 */
+  .reader-head h2,
+  .ai-head h2.page-title { font-size: var(--fs-xl); font-weight: 700; }
   /* ---------- 卡片页：下拉即标题 ----------
    * 上一版桌面这里是「标题『全部频道』+ 右侧下拉『全部频道（46）』」—— 同一句话写两遍，
    * 而且只有下拉可点，标题是不可点的死文本。现在标题位置交给下拉本身：它显示当前频道
@@ -345,7 +349,7 @@ body { overflow: hidden; }
     padding: 0 var(--sp-1) 0 0;
     border: 1px solid transparent;
     background: none;
-    font-size: var(--fs-lg); font-weight: 500; color: var(--text);
+    font-size: var(--fs-xl); font-weight: 700; color: var(--text);
   }
   .cards-head > #feedDD .dd-trigger:hover {
     background: var(--hover); border-color: var(--border);

@@ -10,13 +10,19 @@
   .btn, .icon-btn, .btn-primary, .btn-ghost, .btn-copy, .btn-open,
   .btn-fav, .btn-jump, .viewnav-btn, .mobile-tabbar .viewnav-btn,
   .art-item, .art-row, .card, .row-item, .modal, .toast, .new-pill, .reader-head,
-  .mobile-tabbar .viewnav, .scroll-top {
+  .card-media img, .mobile-tabbar .viewnav, .scroll-top {
     transition: none !important;
     animation: none !important;
   }
   .btn:active, .icon-btn:active, .btn-primary:active,
   .btn-copy:active, .btn-open:active { transform: none !important; }
   .grid > .card, .grid > .row-item { animation: none !important; }
+  /* 悬停终态也是位移 / 缩放：只关过渡仍会瞬时跳一下，这里直接把终态复位 */
+  .card:hover, .card:hover .card-media img,
+  .ex-domain:active, .ex-landing-send:not([disabled]):active,
+  .ex-compose-send:not([disabled]):active, .ex-suggest-btn:active, .ex-ref-go:active {
+    transform: none !important;
+  }
 }
 
 /* ---------------------------------------------------------------------------

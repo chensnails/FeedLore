@@ -3,7 +3,7 @@
  * 类名 / ID / data 属性与旧 DOM 一致，样式零改动。 */
 
 import type { Digest } from '@feedlore/contract';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTopbarHeight } from '../shell/useTopbarHeight.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { OverflowMenu } from '../ui/OverflowMenu.tsx';
@@ -47,6 +47,8 @@ export function AiView() {
 
   // 合并后第一行（标题 + ⋮）即吸顶条，由其写入 --topbar-h
   const headRef = useRef<HTMLDivElement | null>(null);
+  // 只在探索已有对话时显示顶栏「新对话」；空态着陆页不重复放同义入口
+  const [chatting, setChatting] = useState(false);
   useTopbarHeight(headRef);
 
   /* 日报生成已改异步：提交任务 → 轮询。请求从「挂 3 分钟」变成毫秒级。 */
@@ -100,16 +102,17 @@ export function AiView() {
     <>
       {/* 顶栏与文章/卡片页同构：左端新对话，中间标题，右侧簇（视图导航 + ⋮）。 */}
       <div className="ai-head page-head view-toolbar" ref={headRef}>
-        {pane === 'ask' ? (
+        {pane === 'ask' && chatting ? (
           <button
             className="btn btn-ghost btn-sm ai-new-btn vt-channel"
             id="exploreNewBtn"
             type="button"
-            aria-label="开始新一轮对话"
-            title="开始新一轮对话（清空当前会话）"
+            aria-label="新对话"
+            title="新对话（清空当前会话）"
             onClick={newSession}
           >
             <Icon n="#i-plus" />
+            <span>新对话</span>
           </button>
         ) : null}
         <div className="ai-head-text">
@@ -161,7 +164,7 @@ export function AiView() {
         <ExplorePane
           key={sessionKey}
           hidden={pane !== 'ask'}
-          onNewSession={newSession}
+          onChattingChange={setChatting}
           panelProps={{
             id: 'exploreAskPanel',
             role: 'tabpanel',

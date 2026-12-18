@@ -6745,7 +6745,10 @@ const withEFP = (el, fn) => {
       throw new Error('领域快捷标签不足 5 个：' + QA('.ex-domain').length);
     if (!Q('.ex-landing-compose') || !Q('#exploreInput') || !Q('#exploreCompose'))
       throw new Error('大输入框缺 ID/结构');
-    if (!Q('.ex-landing-send') || !Q('.ex-landing-plus')) throw new Error('缺圆形发送/加号按钮');
+    if (!Q('.ex-landing-send')) throw new Error('缺圆形发送按钮');
+    if (Q('.ex-landing-plus') || Q('.ex-compose-plus'))
+      throw new Error('输入区不再放同义「+」，新对话只保留顶栏入口');
+    if (Q('#exploreNewBtn')) throw new Error('空态着陆页不应显示顶栏「新对话」');
     if (QA('.ex-landing-suggest .ex-suggest-btn').length !== 4)
       throw new Error('预设问题不是 4 条');
     // 对话态的 IM 面板此时不该出现在 DOM
@@ -7035,8 +7038,9 @@ const withEFP = (el, fn) => {
   if (hasNewBtn) Q('#exploreNewBtn').click(); // 点新对话：历史清空回空态
   await sleep(60);
   const afterReset = { suggest: !!Q('.ex-suggest-btn'), answer: !!Q('.ex-answer') };
-  t('探索移动端协调：顶栏有「新对话」按钮，点击重置会话', () => {
+  t('探索移动端协调：有对话时顶栏有「新对话」按钮，点击重置会话', () => {
     if (!hasNewBtn) throw new Error('缺新对话按钮');
+    if (Q('#exploreNewBtn')) throw new Error('回到空态后顶栏「新对话」应收起');
     if (!afterReset.suggest || afterReset.answer)
       throw new Error('新对话未清空历史回空态：' + JSON.stringify(afterReset));
   });
@@ -7054,13 +7058,19 @@ const withEFP = (el, fn) => {
     }
   });
 
-  // 对话输入栏的「+」和顶栏「+」长得一样，行为也得一样：开新一轮对话，不只是清草稿
-  if (!Q('.ex-compose-plus')) throw new Error('对话态缺输入栏「+」');
-  Q('.ex-compose-plus').click();
+  // 对话态只保留顶栏「新对话」一个入口：点它开新一轮对话，回到空态后按钮收起
+  if (Q('.ex-compose-plus') || Q('.ex-landing-plus'))
+    throw new Error('输入区不应再有同义「+」按钮');
+  const newBtnChat = Q('#exploreNewBtn');
+  if (!newBtnChat) throw new Error('对话态缺顶栏「新对话」按钮');
+  if (newBtnChat.textContent.indexOf('新对话') < 0)
+    throw new Error('顶栏按钮未显示「新对话」文案: ' + newBtnChat.textContent);
+  newBtnChat.click();
   await sleep(60);
-  t('探索输入栏「+」：与顶栏一致，开始新一轮对话并清空会话', () => {
-    if (Q('.ex-row-me') || Q('.ex-answer')) throw new Error('输入栏「+」只清了草稿，会话没重置');
+  t('探索顶栏「新对话」：清空会话回空态，且空态隐藏按钮', () => {
+    if (Q('.ex-row-me') || Q('.ex-answer')) throw new Error('新对话只清了草稿，会话没重置');
     if (!Q('.ex-suggest-btn')) throw new Error('未回到着陆页');
+    if (Q('#exploreNewBtn')) throw new Error('空态着陆页顶栏不应显示「新对话」');
   });
 
   // 生成失败
@@ -7515,8 +7525,9 @@ const withEFP = (el, fn) => {
     // v1.6.0：卡面标签移除 —— .mini-tag 只应出现在文章正文 .art-tags 内
     if (c1.querySelector('.mini-tag') || c1.querySelector('.card-tags'))
       throw new Error('卡面不应再有标签');
-    if (c1.querySelector('.badge-idx').textContent !== '2026-10-15')
-      throw new Error('日期: ' + c1.querySelector('.badge-idx').textContent);
+    if (c1.querySelector('.badge-idx')) throw new Error('日期角标应移出封面图');
+    if (c1.querySelector('.card-date').textContent !== '2026-10-15')
+      throw new Error('日期: ' + c1.querySelector('.card-date').textContent);
     if (!c1.querySelector('.card-media-actions a.btn-open[href]'))
       throw new Error('有原文地址应有打开按钮');
   });

@@ -119,6 +119,10 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const showMedia = hasImg && !imgFailed && !isImgFailed(e.image);
   const fmtDate = s.fmtDate || ((d: unknown) => (d ? String(d) : ''));
+  const fmtFull = s.fmtFull || ((d: unknown) => (d ? String(d) : ''));
+  const dateLabel = fmtDate(e.date);
+  const dateTokens = dateLabel.split(' ');
+  const dateRelative = dateTokens[0] === '今天' || dateTokens[0] === '昨天';
   const unread = !e.isRead;
   const dot = <span className={'card-dot' + (unread ? '' : ' is-read')} aria-hidden="true" />;
 
@@ -145,7 +149,6 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
         </span>
       ) : null}
       {e.size ? <span className="badge-size">{e.size}</span> : null}
-      {e.date ? <span className="badge-idx">{fmtDate(e.date)}</span> : null}
       {hasActions ? (
         <div className="card-media-actions">
           {copyBtn}
@@ -163,10 +166,20 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
           {srcName}
         </span>
       ) : null}
-      {e.size ? <span className="meta-size">{e.size}</span> : null}
-      <span className="meta-date">{fmtDate(e.date)}</span>
+      <span className="meta-date" title={fmtFull(e.date)}>
+        {dateRelative ? (
+          <>
+            <span className="meta-date-day">{dateTokens[0]}</span>
+            <span>{dateTokens.slice(1).join(' ')}</span>
+          </>
+        ) : (
+          dateLabel
+        )}
+      </span>
     </div>
   );
+
+  const footActions = !showMedia && (hasActions || !!e.size);
 
   return (
     <article
@@ -187,17 +200,34 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
             <HighlightText text={e.name} query={query} />
           </button>
         </h3>
+        {showMedia && e.date ? (
+          <div className="card-date" title={fmtFull(e.date)}>
+            {dateRelative ? (
+              <>
+                <span className="meta-date-day">{dateTokens[0]}</span>
+                <span>{dateTokens.slice(1).join(' ')}</span>
+              </>
+            ) : (
+              dateLabel
+            )}
+          </div>
+        ) : null}
         {e.desc ? (
           <p className="card-desc">
             <HighlightText text={e.desc} query={query} />
           </p>
         ) : null}
-        {showMedia || !hasActions ? null : (
+        {footActions ? (
           <div className="card-foot">
-            {copyBtn}
-            {openBtn}
+            {e.size ? <span className="meta-size">{e.size}</span> : null}
+            {hasActions ? (
+              <>
+                {copyBtn}
+                {openBtn}
+              </>
+            ) : null}
           </div>
-        )}
+        ) : null}
       </div>
     </article>
   );
