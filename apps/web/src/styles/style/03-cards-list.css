@@ -531,7 +531,20 @@
   line-height: 1.5;
   white-space: nowrap;
 }
-.card-foot .meta-size { margin-right: auto; }
+/* 底部操作栏左侧的体积只是说明文字，不能沿用元信息胶囊的底色和圆角——
+   放在 32px 图标按钮旁边会被当成第三个可点按钮。这里降为淡色小字，对齐按钮中线。 */
+.card-foot .meta-size {
+  margin-right: auto;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  color: var(--text-faint);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+}
 .meta-date {
   margin-left:auto; color: var(--text-faint); flex: 0 0 auto;
   white-space: nowrap; font-variant-numeric: tabular-nums;

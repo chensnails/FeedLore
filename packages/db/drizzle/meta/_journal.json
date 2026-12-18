@@ -155,6 +155,13 @@
       "when": 1795516800000,
       "tag": "0021_search_trgm_expr",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797564093669,
+      "tag": "0022_entry_image_idx",
+      "breakpoints": true
     }
   ]
 }

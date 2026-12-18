@@ -55,6 +55,7 @@ import {
 import { log } from '../lib/logger';
 import { assertPublicHost, safeFetch } from '../lib/net';
 import { sourceSnapshot } from '../lib/settings';
+import { refreshExpiredTelegramImage } from '../lib/telegramImage';
 import { type AppEnv, requireAuth } from '../middleware/auth';
 
 /* ============================================================================
@@ -221,6 +222,27 @@ async function fetchUpstream(
   return { buf, type, origSize: buf.length };
 }
 
+/**
+ * 回源取图，带一层 Telegram 过期地址自愈：telesco.pe 的签名地址一两天后就 404，
+ * 此时按旧地址反查条目、抓单帖预览页换新地址再试一次（见 lib/telegramImage.ts）。
+ * 其它 404/410 原样抛出，不改变「上游错误透传」的语义。
+ */
+async function fetchUpstreamWithRefresh(
+  db: Db | null,
+  url: string,
+  signal: AbortSignal,
+): Promise<{ buf: Buffer; type: string; origSize: number }> {
+  try {
+    return await fetchUpstream(url, signal);
+  } catch (e) {
+    const st = Number((e as UpstreamError)?.status);
+    if (!db || (st !== 404 && st !== 410)) throw e;
+    const fresh = await refreshExpiredTelegramImage(db, url);
+    if (!fresh || fresh === url) throw e;
+    return fetchUpstream(fresh, signal);
+  }
+}
+
 /** 回源 → 压缩 → 写 L2/L1。失败抛带 status 的错误，调用方决定怎么回。
  *  `width` 是前端指定的变体宽度（0 = 默认长边），压缩上限取它与站点设置里较小者。 */
 async function fetchAndCache(
@@ -232,7 +254,7 @@ async function fetchAndCache(
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), UPSTREAM_TIMEOUT_MS);
   try {
-    const { buf: raw, type, origSize } = await fetchUpstream(url, ctl.signal);
+    const { buf: raw, type, origSize } = await fetchUpstreamWithRefresh(db, url, ctl.signal);
 
     const snap = sourceSnapshot();
     const cap = Math.max(Number(snap?.imgMaxDim) || 0, 0);
@@ -490,7 +512,7 @@ export function imgRoutes(db: Db | null, auth: AuthInstance | null) {
           const ctl = new AbortController();
           const timer = setTimeout(() => ctl.abort(), UPSTREAM_TIMEOUT_MS);
           try {
-            const got = await fetchUpstream(url, ctl.signal);
+            const got = await fetchUpstreamWithRefresh(db, url, ctl.signal);
             negativeCacheDelete(negKey);
             return rawResponse(got.buf, got.type, url, dl === '1');
           } catch (e) {
