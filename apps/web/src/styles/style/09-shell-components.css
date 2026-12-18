@@ -324,7 +324,9 @@ body { overflow: hidden; }
    把百分比给里面的 h2，包含块宽度本身就由内容决定，算出来是「40% 的 40%」——
    标题直接被压成「全…」两个字。 */
 .cards-head > .page-title { max-width: 40%; }
-.reader-head-text { flex: 0 1 auto; min-width: 0; max-width: 40%; }
+/* flex 0 0 auto：标题不再和搜索框一起按比例收缩（17px 粗体 4 个汉字需要约 68px，
+   之前被压到 60px 显示成「全部…」）；超长频道名仍由 max-width 40% + 省略号收口。 */
+.reader-head-text { flex: 0 0 auto; min-width: 0; max-width: 40%; }
 .reader-head-text .page-title { max-width: 100%; }
 /* 卡片页头部不再额外加 16px 顶部内距：工具栏高度由 --head-h(52) 统一给（36 控件 + 上下各 8）。
    多出来的那 16px 会让卡片页的栏比文章页高出一截，两页同构就只剩选择器同构。 */
