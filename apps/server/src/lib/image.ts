@@ -28,8 +28,11 @@ const WEBP_QUALITY =
 /**
  * 只重编码常见栅格图。
  * svg 是矢量（重编码反而失真且丢缩放能力）、ico 是图标、其余（webp 之外的新格式）不动。
+ * webp 默认也不动（上游给的 webp 直接存即可）；只有从大档位派生小档位时才用
+ * `allowWebp` 对自己的 webp 产物再编码。
  */
 const RASTER = /^image\/(jpeg|jpg|png|gif|avif|bmp|tiff)$/i;
+const WEBP = /^image\/webp$/i;
 
 /**
  * 图片 URL 归一化（缓存键的输入）。
@@ -132,6 +135,8 @@ export interface CompressResult {
 export interface CompressOptions {
   maxDim?: number;
   quality?: number;
+  /** 允许已是 webp 的输入再编码：仅用于从已缓存的大档位派生小档位（见 routes/img.ts）。 */
+  allowWebp?: boolean;
 }
 
 /**
@@ -151,7 +156,8 @@ export async function compressImage(
   opts: CompressOptions = {},
 ): Promise<CompressResult | null> {
   if (!Buffer.isBuffer(buf) || buf.length === 0) return null;
-  if (!RASTER.test(String(contentType ?? ''))) return null;
+  const type = String(contentType ?? '');
+  if (!RASTER.test(type) && !(opts.allowWebp && WEBP.test(type))) return null;
 
   const maxDim = Number(opts.maxDim) > 0 ? Number(opts.maxDim) : MAX_DIM;
   const quality = Number(opts.quality) > 0 ? Number(opts.quality) : WEBP_QUALITY;

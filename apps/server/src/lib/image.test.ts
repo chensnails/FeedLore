@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import sharp from 'sharp';
 import {
   compressFingerprint,
+  compressImage,
   effectiveImageDim,
   imageCacheKey,
   imageFileName,
@@ -95,4 +97,26 @@ test('imageFileName: 取 URL 末段并清洗，缺扩展名按 Content-Type 补'
   assert.equal(imageFileName('bad url', 'image/gif'), 'bad_url.gif');
   // 引号 / 控制字符不能进 Content-Disposition
   assert.ok(!/["';\r\n]/.test(imageFileName('https://e.com/a"b\'c.png', 'image/png')));
+});
+
+test('compressImage: webp 源默认不重编码（显式 allowWebp 才允许降采样派生档位）', async () => {
+  // 造一张 640x360 的噪声 webp：噪声在 320 档仍显著小于 640 档，压缩结果稳定
+  const raw = Buffer.alloc(640 * 360 * 3);
+  for (let i = 0; i < raw.length; i += 1) raw[i] = (i * 31 + (i >> 5) * 17) & 0xff;
+  const big = await sharp(raw, { raw: { width: 640, height: 360, channels: 3 } })
+    .webp({ quality: 85 })
+    .toBuffer();
+
+  // 默认：上游给的 webp 原样存，不重编码
+  assert.equal(await compressImage(big, 'image/webp', { maxDim: 320, quality: 85 }), null);
+  // 派生档位：放行 webp 源，缩到 320
+  const small = await compressImage(big, 'image/webp', {
+    maxDim: 320,
+    quality: 85,
+    allowWebp: true,
+  });
+  assert.ok(small, 'allowWebp 时应产出小档位');
+  assert.equal(small.contentType, 'image/webp');
+  assert.ok(Math.max(small.width, small.height) <= 320);
+  assert.ok(small.buf.length < big.length);
 });

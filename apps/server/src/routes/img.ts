@@ -473,7 +473,12 @@ async function deriveFromLargerVariant(
 
   const src = source;
   const comp = await imageSlot.run(() =>
-    compressImage(src.buf, src.type, { maxDim: targetDim, quality: params.quality }),
+    compressImage(src.buf, src.type, {
+      maxDim: targetDim,
+      quality: params.quality,
+      // 源通常是上一档的 webp 产物：默认不重编码 webp，这里显式放行才能降采样
+      allowWebp: true,
+    }),
   );
   if (!comp) return null;
   const out: Cached = { type: comp.contentType, buf: comp.buf, stamp: Date.now() };
