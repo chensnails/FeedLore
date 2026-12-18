@@ -1148,10 +1148,9 @@ textarea:disabled {
 .card-desc {
   font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.6;
   margin:0 0 var(--sp-3);
-  /* 占满标题与页脚之间剩余的空间：带图卡只留 1 行（其余高度让给统一的操作条），
-     纯文字卡能多显示几行 */
-  flex: 1 1 auto;
-  min-height: 0;
+  /* 摘要按行数截断（带图卡 1 行 / 纯文字卡 6 行，底部操作条由 .card-foot 的 margin-top:auto 压底）。
+     不能再写 flex: 1 1 auto：flex-grow 会把 line-clamp 的盒子纵向拉伸，导致截断失效、
+     文字被 overflow 拦腰切掉（Chromium 159 实测）。 */
   display: -webkit-box;
   -webkit-line-clamp: 6;
   -webkit-box-orient: vertical;
@@ -1244,16 +1243,18 @@ textarea:disabled {
   .meta-date-day { display: none; }
 }
 
-/* 小屏手机（320–360px）：卡宽掉到 140px 左右，4:3 图片只有约 105px，图片区再限高一档；
-   卡高与 17rem 保持一致（加高是为了统一操作条，不再按旧版削低）。 */
+/* 小屏手机（320–360px）：卡宽掉到 140px 左右，4:3 图片只有约 105px，图片区与卡高一起再降一档；
+   14.75rem = 236px 恰好容纳「图 108 + 元信息 + 两行标题 + 44px 操作条」，不再留大块空白。 */
 @media (max-width: 360px) {
   .grid {
+    --card-h: 14.75rem;
     --card-media-max: 6.75rem; /* 108px @16px */
   }
   :root[data-density="compact"] .grid {
+    --card-h: 14.75rem;
     --card-media-max: 6.75rem;
   }
-  .card-desc { -webkit-line-clamp: 4; }
+  .card-desc { -webkit-line-clamp: 5; }
 }
 
 /* 复制 / 打开的统一按钮族（v3.0.10）。
@@ -1540,6 +1541,8 @@ textarea:disabled {
    放在 32px 图标按钮旁边会被当成第三个可点按钮。这里降为淡色小字，对齐按钮中线。 */
 .card-foot .meta-size {
   margin-right: auto;
+  flex: 0 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis;
   padding: 0;
   background: none;
   border-radius: 0;
@@ -7080,13 +7083,12 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   .reader-side, .cards-side { width: min(272px, 40vw); }
 }
 
-/* 极窄两栏（320–400px）：卡宽只剩 ~168px，四行文字 + 一张 4:3 图会把卡塞满。
-   仍守「≤720 最少两栏」的硬规矩（改单栏后一屏只看得到一张卡，像详情页），
-   这里只降信息量：带图摘要收成 1 行、纯文字 2 行，卡内边距与标题行距各收一档。
-   放在文件末尾，用源顺序压过 ≤720 / ≤360 段的 clamp。 */
+/* 极窄两栏（320–400px）：卡宽只剩 ~168px，收紧卡内边距与标题行距。
+   仍守「≤720 最少两栏」的硬规矩（改单栏后一屏只看得到一张卡，像详情页）。
+   摘要行数已由 ≤720（6 行）与 ≤360（4 行）统一给，这里不要再压成 2 行 ——
+   卡高固定时会把下半截空出来。 */
 @media (max-width: 400px) {
   .card-body { padding: var(--sp-2); }
   .card-title { line-height: 1.35; height: calc(1.35em * 2); }
-  .card-desc { -webkit-line-clamp: 2; line-height: 1.45; }
 }
 

@@ -9399,6 +9399,10 @@ const withEFP = (el, fn) => {
     ) {
       throw new Error('窄屏文字卡摘要行数应与窄屏卡高配套（6 行）');
     }
+    // line-clamp 的盒子不能被 flex-grow 纵向拉伸，否则截断失效、末行被 overflow 拦腰切掉
+    const descBase = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/^\.card-desc \{([^}]*)\}/m);
+    if (!descBase || /flex:\s*1/.test(descBase[1]))
+      throw new Error('摘要不应 flex-grow（会拉伸 line-clamp 盒子，导致文字半行截断）');
     if (
       !/@media \(max-width: 720px\) \{[\s\S]{0,900}?\.card-has-media \.card-desc \{ display: none; \}/.test(
         css,
@@ -9406,16 +9410,22 @@ const withEFP = (el, fn) => {
     ) {
       throw new Error('窄屏带图卡应隐藏摘要（图片 + 元信息 + 标题 + 操作条已占满卡高）');
     }
-    // 320–360px 的卡宽只有 140px 左右：图片区再降一档，卡高与 17rem 保持一致
+    // 320–360px 的卡宽只有 140px 左右：图片区与卡高一起再降一档（14.75rem 刚好容纳图 + 元信息 + 两行标题 + 44px 操作条）
+    if (!/@media \(max-width: 360px\) \{[\s\S]{0,300}?--card-h:\s*14\.75rem/.test(css)) {
+      throw new Error('≤360px 没有单独压低卡高（14.75rem，消除文字卡底部大块空白）');
+    }
+    if (!/:root\[data-density="compact"\] \.grid \{[\s\S]{0,160}?--card-h:\s*14\.75rem/.test(css)) {
+      throw new Error('≤360px 紧凑密度同样要压低卡高');
+    }
     if (!/@media \(max-width: 360px\) \{[\s\S]{0,400}?--card-media-max:\s*6\.75rem/.test(css)) {
       throw new Error('≤360px 没有单独压低图片区限高');
     }
     if (
-      !/@media \(max-width: 360px\) \{[\s\S]{0,500}?\.card-desc \{[^}]*-webkit-line-clamp:\s*4/.test(
+      !/@media \(max-width: 360px\) \{[\s\S]{0,500}?\.card-desc \{[^}]*-webkit-line-clamp:\s*5/.test(
         css,
       )
     ) {
-      throw new Error('≤360px 文字卡摘要应收到 4 行');
+      throw new Error('≤360px 文字卡摘要应收到 5 行（14.75rem 卡高刚好容纳）');
     }
   });
   // 有图但没摘要的卡：剩余高度应留给图片，不能只挂一行标题、下半截全空
@@ -12723,11 +12733,16 @@ const withEFP = (el, fn) => {
   });
 
   /* 窄屏信息量：保留「≤720 最少两栏」硬规矩，≤400 只收图片区限高与摘要行数。 */
-  t('适配：≤400px 收紧图片区限高与文字卡摘要，不动两栏网格', () => {
+  t('适配：≤400px 只收紧卡片内边距与标题行距，不再压摘要行数', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const b = css.match(/@media \(max-width: 400px\) \{([\s\S]*?)\n\}/);
     if (!b) throw new Error('缺 ≤400px 的卡内密度块');
-    // 带图卡摘要在 ≤720 已整体隐藏（display: none），≤400 不再重复 clamp
+    if (!/\.card-body \{ padding: var\(--sp-2\); \}/.test(b[1]))
+      throw new Error('≤400px 应把卡内边距收到 8px');
+    if (!/\.card-title \{ line-height: 1\.35;/.test(b[1])) throw new Error('≤400px 应收紧标题行距');
+    // 摘要行数由 ≤720（6 行）与 ≤360（4 行）统一给；这里再写 clamp 2 会在固定卡高下空出下半截
+    if (/\.card-desc/.test(b[1]))
+      throw new Error('≤400px 不应再覆盖 .card-desc（摘要行数由 720 / 360 段统一给）');
     if (/\.card-has-media \.card-desc/.test(b[1]))
       throw new Error('≤400px 不应再给带图卡摘要写 clamp（已在 ≤720 隐藏）');
     if (/grid-template-columns/.test(b[1]))

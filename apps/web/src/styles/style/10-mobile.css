@@ -570,13 +570,12 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   .reader-side, .cards-side { width: min(272px, 40vw); }
 }
 
-/* 极窄两栏（320–400px）：卡宽只剩 ~168px，四行文字 + 一张 4:3 图会把卡塞满。
-   仍守「≤720 最少两栏」的硬规矩（改单栏后一屏只看得到一张卡，像详情页），
-   这里只降信息量：带图摘要收成 1 行、纯文字 2 行，卡内边距与标题行距各收一档。
-   放在文件末尾，用源顺序压过 ≤720 / ≤360 段的 clamp。 */
+/* 极窄两栏（320–400px）：卡宽只剩 ~168px，收紧卡内边距与标题行距。
+   仍守「≤720 最少两栏」的硬规矩（改单栏后一屏只看得到一张卡，像详情页）。
+   摘要行数已由 ≤720（6 行）与 ≤360（4 行）统一给，这里不要再压成 2 行 ——
+   卡高固定时会把下半截空出来。 */
 @media (max-width: 400px) {
   .card-body { padding: var(--sp-2); }
   .card-title { line-height: 1.35; height: calc(1.35em * 2); }
-  .card-desc { -webkit-line-clamp: 2; line-height: 1.45; }
 }
 
