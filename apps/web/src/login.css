@@ -44,6 +44,8 @@
   --hig-fill-2: color-mix(in srgb, var(--text) 9%, var(--panel));
   --hig-separator: color-mix(in srgb, var(--text) 11%, transparent);
   --hig-tint-halo: var(--focus-halo);
+  --hig-press-scale: .965;
+  --hig-press-dur: .12s;
 }
 html[data-theme="dark"] {
   color-scheme: dark;
@@ -160,7 +162,6 @@ button {
   transition: background var(--dur-base), transform .1s;
 }
 button:hover { background: var(--accent-strong); }
-button:active { transform: translateY(1px); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 /* 提交中：与主站 .btn[aria-busy] 同一套语言 —— 不整体变淡、光标 progress、文字后带转圈。
    aria-busy 是读屏语义，disabled 只负责挡住重复提交。 */
@@ -276,7 +277,7 @@ button {
   transition: background var(--dur-base) var(--ease),
               transform .12s var(--ease);
 }
-button:not(:disabled):active { transform: scale(.975); }
+button:not(:disabled):active { transform: scale(var(--hig-press-scale, .965)); }
 .theme-toggle { border-radius: var(--radius-sm); border-color: var(--hig-separator); }
 .error, .tip code { border-radius: var(--radius-sm); }
 @media (prefers-reduced-motion: reduce) {

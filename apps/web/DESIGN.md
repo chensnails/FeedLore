@@ -13,6 +13,10 @@
 > - 逻辑与 I/O 端口：`apps/web/src/core/`（`@core` 别名；`apiFetch` 是网络端口）
 > - 状态真源：`apps/web/src/store/app.ts`（Zustand；`core/state.ts` 是指向它的 Proxy）
 > - 设置：`apps/web/src/settings/`（9 个页签，见 §4）
+>
+> **设计规范系统**：色彩 / 字体排版 / 间距布局 / 组件 / 交互的完整语言定义见同目录
+> `DESIGN-SYSTEM.md`（权威真源），可视化手册见 `design-system.html`。本文件专注「改界面时先确认的硬规矩」，
+> 两者冲突时：令牌与数值以样式源文件为准，交互红线以本文件为准。
 
 ---
 

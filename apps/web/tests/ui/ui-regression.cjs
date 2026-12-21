@@ -12130,6 +12130,7 @@ const withEFP = (el, fn) => {
       '.feed-row .drag-handle',
       '.dd-group-filter',
       '.rd-ch-filter',
+      '.card-foot',
     ]) {
       if (cap.indexOf(sel) < 0) throw new Error(sel + ' 是 hover-only 控件，触屏段没有常显出口');
     }
