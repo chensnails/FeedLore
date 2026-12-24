@@ -14,7 +14,7 @@ catalog:
   pg: ^8.13.1
   "@types/pg": ^8.11.10
   drizzle-orm: ^0.45.4
-  better-auth: ^1.7.15
+  better-auth: ^1.7.16
   hono: ^4.13.21
 
 overrides:
@@ -23,6 +23,11 @@ overrides:
   # linkedom > css-select@7 依赖 css-what ^8.0.0，lockfile 锁在 8.0.0 命中 3 个 moderate。
   # 8.1.0 在 ^8.0.0 范围内且已修复，强制覆盖，避免 CI 安全审计红灯。
   css-what: 8.1.0
+  # GHSA-rfgr-cjwv-66j6：sharp > semver 7.8.5 命中 ReDoS，7.8.6 已修复。
+  semver: 7.8.6
+  # domutils <=4.0.2 多项 ReDoS / 二次复杂度告警（GHSA-5pwf-qwq7-cwxj 等），
+  # 4.1.0 统一覆盖 htmlparser2 / linkedom / css-select 传递链。
+  domutils: 4.1.0
 
 # 仅允许 esbuild 安装平台二进制；未经审查的新构建脚本默认让安装失败。
 allowBuilds:
