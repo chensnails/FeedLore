@@ -50,8 +50,8 @@
   --media-grad: linear-gradient(135deg, #f2f5fa, #e7ecf4);
   --media-ico: #7b8694;
   /* 卡片铺顶封面的文字遮罩（亮色用白底、暗色用黑底，保证浅色图与深色图下文字均达 WCAG AA） */
-  --card-veil-top: rgba(255, 255, 255, .94);
-  --card-veil-title: rgba(255, 255, 255, .86);
+  --card-veil-top: rgba(255, 255, 255, .86);
+  --card-veil-title: rgba(255, 255, 255, .80);
   --switch-knob: #ffffff;
   --overlay: rgba(18, 22, 30, .42);
   --green: #0f7a43;
@@ -309,8 +309,8 @@ html[data-theme="dark"] {
   --media-bg: #232323;
   --media-grad: linear-gradient(135deg, #2b2b2b, #222222);
   --media-ico: #7d7d7d;
-  --card-veil-top: rgba(0, 0, 0, .86);
-  --card-veil-title: rgba(0, 0, 0, .82);
+  --card-veil-top: rgba(0, 0, 0, .80);
+  --card-veil-title: rgba(0, 0, 0, .78);
   --switch-knob: #e6e6e6;
   --overlay: rgba(0, 0, 0, .62);
   --green: #5ed68f;
