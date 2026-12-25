@@ -1039,30 +1039,30 @@ textarea:disabled {
 /* 卡片断点自适应高度矩阵（v3.0.14 封面底缘与文字分离版）：
    有图卡封面从卡片最顶部铺开（--card-media-h），顶栏 28px「● 频道名 + 时间 ⋯ 融合胶囊」
    与标题行压在 --panel 色基的双层渐变遮罩上，摘要回到纯色正文区；无图卡保持纯色顶部对齐。
-   --card-body-top = --card-media-h - (标题两行高 + 8px)，让标题完整落在遮罩区且距封面底缘 ≥8px；
-   带图卡摘要再留 16px 上间距（--sp-4），使其从底缘下方 8px 开始，底缘恰好落在标题与摘要
-   之间的留白带里，任何一行文字都不再「骑在图片底框上」。
+   --card-body-top = --card-media-h - 顶栏 28px - (标题两行高 + 8px)，让标题完整落在遮罩区
+   且距封面底缘 ≥8px；带图卡摘要再留 16px 上间距（--sp-4），使其从底缘下方 8px 开始，
+   底缘恰好落在标题与摘要之间的留白带里，任何一行文字都不再「骑在图片底框上」。
    摘要行数按「标题两行时」的剩余可用高度向下取整（--card-desc-lines / --card-media-desc-lines），
    并由 max-height 锁为整数行高，避免 flex 拉伸破坏 -webkit-line-clamp 而把末行裁成半行；
    顶栏 / 标题 / 摘要均 flex:0 0 auto，同行同页严格等高且正文绝不溢出。 */
 :root {
   --card-h: 252px;
   --card-media-h: 152px;
-  --card-body-top: 105px;
+  --card-body-top: 77px;
   --card-desc-lines: 8;
   --card-media-desc-lines: 4;
 }
 @media (max-width: 1024px) {
-  :root { --card-h: 244px; --card-media-h: 144px; --card-body-top: 97px; --card-desc-lines: 8; --card-media-desc-lines: 4; }
+  :root { --card-h: 244px; --card-media-h: 144px; --card-body-top: 69px; --card-desc-lines: 8; --card-media-desc-lines: 4; }
 }
 @media (max-width: 720px) {
-  :root { --card-h: 224px; --card-media-h: 132px; --card-body-top: 89px; --card-desc-lines: 7; --card-media-desc-lines: 4; }
+  :root { --card-h: 224px; --card-media-h: 132px; --card-body-top: 61px; --card-desc-lines: 7; --card-media-desc-lines: 4; }
 }
 @media (max-width: 480px) {
-  :root { --card-h: 204px; --card-media-h: 116px; --card-body-top: 73px; --card-desc-lines: 6; --card-media-desc-lines: 3; }
+  :root { --card-h: 204px; --card-media-h: 116px; --card-body-top: 45px; --card-desc-lines: 6; --card-media-desc-lines: 4; }
 }
 @media (max-width: 360px) {
-  :root { --card-h: 182px; --card-media-h: 104px; --card-body-top: 61px; --card-desc-lines: 5; --card-media-desc-lines: 3; }
+  :root { --card-h: 182px; --card-media-h: 104px; --card-body-top: 33px; --card-desc-lines: 5; --card-media-desc-lines: 3; }
 }
 
 .grid {

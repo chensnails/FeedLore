@@ -9410,14 +9410,14 @@ const withEFP = (el, fn) => {
     const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
     if (!/--card-h:\s*252px/.test(bare)) throw new Error('桌面卡高应为 252px');
     if (!/--card-media-h:\s*152px/.test(bare)) throw new Error('桌面铺顶封面高应为 152px');
-    if (!/--card-body-top:\s*105px/.test(bare)) throw new Error('桌面正文顶部偏移应为 105px');
+    if (!/--card-body-top:\s*77px/.test(bare)) throw new Error('桌面正文顶部偏移应为 77px');
     if (!/--card-desc-lines:\s*8/.test(bare)) throw new Error('桌面无图摘要应为 8 行');
     if (!/--card-media-desc-lines:\s*4/.test(bare)) throw new Error('桌面带图摘要应为 4 行');
     for (const [bp, h, m, bt, l, ml] of [
-      ['1024px', '244px', '144px', '97px', '8', '4'],
-      ['720px', '224px', '132px', '89px', '7', '4'],
-      ['480px', '204px', '116px', '73px', '6', '3'],
-      ['360px', '182px', '104px', '61px', '5', '3'],
+      ['1024px', '244px', '144px', '69px', '8', '4'],
+      ['720px', '224px', '132px', '61px', '7', '4'],
+      ['480px', '204px', '116px', '45px', '6', '4'],
+      ['360px', '182px', '104px', '33px', '5', '3'],
     ]) {
       const seg = [
         ...bare.matchAll(
@@ -9499,16 +9499,17 @@ const withEFP = (el, fn) => {
     /* 封面底缘必须落在标题与摘要之间的留白带内：两行标题不跨底缘、摘要首行也不跨底缘，
        且摘要末行完整留在卡内，杜绝「文字骑在图片底框上」（v3.0.14 回归）。 */
     for (const [bp, h, m, bt, , ml] of [
-      ['1440px', 252, 152, 105, 8, 4],
-      ['1024px', 244, 144, 97, 8, 4],
-      ['720px', 224, 132, 89, 7, 4],
-      ['480px', 204, 116, 73, 6, 3],
-      ['360px', 182, 104, 61, 5, 3],
+      ['1440px', 252, 152, 77, 8, 4],
+      ['1024px', 244, 144, 69, 8, 4],
+      ['720px', 224, 132, 61, 7, 4],
+      ['480px', 204, 116, 45, 6, 4],
+      ['360px', 182, 104, 33, 5, 3],
     ]) {
       const narrow = Number.parseInt(bp, 10) <= 720;
       const titleH = narrow ? 13 * 1.35 * 2 : 15 * 1.3 * 2;
       const descLineH = 12 * (narrow ? 1.5 : 1.55);
-      const titleBottom = bt + titleH;
+      /* 顶栏 .card-head 固定 28px 占位，正文 padding-top 在其之后生效。 */
+      const titleBottom = 28 + bt + titleH;
       const descTop = titleBottom + 16;
       const descBottom = descTop + descLineH * ml;
       if (titleBottom > m - 7 || descTop < m + 7 || descBottom > h - 7)
