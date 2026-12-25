@@ -1029,27 +1029,28 @@ textarea:disabled {
    文章正文内的 .art-tags / .mini-tag 仍保留。 */
 
 /* ---------- 卡片网格 ---------- */
-/* 卡片断点自适应高度矩阵（v3.0.11 紧凑等高版）：
-   底栏从 48px 实盒瘦身到 24/28px 视觉槽（触屏命中仍 44×44，视觉与落点解耦），
-   省出的高度全部还给定标题与摘要；桌面卡高由 316 收到 264px，封面 176→116px，
-   五列卡片比例更利落。所有断点按「来源 + 2 行标题 + 1~2 行摘要 + 底栏」精算，
-   标题与底栏 flex:0 0 auto 绝不压缩，仅摘要弹性吸收余量，同行同页严格等高。 */
+/* 卡片断点自适应高度矩阵（v3.0.11 顶栏融合版）：
+   顶部 28px 归属栏放「● 频道名 + 时间 ⋯ 融合胶囊」，之下有图才出封面、无图直接标题 + 摘要；
+   置底署名行整体撤掉，省出的高度全部还给正文。桌面卡高 264→252px、封面 116→108px；
+   摘要行数分「无图卡 --card-desc-lines」与「带图卡 --card-media-desc-lines」两档精算，
+   标题与顶栏 flex:0 0 auto 绝不压缩，仅摘要弹性吸收余量，同行同页严格等高。 */
 :root {
-  --card-h: 264px;
-  --card-media-h: 116px;
-  --card-desc-lines: 7;
+  --card-h: 252px;
+  --card-media-h: 108px;
+  --card-desc-lines: 8;
+  --card-media-desc-lines: 3;
 }
 @media (max-width: 1024px) {
-  :root { --card-h: 256px; --card-media-h: 108px; --card-desc-lines: 7; }
+  :root { --card-h: 244px; --card-media-h: 100px; --card-desc-lines: 7; --card-media-desc-lines: 3; }
 }
 @media (max-width: 720px) {
-  :root { --card-h: 232px; --card-media-h: 96px; --card-desc-lines: 6; }
+  :root { --card-h: 224px; --card-media-h: 88px; --card-desc-lines: 7; --card-media-desc-lines: 3; }
 }
 @media (max-width: 480px) {
-  :root { --card-h: 208px; --card-media-h: 72px; --card-desc-lines: 5; }
+  :root { --card-h: 204px; --card-media-h: 68px; --card-desc-lines: 6; --card-media-desc-lines: 3; }
 }
 @media (max-width: 360px) {
-  :root { --card-h: 188px; --card-media-h: 60px; --card-desc-lines: 4; }
+  :root { --card-h: 182px; --card-media-h: 56px; --card-desc-lines: 5; --card-media-desc-lines: 2; }
 }
 
 .grid {
@@ -1075,7 +1076,7 @@ textarea:disabled {
   border-radius: var(--radius);
   overflow: hidden;
   display: flex; flex-direction: column;
-  /* 高度由断点变量驱动，同行严格等高、行列对齐；署名行靠 margin-top:auto 贴底。 */
+  /* 高度由断点变量驱动，同行严格等高、行列对齐；顶栏固定 28px，摘要弹性吸收余量。 */
   /* v2.5.0：卡片改成「薄边 + 一层浅影」，与文章页的无边框行列表同一语言。
      整页几十张卡各带一层深影，视觉噪音比卡片本身的图还重。 */
   height: var(--card-h);
@@ -1091,7 +1092,7 @@ textarea:disabled {
   border-color: var(--border-strong);
 }
 
-/* 封面：整宽出血的 16:10 横图。封面不叠任何角标与浮层按钮（未读点已移入正文的元信息行）。
+/* 封面：紧贴顶部归属栏之下的整宽出血横图，不叠任何角标与浮层按钮（未读点已移入顶栏行首）。
    外层 .card 已有 overflow:hidden + 大圆角，这里把 hig 层给的 radius-sm 压成 0，
    让图片直接跟随卡片外圆角，不在四角露出内外两层圆角之间的细缝。 */
 .card .card-media {
@@ -1128,19 +1129,18 @@ textarea:disabled {
 }
 
 .card-body {
-  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+  padding: var(--sp-2) var(--sp-4) var(--sp-2);
   display: flex; flex-direction: column; flex: 1;
   min-height: 0;
 }
 
-/* 标题在来源下方：先看到「是什么」，再看摘要，最后以置底署名行收束。
-   不再固定两行槽位（单行标题会留一整行空档）：最多两行、自然高度，
-   flex:0 0 auto 保证任何断点下标题都不被底栏挤压裁切。 */
+/* 标题紧接顶栏 / 封面：最多两行、自然高度，不留固定两行空档；
+   flex:0 0 auto 保证任何断点下标题都不被摘要挤压裁切。 */
 .card-title {
   font-size: var(--fs-lg); font-weight: 600; line-height: 1.3;
   flex: 0 0 auto;
   max-height: calc(1.3em * 2);
-  margin: 0 0 var(--sp-0);
+  margin: 0;
   display: flex; align-items: center;
   overflow: hidden;
   color: var(--text);
@@ -1160,20 +1160,20 @@ textarea:disabled {
   -webkit-box-orient: vertical;
 }
 
-/* 摘要：唯一的弹性吸收区，行数随断点由 --card-desc-lines 联动；带图卡收在 2 行。
+/* 摘要：唯一的弹性吸收区，行数随断点由 --card-desc-lines / --card-media-desc-lines 联动。
    无图卡没有封面，正文面积更大，字号抬到 --fs-md 让文字更饱满、压缩留白感，
-   clamp 由 --card-desc-lines 按可用高度收紧，绝不溢出或压住置底署名行。 */
+   clamp 按可用高度精算，绝不溢出或留下明显空白。 */
 .card-desc {
   flex: 1 1 auto; min-height: 0;
   font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.55;
-  margin: 0 0 var(--sp-1);
+  margin: 0;
   display: -webkit-box;
   -webkit-line-clamp: var(--card-desc-lines);
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 .card:not(.card-has-media) .card-desc { font-size: var(--fs-md); line-height: 1.6; }
-.card-has-media .card-desc { -webkit-line-clamp: 2; }
+.card-has-media .card-desc { -webkit-line-clamp: var(--card-media-desc-lines); }
 
 /* v1.6.0：卡片不再有 .card-tags（卡面标签已移除）；.mini-tag 仅供文章正文 .art-tags 使用 */
 .mini-tag {
@@ -1193,52 +1193,60 @@ textarea:disabled {
 }
 .mini-tag-ai:hover { background: var(--accent-soft); }
 
-/* 来源上移到标题上方（方案 A）：归属信息占整卡宽度，长频道名完整显示，
-   不再与时间 / 动作争抢置底那一行的宽度。 */
+/* 卡片顶部归属栏：整卡宽度，左「● 频道名」、右「时间 ⋯」融合胶囊，固定 28px。
+   归属信息与动作共用这一条顶栏，下方有图出封面、无图直接标题 + 摘要，彻底撤掉底栏。 */
+.card-head {
+  display: flex; align-items: center; gap: var(--sp-2);
+  flex: 0 0 28px; height: 28px;
+  padding: 0 var(--sp-3);
+  min-width: 0;
+}
+.card-src-line {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: var(--sp-1);
+}
 .card-src {
-  flex: 0 0 auto;
+  flex: 0 1 auto; min-width: 0;
   font-size: var(--fs-xs);
   line-height: 1.45;
   font-weight: 500;
   color: var(--text-muted);
-  margin-bottom: var(--sp-0);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* 置底署名行尾的单枚 ⋯ 动作触发器：与圆点、时间共享基线，默认安静、常显；
-   点击弹出「复制链接 / 打开原文」菜单（Portal 挂 body，避开 .card 的 overflow 与 hover transform）。
-   视觉槽压到 24px（触屏 28px），不再因 44px 实盒抬高整条底栏、挤压标题和摘要。 */
-.card-foot {
-  margin-left: auto; padding-left: 0;
-  flex: 0 0 auto; display: inline-flex; align-items: center;
-  height: 24px;
-  background: transparent;
-  opacity: 1;
-  pointer-events: auto;
-}
-.card-act-btn {
+/* 时间 + ⋯ 融合为一枚胶囊：默认安静、常显，点击任意处弹出「复制链接 / 打开原文」；
+   菜单以 Portal 挂 body（fixed 定位），避开 .card 的 overflow:hidden 与 hover transform。
+   无链接时退为只读 .is-static 胶囊，不画空动作。 */
+.card-meta {
   flex: 0 0 auto; position: relative;
-  width: 24px; height: 24px; padding: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: var(--radius-sm);
-  background: transparent;
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  height: 24px;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border-radius: var(--radius-pill);
+  background: var(--chip-bg);
   color: var(--text-faint);
-  cursor: pointer;
+  font-size: var(--fs-sm); line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 0;
+}
+.card-meta.card-act-btn {
+  border: 0; font-family: inherit; cursor: pointer;
   transition: background var(--dur-base), color var(--dur-base), transform var(--dur-fast);
 }
-/* 命中区补到 30×30，不占布局宽度（触屏外扩到 44×44） */
-.card-act-btn::before { content: ''; position: absolute; inset: -3px; }
-.card-act-btn .ico { width: 15px; height: 15px; }
+/* 命中区外扩 3px 不占布局宽度（触屏扩到 44×44） */
+.card-meta.card-act-btn::before { content: ''; position: absolute; inset: -3px; }
+.card-meta.card-act-btn .ico { width: 13px; height: 13px; flex: 0 0 auto; }
 @media (hover: hover) and (pointer: fine) {
-  .card:hover .card-act-btn,
-  .card:focus-within .card-act-btn { color: var(--text-muted); }
+  .card:hover .card-meta.card-act-btn,
+  .card:focus-within .card-meta.card-act-btn { color: var(--text-muted); }
 }
-.card-act-btn:hover,
-.card-act-btn[aria-expanded="true"] {
-  background: var(--chip-bg);
+.card-meta.card-act-btn:hover,
+.card-meta.card-act-btn[aria-expanded="true"] {
+  background: var(--accent-soft);
   color: var(--accent-text);
 }
-.card-act-btn:active { transform: scale(var(--hig-press-scale)); }
+.card-meta.card-act-btn:active { transform: scale(var(--hig-press-scale)); }
 
 /* 卡片动作菜单：与 .link-menu 同一套浮层语言，仅两项且不带链接摘要 */
 .card-action-menu {
@@ -1272,21 +1280,20 @@ textarea:disabled {
 .card-action-item:focus-visible .ico { color: var(--accent-text); }
 .card-action-item.copied { color: var(--ok-text); }
 .card-action-item.copied .ico { color: var(--ok-text); }
-/* 触屏 / 无悬停设备 / 窄屏：动作触发器必须常显，不能依赖 hover 才能发现 */
+/* 触屏 / 无悬停设备 / 窄屏：融合胶囊必须常显，不能依赖 hover 才能发现 */
 @media (hover: none), (pointer: coarse), (max-width: 720px) {
-  .card-foot { opacity: 1; pointer-events: auto; }
+  .card-meta.card-act-btn { opacity: 1; pointer-events: auto; }
 }
 
 /* 移动端 / 窄屏适配：沿用同一套结构，卡高 / 封面 / 摘要行数由上方断点变量联动。
-   带图卡在 ≤720 保留 1 行摘要（图片之外仍给一句判断依据），不再整块隐藏。 */
+   带图卡在 ≤720 保留 3 行摘要（图片之外仍给判断依据），不再整块隐藏。 */
 @media (max-width: 720px) {
   .grid { padding: var(--sp-3) 0 var(--sp-1); }
   .card-body { padding: var(--sp-2) var(--sp-3) var(--sp-2); }
   .card-title { font-size: var(--fs-md); line-height: 1.35; max-height: calc(1.35em * 2); }
   .card-desc { line-height: 1.5; }
   .card:not(.card-has-media) .card-desc { line-height: 1.55; }
-  .card-has-media .card-desc { -webkit-line-clamp: 1; }
-  /* 窄卡上「今天 / 昨天」前缀让位，置底行只留具体时间（来源已上移，不再争宽） */
+  /* 窄卡上日期前缀（今天 / 昨天 / MM-DD）让位，胶囊只留 HH:mm，把宽度还给频道名 */
   .meta-date-day { display: none; }
 }
 
@@ -1536,21 +1543,8 @@ textarea:disabled {
 }
 .toast-stack .toast.show { transform: none; }
 
-/* ---------- 卡片最底部的署名行（圆点 · 时间 · ⋯） ----------
-   v3.0.11 方案 A：整条署名行用 margin-top:auto 贴卡片底部，与摘要互不重叠。
-   来源已上移到标题上方；未读圆点在行首，单枚 ⋯ 动作触发器在行尾，
-   两类卡片共用同一条元信息基线，封面不再叠任何角标。 */
-.card-meta {
-  display: flex; align-items: center; gap: var(--sp-1);
-  flex: 0 0 auto;
-  margin-top: auto; padding-top: 0;
-  min-height: 24px;
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-  color: var(--text-faint);
-  min-width: 0;
-}
-.meta-sep { flex: 0 0 auto; margin: 0 -4px; color: var(--text-faint); }
+/* ---------- 元信息原子（时间 / 频道胶囊 / 圆点） ----------
+   卡片顶栏的「时间 ⋯」融合胶囊定义见上方 .card-meta；这里只留与列表行共用的原子样式。 */
 .src-pill {
   color: var(--chip-text);
   background: var(--chip-solid);
@@ -1576,7 +1570,7 @@ textarea:disabled {
 .meta-date-day { margin-right: .35em; }
 
 /* 未读圆点（v2.2.0）：与文章页 .art-dot 同一语义。已读只把圆点藏掉、卡面不变淡；
-   圆点始终占位，来源行 / 角标不会因为已读与否左右跳。 */
+   圆点始终占位，顶栏的频道名不会因为已读与否左右跳。 */
 .card-dot {
   flex: 0 0 auto;
   width: 6px; height: 6px;
@@ -1586,7 +1580,7 @@ textarea:disabled {
 }
 .card-dot.is-read { opacity: 0; }
 /* 列表缩略图上的圆点：压在图上，加一圈底色，深浅图片上都看得清。
-   卡片封面上不再放圆点（未读状态统一由标题下方署名行行首的 .card-meta .card-dot 承担）。 */
+   卡片封面上不再放圆点（未读状态统一由顶栏行首的 .card-head .card-dot 承担）。 */
 .row-dot {
   position: absolute; left: 10px; top: 10px;
   width: 8px; height: 8px;
@@ -7020,13 +7014,13 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   .art-actions .btn-jump { width: 44px; }
   .art-actions .btn-copy.is-labeled,
   .art-actions .btn-open.is-labeled { width: auto; min-height: 44px; padding: 0 14px; }
-  /* 卡片置底署名行的单枚 ⋯ 触发器与菜单：视觉槽压到 28px 释放标题与摘要空间，
-     命中区用 ::before 外扩到 44×44（触屏落点硬规矩，视觉与落点解耦，不占布局高度）；
-     菜单项仍 44px 高，列表行仍是两枚 44×44 实盒。 */
-  .card-foot { height: 28px; padding-left: 0; }
-  .card-act-btn { width: 28px; height: 28px; }
-  .card-act-btn::before { inset: -8px; }
-  .card-act-btn .ico { width: 15px; height: 15px; }
+  /* 卡片顶栏「时间 ⋯」融合胶囊：视觉高 28px 与顶栏对齐，命中区用 ::before 外扩到 44×44
+     （触屏落点硬规矩，视觉与落点解耦，不挤占频道名宽度）；菜单项仍 44px 高，
+     列表行仍是两枚 44×44 实盒。 */
+  .card-meta { height: 28px; }
+  .card-meta.card-act-btn { padding: 0 var(--sp-1) 0 var(--sp-2); }
+  .card-meta.card-act-btn::before { inset: -8px; }
+  .card-meta.card-act-btn .ico { width: 15px; height: 15px; }
   .card-action-item { min-height: 44px; font-size: var(--fs-md); }
   .row-actions .btn-copy,
   .row-actions .btn-open { width: 44px; height: 44px; }
@@ -7094,6 +7088,7 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
    摘要行数已由 ≤720（6 行）与 ≤360（4 行）统一给，这里不要再压成 2 行 ——
    卡高固定时会把下半截空出来。 */
 @media (max-width: 400px) {
+  .card-head { padding: 0 var(--sp-2); }
   .card-body { padding: var(--sp-2) var(--sp-2) var(--sp-2); }
   .card-title { line-height: 1.35; max-height: calc(1.35em * 2); }
 }

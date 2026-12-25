@@ -122,7 +122,6 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
   const fmtFull = s.fmtFull || ((d: unknown) => (d ? String(d) : ''));
   const dateLabel = fmtDate(e.date);
   const dateTokens = dateLabel.split(' ');
-  const dateRelative = dateTokens[0] === '今天' || dateTokens[0] === '昨天';
   const unread = !e.isRead;
   const dot = <span className={'card-dot' + (unread ? '' : ' is-read')} aria-hidden="true" />;
 
@@ -143,22 +142,44 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
     </div>
   ) : null;
 
-  /* 来源属于归属信息，上移到标题上方拿整卡宽度，长频道名不再被时间 / 动作挤压；
-     置底署名行只留未读圆点 + 时间 + 单枚 ⋯ 菜单，两类卡片共用同一条基线。 */
-  const metaRow = (
-    <div className="card-meta">
-      {dot}
-      <span className="meta-date" title={fmtFull(e.date)}>
-        {dateRelative ? (
-          <>
-            <span className="meta-date-day">{dateTokens[0]}</span>
-            <span>{dateTokens.slice(1).join(' ')}</span>
-          </>
-        ) : (
-          dateLabel
-        )}
-      </span>
-      <CardActionsMenu e={e} />
+  /* 时间 + ⋯ 融合为一枚胶囊：有链接时整枚即菜单触发器，无链接时退为只读时间。
+     窄屏隐藏日期前缀（今天 / 昨天 / MM-DD），只留 HH:mm，把宽度让给频道名。 */
+  const dateEl = (
+    <span className="meta-date">
+      {dateTokens.length > 1 ? (
+        <>
+          <span className="meta-date-day">{dateTokens[0]}</span>
+          <span>{dateTokens.slice(1).join(' ')}</span>
+        </>
+      ) : (
+        dateLabel
+      )}
+    </span>
+  );
+
+  /* 卡片顶部一条归属栏：左「● 频道名」，右「时间 ⋯」融合胶囊；
+     之下有图先出封面，无图则直接标题 + 摘要。底栏彻底撤掉，空间全还给内容。 */
+  const head = (
+    <div className="card-head">
+      <div className="card-src-line">
+        {dot}
+        {srcName ? (
+          <span className="card-src" title={e.feedName}>
+            {srcName}
+          </span>
+        ) : null}
+      </div>
+      <CardActionsMenu
+        e={e}
+        title={fmtFull(e.date)}
+        fallback={
+          <span className="card-meta is-static" title={fmtFull(e.date)}>
+            {dateEl}
+          </span>
+        }
+      >
+        {dateEl}
+      </CardActionsMenu>
     </div>
   );
 
@@ -168,13 +189,9 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
       data-id={e.id}
       onClick={/** @param {*} [ev] */ (ev) => openFromClick(ev, e, onOpen)}
     >
+      {head}
       {media}
       <div className="card-body">
-        {srcName ? (
-          <div className="card-src" title={e.feedName}>
-            {srcName}
-          </div>
-        ) : null}
         <h3 className="card-title" title={e.name}>
           <button
             type="button"
@@ -190,7 +207,6 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
             <HighlightText text={e.desc} query={query} />
           </p>
         ) : null}
-        {metaRow}
       </div>
     </article>
   );

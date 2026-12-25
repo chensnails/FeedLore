@@ -171,11 +171,22 @@ export function ArtActions({ e, extraActions }: { e: LinkEntry; extraActions?: R
   );
 }
 
-/** 卡片置底署名行的单枚动作触发器（⋯）：把复制 / 打开收进一枚菜单，
- *  不再与来源标题争抢同一行宽度。菜单以 Portal 挂到 body（fixed 定位），
+/** 卡片顶部「时间 + ⋯」融合胶囊：整个胶囊即菜单触发器，把复制 / 打开收进一枚菜单，
+ *  时间与动作不再分家，也不再挤占频道名称需要的宽度。菜单以 Portal 挂到 body（fixed 定位），
  *  避开 .card 的 overflow:hidden 与 hover transform 包含块；键盘 Esc / ↑↓ / 外点关闭，
- *  关闭后焦点回到触发器。复制链接复用 useEntryCopy，多条链接仍走 openLinkMenu。 */
-export function CardActionsMenu({ e }: { e: LinkEntry }) {
+ *  关闭后焦点回到触发器。无链接时回退为只读时间胶囊（fallback），不渲染空动作。
+ *  复制链接复用 useEntryCopy，多条链接仍走 openLinkMenu。 */
+export function CardActionsMenu({
+  e,
+  children,
+  title,
+  fallback,
+}: {
+  e: LinkEntry;
+  children?: ReactNode;
+  title?: string;
+  fallback?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<CSSProperties>({});
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -271,20 +282,21 @@ export function CardActionsMenu({ e }: { e: LinkEntry }) {
     }
   };
 
-  if (!canCopy && !canOpen) return null;
+  if (!canCopy && !canOpen) return fallback ?? null;
 
   return (
-    <div className="card-foot">
+    <>
       <button
         ref={btnRef}
         type="button"
-        className="card-act-btn"
+        className="card-meta card-act-btn"
         aria-label="更多操作"
         aria-haspopup="menu"
         aria-expanded={open}
-        data-tip="更多操作"
+        title={title}
         onClick={toggle}
       >
+        {children}
         <Icon n="more" />
       </button>
       {open
@@ -324,6 +336,6 @@ export function CardActionsMenu({ e }: { e: LinkEntry }) {
             document.body,
           )
         : null}
-    </div>
+    </>
   );
 }

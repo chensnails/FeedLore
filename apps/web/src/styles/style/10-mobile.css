@@ -490,13 +490,13 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   .art-actions .btn-jump { width: 44px; }
   .art-actions .btn-copy.is-labeled,
   .art-actions .btn-open.is-labeled { width: auto; min-height: 44px; padding: 0 14px; }
-  /* 卡片置底署名行的单枚 ⋯ 触发器与菜单：视觉槽压到 28px 释放标题与摘要空间，
-     命中区用 ::before 外扩到 44×44（触屏落点硬规矩，视觉与落点解耦，不占布局高度）；
-     菜单项仍 44px 高，列表行仍是两枚 44×44 实盒。 */
-  .card-foot { height: 28px; padding-left: 0; }
-  .card-act-btn { width: 28px; height: 28px; }
-  .card-act-btn::before { inset: -8px; }
-  .card-act-btn .ico { width: 15px; height: 15px; }
+  /* 卡片顶栏「时间 ⋯」融合胶囊：视觉高 28px 与顶栏对齐，命中区用 ::before 外扩到 44×44
+     （触屏落点硬规矩，视觉与落点解耦，不挤占频道名宽度）；菜单项仍 44px 高，
+     列表行仍是两枚 44×44 实盒。 */
+  .card-meta { height: 28px; }
+  .card-meta.card-act-btn { padding: 0 var(--sp-1) 0 var(--sp-2); }
+  .card-meta.card-act-btn::before { inset: -8px; }
+  .card-meta.card-act-btn .ico { width: 15px; height: 15px; }
   .card-action-item { min-height: 44px; font-size: var(--fs-md); }
   .row-actions .btn-copy,
   .row-actions .btn-open { width: 44px; height: 44px; }
@@ -564,6 +564,7 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
    摘要行数已由 ≤720（6 行）与 ≤360（4 行）统一给，这里不要再压成 2 行 ——
    卡高固定时会把下半截空出来。 */
 @media (max-width: 400px) {
+  .card-head { padding: 0 var(--sp-2); }
   .card-body { padding: var(--sp-2) var(--sp-2) var(--sp-2); }
   .card-title { line-height: 1.35; max-height: calc(1.35em * 2); }
 }

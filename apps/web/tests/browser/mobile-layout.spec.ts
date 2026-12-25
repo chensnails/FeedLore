@@ -137,9 +137,16 @@ test('720px 卡片页保持至少两列，详情层不溢出', async ({ page }) 
   });
   expect(columns).toBeGreaterThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const copy = await rect(page, '.card-foot .btn-copy');
-  expect(copy.width).toBeGreaterThanOrEqual(MIN_TAP);
-  expect(copy.height).toBeGreaterThanOrEqual(MIN_TAP);
+  const capsule = await rect(page, '.card-head .card-meta.card-act-btn');
+  expect(capsule.height).toBeGreaterThanOrEqual(28);
+  const hit = await page
+    .locator('.card-head .card-meta.card-act-btn')
+    .first()
+    .evaluate((el) => {
+      const inset = Math.abs(parseFloat(getComputedStyle(el, '::before').top) || 0);
+      return el.getBoundingClientRect().height + 2 * inset;
+    });
+  expect(hit).toBeGreaterThanOrEqual(MIN_TAP);
 
   await page.locator('#grid > .card .title-btn').first().tap();
   await expect(page.locator('.cd-modal')).toBeVisible();
