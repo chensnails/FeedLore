@@ -9403,17 +9403,18 @@ const withEFP = (el, fn) => {
       throw new Error('卡片网格不要再写死两栏（宽屏应自适应更多栏）');
     }
   });
-  // v3.0.11 顶栏融合版：撤掉底栏，桌面卡高 264→252，全端等高矩阵按顶栏 + 封面 + 正文精算。
-  t('style.css：卡片等高矩阵（182/204/224/244/252）、封面联动、顶栏固定', () => {
+  // v3.0.12 封面铺顶 + 标题遮罩版：撤掉底栏，桌面卡高 252，全端等高矩阵按铺顶封面 + 正文精算。
+  t('style.css：卡片等高矩阵（182/204/224/244/252）、铺顶封面联动、顶栏固定', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
     if (!/--card-h:\s*252px/.test(bare)) throw new Error('桌面卡高应为 252px');
-    if (!/--card-media-h:\s*108px/.test(bare)) throw new Error('桌面封面高应为 108px');
-    for (const [bp, h, m, l, ml] of [
-      ['1024px', '244px', '100px', '7', '3'],
-      ['720px', '224px', '88px', '6', '3'],
-      ['480px', '204px', '68px', '5', '3'],
-      ['360px', '182px', '56px', '4', '2'],
+    if (!/--card-media-h:\s*140px/.test(bare)) throw new Error('桌面铺顶封面高应为 140px');
+    if (!/--card-body-top:\s*65px/.test(bare)) throw new Error('桌面正文顶部偏移应为 65px');
+    for (const [bp, h, m, bt, l, ml] of [
+      ['1024px', '244px', '132px', '57px', '7', '5'],
+      ['720px', '224px', '120px', '49px', '6', '5'],
+      ['480px', '204px', '104px', '33px', '5', '5'],
+      ['360px', '182px', '92px', '21px', '4', '4'],
     ]) {
       const seg = [
         ...bare.matchAll(
@@ -9425,21 +9426,36 @@ const withEFP = (el, fn) => {
       if (
         !seg.includes('--card-h: ' + h) ||
         !seg.includes('--card-media-h: ' + m) ||
+        !seg.includes('--card-body-top: ' + bt) ||
         !seg.includes('--card-desc-lines: ' + l) ||
         !seg.includes('--card-media-desc-lines: ' + ml)
       )
-        throw new Error('缺 ' + bp + ' 卡高 / 封面 / 摘要联动变量');
+        throw new Error('缺 ' + bp + ' 卡高 / 铺顶封面 / 正文偏移 / 摘要联动变量');
     }
     const card = bare.match(/^\.card \{([^}]*)\}/m);
     if (!card || !/height:\s*var\(--card-h\)/.test(card[1]))
       throw new Error('.card 应用断点卡高变量');
     if (!/flex-direction:\s*column/.test(card[1])) throw new Error('.card 应是纵向 flex 容器');
     const media = bare.match(/^\.card-media \{([^}]*)\}/m);
-    if (!media || !/height:\s*var\(--card-media-h\)/.test(media[1]))
-      throw new Error('封面高度应与断点联动');
+    if (
+      !media ||
+      !/position:\s*absolute;\s*top:\s*0/.test(media[1]) ||
+      !/height:\s*var\(--card-media-h\)/.test(media[1])
+    )
+      throw new Error('封面应从卡片最顶部铺开并与断点联动');
+    const veil = bare.match(/^\.card-media::after \{([^}]*)\}/m);
+    if (!veil || !/color-mix\(in srgb, var\(--panel\)/.test(veil[1]))
+      throw new Error('封面遮罩应以 --panel 为色基自动适配亮暗主题');
+    if (!/^\.card-has-media \.card-body \{[^}]*padding-top:\s*var\(--card-body-top\)/m.test(bare))
+      throw new Error('有图卡正文顶部偏移应把标题推到封面遮罩区');
     const head = bare.match(/^\.card-head \{([^}]*)\}/m);
-    if (!head || !/flex:\s*0 0 28px/.test(head[1]) || !/height:\s*28px/.test(head[1]))
-      throw new Error('顶栏应固定 28px 且不被压缩');
+    if (
+      !head ||
+      !/position:\s*relative/.test(head[1]) ||
+      !/flex:\s*0 0 28px/.test(head[1]) ||
+      !/height:\s*28px/.test(head[1])
+    )
+      throw new Error('顶栏应叠在封面上、固定 28px 且不被压缩');
     if (!/^\.card-meta \{[^}]*height:\s*24px/m.test(bare))
       throw new Error('「时间 ⋯」融合胶囊视觉槽应为 24px');
     const title = bare.match(/^\.card-title \{([^}]*)\}/m);
@@ -9478,7 +9494,7 @@ const withEFP = (el, fn) => {
       throw new Error('窄屏卡内边距应收紧到 8px 上下 / 12px 左右');
     if (!/\.meta-date-day \{ display: none; \}/.test(block))
       throw new Error('窄卡上日期前缀应让位给频道名');
-    if (!/--card-media-desc-lines:\s*3/.test(segs.join('\n')))
+    if (!/--card-media-desc-lines:\s*5/.test(segs.join('\n')))
       throw new Error('窄屏带图卡摘要行数仍应由断点变量联动');
   });
   // v3.0.11 顶栏融合版：频道名 + 「时间 ⋯」融合胶囊占一条 28px 顶栏，触屏常显、无按钮组。

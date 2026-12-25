@@ -1,26 +1,28 @@
 /* @slice 03-cards-list.css */
-/* 卡片断点自适应高度矩阵（v3.0.11 顶栏融合版）：
-   顶部 28px 归属栏放「● 频道名 + 时间 ⋯ 融合胶囊」，之下有图才出封面、无图直接标题 + 摘要；
-   置底署名行整体撤掉，省出的高度全部还给正文。桌面卡高 264→252px、封面 116→108px；
-   摘要行数分「无图卡 --card-desc-lines」与「带图卡 --card-media-desc-lines」两档精算，
-   标题与顶栏 flex:0 0 auto 绝不压缩，仅摘要弹性吸收余量，同行同页严格等高。 */
+/* 卡片断点自适应高度矩阵（v3.0.12 封面铺顶 + 标题遮罩版）：
+   有图卡封面从卡片最顶部铺开（--card-media-h），顶栏 28px「● 频道名 + 时间 ⋯ 融合胶囊」
+   与标题行压在 --panel 色基的双层渐变遮罩上，摘要回到纯色正文区；无图卡保持纯色顶部对齐。
+   --card-body-top 精确把标题推到封面底部上方 8px，两行标题完整落在遮罩区，
+   摘要行数分「无图卡 --card-desc-lines」与「带图卡 --card-media-desc-lines」两档，
+   顶栏与标题 flex:0 0 auto 绝不压缩，仅摘要弹性吸收余量，同行同页严格等高。 */
 :root {
   --card-h: 252px;
-  --card-media-h: 108px;
+  --card-media-h: 140px;
+  --card-body-top: 65px;
   --card-desc-lines: 7;
-  --card-media-desc-lines: 3;
+  --card-media-desc-lines: 5;
 }
 @media (max-width: 1024px) {
-  :root { --card-h: 244px; --card-media-h: 100px; --card-desc-lines: 7; --card-media-desc-lines: 3; }
+  :root { --card-h: 244px; --card-media-h: 132px; --card-body-top: 57px; --card-desc-lines: 7; --card-media-desc-lines: 5; }
 }
 @media (max-width: 720px) {
-  :root { --card-h: 224px; --card-media-h: 88px; --card-desc-lines: 6; --card-media-desc-lines: 3; }
+  :root { --card-h: 224px; --card-media-h: 120px; --card-body-top: 49px; --card-desc-lines: 6; --card-media-desc-lines: 5; }
 }
 @media (max-width: 480px) {
-  :root { --card-h: 204px; --card-media-h: 68px; --card-desc-lines: 5; --card-media-desc-lines: 3; }
+  :root { --card-h: 204px; --card-media-h: 104px; --card-body-top: 33px; --card-desc-lines: 5; --card-media-desc-lines: 5; }
 }
 @media (max-width: 360px) {
-  :root { --card-h: 182px; --card-media-h: 56px; --card-desc-lines: 4; --card-media-desc-lines: 2; }
+  :root { --card-h: 182px; --card-media-h: 92px; --card-body-top: 21px; --card-desc-lines: 4; --card-media-desc-lines: 4; }
 }
 
 .grid {
@@ -62,18 +64,33 @@
   border-color: var(--border-strong);
 }
 
-/* 封面：紧贴顶部归属栏之下的整宽出血横图，不叠任何角标与浮层按钮（未读点已移入顶栏行首）。
+/* 封面：从卡片最顶部铺开的整宽出血背景图（顶栏与标题行叠在图上），不叠角标与浮层按钮。
    外层 .card 已有 overflow:hidden + 大圆角，这里把 hig 层给的 radius-sm 压成 0，
    让图片直接跟随卡片外圆角，不在四角露出内外两层圆角之间的细缝。 */
 .card .card-media {
   border-radius: 0;
 }
 .card-media {
-  position: relative;
+  position: absolute; top: 0; left: 0; right: 0;
+  z-index: 0;
   flex: 0 0 var(--card-media-h);
   height: var(--card-media-h);
   background: var(--media-bg);
   overflow: hidden;
+}
+/* 双层遮罩：顶部护住频道名与时间胶囊，下半段渐入 --panel 托住两行标题。
+   色基取 --panel 而非写死黑 / 白，亮暗主题与自定义强调色自动适配，文字对比度与卡面一致。 */
+.card-media::after {
+  content: ''; position: absolute; inset: 0; z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--panel) 82%, transparent) 0%,
+    color-mix(in srgb, var(--panel) 28%, transparent) 24%,
+    color-mix(in srgb, var(--panel) 46%, transparent) 46%,
+    color-mix(in srgb, var(--panel) 96%, transparent) 80%,
+    var(--panel) 100%
+  );
 }
 .card-media img {
   width: 100%; height: 100%;
@@ -99,10 +116,14 @@
 }
 
 .card-body {
+  position: relative; z-index: 2;
   padding: var(--sp-2) var(--sp-4) var(--sp-2);
   display: flex; flex-direction: column; flex: 1;
   min-height: 0;
 }
+/* 有图卡把正文顶部推到铺顶封面底部上方 8px，标题完整落在遮罩区、摘要落在纯色区；
+   无图卡沿用基础 8px 内距，顶部对齐，两类卡的标题 / 摘要样式与间距保持一致。 */
+.card-has-media .card-body { padding-top: var(--card-body-top); }
 
 /* 标题紧接顶栏 / 封面：最多两行、自然高度，不留固定两行空档；
    flex:0 0 auto 保证任何断点下标题都不被摘要挤压裁切。 */
@@ -165,6 +186,7 @@
 /* 卡片顶部归属栏：整卡宽度，左「● 频道名」、右「时间 ⋯」融合胶囊，固定 28px。
    归属信息与动作共用这一条顶栏，下方有图出封面、无图直接标题 + 摘要，彻底撤掉底栏。 */
 .card-head {
+  position: relative; z-index: 2;
   display: flex; align-items: center; gap: var(--sp-2);
   flex: 0 0 28px; height: 28px;
   padding: 0 var(--sp-3);
