@@ -49,9 +49,11 @@
   --media-bg: #eef1f6;
   --media-grad: linear-gradient(135deg, #f2f5fa, #e7ecf4);
   --media-ico: #7b8694;
-  /* 卡片铺顶封面的文字遮罩（亮色用白底、暗色用黑底，保证浅色图与深色图下文字均达 WCAG AA） */
+  /* 卡片铺顶封面的文字遮罩与自适应标题色（按封面亮度采样成对切换，亮暗主题共用） */
   --card-veil-top: rgba(255, 255, 255, .86);
   --card-veil-title: rgba(255, 255, 255, .80);
+  --card-title-on-light: #1b1b1b;
+  --card-title-on-dark: #f5f5f5;
   --switch-knob: #ffffff;
   --overlay: rgba(18, 22, 30, .42);
   --green: #0f7a43;

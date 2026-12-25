@@ -96,6 +96,21 @@
     var(--panel) 100%
   );
 }
+/* 标题色自适应封面亮度：图片加载后采样标题带，写 data-tone="light|dark"；
+   遮罩色基与文字色成对切换，中段通透区不变，任何主题下标题与频道名都达 WCAG AA。
+   无图卡 / 采样失败时不写 data-tone，沿用主题文字色与遮罩。 */
+.card-has-media[data-tone="light"] {
+  --card-veil-top: rgba(255, 255, 255, .86);
+  --card-veil-title: rgba(255, 255, 255, .80);
+  --card-tone-text: var(--card-title-on-light);
+}
+.card-has-media[data-tone="dark"] {
+  --card-veil-top: rgba(0, 0, 0, .80);
+  --card-veil-title: rgba(0, 0, 0, .78);
+  --card-tone-text: var(--card-title-on-dark);
+}
+.card-has-media[data-tone] .card-title { color: var(--card-tone-text); }
+.card-has-media[data-tone] .card-src { color: var(--card-tone-text); opacity: .82; }
 .card-media img {
   width: 100%; height: 100%;
   object-fit: cover;

@@ -9495,6 +9495,42 @@ const withEFP = (el, fn) => {
     if (/^\.card-meta \{[^}]*margin-top:\s*auto/m.test(bare))
       throw new Error('底栏署名行已撤掉，.card-meta 不应再贴卡片最底部');
   });
+  // v3.0.14 自适应标题色：采样封面标题带亮度后写 data-tone，遮罩与文字色成对切换。
+  t('style.css：标题色按封面亮度自适应（data-tone 成对切换遮罩与文字色）', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    if (
+      !/--card-title-on-light:\s*#1b1b1b/.test(bare) ||
+      !/--card-title-on-dark:\s*#f5f5f5/.test(bare)
+    )
+      throw new Error('缺亮 / 暗封面上的标题文字色令牌');
+    const light = bare.match(/^\.card-has-media\[data-tone="light"\] \{([^}]*)\}/m);
+    const dark = bare.match(/^\.card-has-media\[data-tone="dark"\] \{([^}]*)\}/m);
+    if (
+      !light ||
+      !/rgba\(255, 255, 255/.test(light[1]) ||
+      !/var\(--card-title-on-light\)/.test(light[1])
+    )
+      throw new Error('亮封面应配白罩 + 深色标题');
+    if (!dark || !/rgba\(0, 0, 0/.test(dark[1]) || !/var\(--card-title-on-dark\)/.test(dark[1]))
+      throw new Error('暗封面应配黑罩 + 浅色标题');
+    if (
+      !/\.card-has-media\[data-tone\] \.card-title \{ color: var\(--card-tone-text\); \}/.test(bare)
+    )
+      throw new Error('标题文字色应随 data-tone 切换');
+    if (
+      !/\.card-has-media\[data-tone\] \.card-src \{ color: var\(--card-tone-text\); opacity: \.82; \}/.test(
+        bare,
+      )
+    )
+      throw new Error('频道名应与标题同色阶、保持次要层级');
+    const parts = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'src', 'views', 'CardsView.parts.tsx'),
+      'utf8',
+    );
+    if (!/detectCardTone\(img\)/.test(parts) || !/data-tone=\{showMedia/.test(parts))
+      throw new Error('卡片应在图片加载后采样亮度并写 data-tone');
+  });
   // 窄屏（≤720）沿用同一套卡片结构，只收字号 / 内边距 / 信息量。
   t('style.css：窄屏卡片同结构收字号与信息量（带图卡摘要联动、日期前缀让位）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');

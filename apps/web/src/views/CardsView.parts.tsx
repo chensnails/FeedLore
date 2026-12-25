@@ -12,6 +12,7 @@ import { useRef, useState } from 'react';
 import type { AppState, Card as CardData, ViewMode } from '../core/types.ts';
 import { isImgFailed, markImgFailed } from '../imgFail.ts';
 import { widthSrcSet, widthVariant, withRetryParam } from '../imgSrc.ts';
+import { detectCardTone } from '../imgTone.ts';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
 import { CardActionsMenu, CopyButton, OpenButton } from '../ui/EntryActions.tsx';
 import { HighlightText } from '../ui/HighlightText.tsx';
@@ -31,6 +32,7 @@ export interface LazyImgProps {
   fallbackClass?: string;
   fbIcon?: string;
   priority?: boolean;
+  onLoad?: (img: HTMLImageElement) => void;
   onFail?: () => void;
 }
 
@@ -43,6 +45,7 @@ export function LazyImg({
   fallbackClass,
   fbIcon,
   priority,
+  onLoad,
   onFail,
 }: LazyImgProps) {
   const [state, setState] = useState('ok'); // ok | failed
@@ -67,9 +70,11 @@ export function LazyImg({
       srcSet={srcSet}
       sizes={srcSet ? sizes : undefined}
       alt={alt}
-      onLoad={(ev: ReactSyntheticEvent<HTMLImageElement>) =>
-        ev.currentTarget.classList.add('img-ready')
-      }
+      onLoad={(ev: ReactSyntheticEvent<HTMLImageElement>) => {
+        const img = ev.currentTarget;
+        img.classList.add('img-ready');
+        if (onLoad) onLoad(img);
+      }}
       onError={(ev: ReactSyntheticEvent<HTMLImageElement>) => {
         const img = ev.currentTarget;
         if (img.complete && img.naturalWidth > 0) return;
@@ -117,6 +122,7 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
   const srcName = e.feedName ? (s.shortFeedName ? s.shortFeedName(e.feedName) : e.feedName) : '';
   const hasImg = !!e.image;
   const [imgFailed, setImgFailed] = useState(false);
+  const [tone, setTone] = useState<'light' | 'dark' | null>(null);
   const showMedia = hasImg && !imgFailed && !isImgFailed(e.image);
   const fmtDate = s.fmtDate || ((d: unknown) => (d ? String(d) : ''));
   const fmtFull = s.fmtFull || ((d: unknown) => (d ? String(d) : ''));
@@ -137,7 +143,11 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
         fallbackClass="media-fallback"
         fbIcon="image"
         priority={priority}
-        onFail={() => setImgFailed(true)}
+        onLoad={(img) => setTone(detectCardTone(img))}
+        onFail={() => {
+          setImgFailed(true);
+          setTone(null);
+        }}
       />
     </div>
   ) : null;
@@ -187,6 +197,7 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
     <article
       className={'card' + (showMedia ? ' card-has-media' : '') + (e.isFavorite ? ' is-fav' : '')}
       data-id={e.id}
+      data-tone={showMedia ? tone || undefined : undefined}
       onClick={/** @param {*} [ev] */ (ev) => openFromClick(ev, e, onOpen)}
     >
       {head}
