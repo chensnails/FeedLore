@@ -1,24 +1,25 @@
 /* @slice 03-cards-list.css */
-/* 卡片断点自适应高度矩阵（v3.0.11 二次定稿）：
+/* 卡片断点自适应高度矩阵（v3.0.11 方案 A）：
    高度随屏幕尺寸阶梯变化，高度增量全部分配给封面与摘要行数，不让高度增长变成中段空白。
    桌面 1440+ 封顶 316px；小屏 360 收至 188px，保证一屏 3.5 行、双列比例合理。
-   署名行（含内联复制/打开）用 margin-top:auto 贴在卡片最底部，不压摘要。 */
+   来源上移到标题上方占一行，摘要行数各收 1 行保持总高度不变；
+   署名行（未读点 + 时间 + 单枚 ⋯ 菜单）用 margin-top:auto 贴在卡片最底部，不压摘要。 */
 :root {
   --card-h: 316px;
   --card-media-h: 176px;
-  --card-desc-lines: 11;
+  --card-desc-lines: 10;
 }
 @media (max-width: 1024px) {
-  :root { --card-h: 292px; --card-media-h: 152px; --card-desc-lines: 10; }
+  :root { --card-h: 292px; --card-media-h: 152px; --card-desc-lines: 9; }
 }
 @media (max-width: 720px) {
-  :root { --card-h: 248px; --card-media-h: 112px; --card-desc-lines: 8; }
+  :root { --card-h: 248px; --card-media-h: 112px; --card-desc-lines: 7; }
 }
 @media (max-width: 480px) {
-  :root { --card-h: 212px; --card-media-h: 96px; --card-desc-lines: 6; }
+  :root { --card-h: 212px; --card-media-h: 96px; --card-desc-lines: 5; }
 }
 @media (max-width: 360px) {
-  :root { --card-h: 188px; --card-media-h: 76px; --card-desc-lines: 5; }
+  :root { --card-h: 188px; --card-media-h: 76px; --card-desc-lines: 4; }
 }
 
 .grid {
@@ -159,12 +160,20 @@
 }
 .mini-tag-ai:hover { background: var(--accent-soft); }
 
-/* 复制 / 打开：并入置底署名行 .card-meta 尾的「一枚无框内联动作组」，与圆点、来源、时间共享同一基线。
-   不画外框 / 底色 / 大圆钮：两枚幽灵图标各 1.6em 见方，图标随 --fs-sm 缩放，
-   静止色 --text-faint 与时间戳同族；两枚都在时中间一条 1px 细线（inset box-shadow），
-   只剩一枚时细线自动消失。指针真正落到某一枚上时才浮出极淡圆角底，不做整组控件岛。
-   桌面未悬浮全显示、卡片悬停 / 键盘聚焦时收紧来源与时间；触屏常显并守住 24×44 命中。
-   无渐变遮罩、无独立底栏、不压摘要尾行。 */
+/* 来源上移到标题上方（方案 A）：归属信息占整卡宽度，长频道名完整显示，
+   不再与时间 / 动作争抢置底那一行的宽度。 */
+.card-src {
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-bottom: var(--sp-1);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* 置底署名行尾的单枚 ⋯ 动作触发器：与圆点、时间共享基线，默认安静、常显；
+   点击弹出「复制链接 / 打开原文」菜单（Portal 挂 body，避开 .card 的 overflow 与 hover transform）。 */
 .card-foot {
   margin-left: auto; padding-left: var(--sp-1);
   flex: 0 0 auto; display: inline-flex; align-items: center;
@@ -173,64 +182,63 @@
   opacity: 1;
   pointer-events: auto;
 }
-.card-foot .btn-copy,
-.card-foot .btn-open {
-  flex: 0 0 auto;
-  position: relative;
-  width: 1.6em; height: 1.8em; padding: 0;
-  justify-content: center;
-  border: 0;
-  border-radius: var(--radius-sm);
+.card-act-btn {
+  flex: 0 0 auto; position: relative;
+  width: 24px; height: 24px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-faint);
+  cursor: pointer;
   transition: background var(--dur-base), color var(--dur-base), transform var(--dur-fast);
 }
-/* 命中区补到 24×24 以上，不占布局宽度、不越过中间细线 */
-.card-foot .btn-copy::before,
-.card-foot .btn-open::before {
-  content: ''; position: absolute; inset: -2px -3px;
-}
-/* 两枚动作都在时才有细线；只剩一枚时自然收成单图标 */
-.card-foot .btn-copy + .btn-open {
-  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--text-faint) 30%, transparent);
-}
-.card-foot .btn-copy .ico,
-.card-foot .btn-open .ico { width: 1em; height: 1em; }
-/* 桌面 hover 卡片：来源与时间让位收紧，图标提亮一档，但不浮出整组外框 */
+/* 命中区补到 30×30，不占布局宽度 */
+.card-act-btn::before { content: ''; position: absolute; inset: -3px; }
+.card-act-btn .ico { width: 15px; height: 15px; }
 @media (hover: hover) and (pointer: fine) {
-  .card:hover .card-foot .btn-copy,
-  .card:hover .card-foot .btn-open,
-  .card:focus-within .card-foot .btn-copy,
-  .card:focus-within .card-foot .btn-open { color: var(--text-muted); }
-  .card-meta .src-pill,
-  .card-meta .meta-date,
-  .card-meta .meta-sep {
-    transition: max-width var(--dur-base) ease, font-size var(--dur-base) ease,
-      margin var(--dur-base) ease;
-  }
-  .card:hover .card-meta .src-pill,
-  .card:focus-within .card-meta .src-pill {
-    max-width: 38%;
-    font-size: .9em;
-  }
-  .card:hover .card-meta .meta-date,
-  .card:focus-within .card-meta .meta-date { font-size: .9em; }
-  .card:hover .card-meta .meta-sep,
-  .card:focus-within .card-meta .meta-sep { margin: 0 -6px; }
+  .card:hover .card-act-btn,
+  .card:focus-within .card-act-btn { color: var(--text-muted); }
 }
-.card-foot .btn-copy:hover,
-.card-foot .btn-open:hover {
+.card-act-btn:hover,
+.card-act-btn[aria-expanded="true"] {
   background: var(--chip-bg);
   color: var(--accent-text);
 }
-.card-foot .btn-copy:active,
-.card-foot .btn-open:active {
+.card-act-btn:active { transform: scale(var(--hig-press-scale)); }
+
+/* 卡片动作菜单：与 .link-menu 同一套浮层语言，仅两项且不带链接摘要 */
+.card-action-menu {
+  position: fixed;
+  z-index: var(--z-menu);
+  width: 148px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-3);
+  padding: var(--sp-1);
+  display: flex; flex-direction: column; gap: 2px;
+  animation: linkMenuIn var(--dur-base) ease-out;
+}
+.card-action-item {
+  display: flex; align-items: center; gap: var(--sp-2);
+  width: 100%; min-height: 36px; padding: 0 var(--sp-2);
+  border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text);
+  font-family: inherit; font-size: var(--fs-sm); font-weight: 500;
+  text-align: left; text-decoration: none; cursor: pointer;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+.card-action-item .ico { width: 14px; height: 14px; flex: 0 0 auto; color: var(--text-muted); }
+.card-action-item:hover,
+.card-action-item:focus-visible {
   background: var(--accent-soft);
   color: var(--accent-text);
-  transform: scale(var(--hig-press-scale));
 }
-.card-foot .btn-copy.copied { background: var(--ok-bg); color: var(--ok-text); }
-/* 触屏 / 无悬停设备 / 窄屏：内联动作必须常显，不能依赖 hover 才能发现 */
+.card-action-item:hover .ico,
+.card-action-item:focus-visible .ico { color: var(--accent-text); }
+.card-action-item.copied { color: var(--ok-text); }
+.card-action-item.copied .ico { color: var(--ok-text); }
+/* 触屏 / 无悬停设备 / 窄屏：动作触发器必须常显，不能依赖 hover 才能发现 */
 @media (hover: none), (pointer: coarse), (max-width: 720px) {
   .card-foot { opacity: 1; pointer-events: auto; }
 }
@@ -243,10 +251,8 @@
   .card-title { font-size: var(--fs-md); margin-bottom: var(--sp-1); }
   .card-desc { line-height: 1.55; }
   .card-has-media .card-desc { -webkit-line-clamp: 1; }
-  /* 窄卡上「今天 / 昨天」前缀让位给来源名称，只留具体时间；时间字号略收一档给来源多留字数 */
+  /* 窄卡上「今天 / 昨天」前缀让位，置底行只留具体时间（来源已上移，不再争宽） */
   .meta-date-day { display: none; }
-  .card-meta { gap: var(--sp-1); }
-  .card-meta .meta-date { font-size: .92em; }
 }
 
 /* 复制 / 打开的统一按钮族（v3.0.10）。
@@ -495,9 +501,9 @@
 }
 .toast-stack .toast.show { transform: none; }
 
-/* ---------- 卡片最底部的署名行（圆点 · 来源 · 时间 · 复制/打开） ----------
-   v3.0.11 二次定稿：整条署名行用 margin-top:auto 贴卡片底部，与摘要互不重叠。
-   来源降为安静的次要文字；未读圆点在行首；复制/打开作为内联动作组在行尾，
+/* ---------- 卡片最底部的署名行（圆点 · 时间 · ⋯） ----------
+   v3.0.11 方案 A：整条署名行用 margin-top:auto 贴卡片底部，与摘要互不重叠。
+   来源已上移到标题上方；未读圆点在行首，单枚 ⋯ 动作触发器在行尾，
    两类卡片共用同一条元信息基线，封面不再叠任何角标。 */
 .card-meta {
   display: flex; align-items: center; gap:var(--sp-2);
@@ -515,17 +521,6 @@
   padding:2px var(--sp-2);
   font-weight: 600;
   max-width: 62%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-/* 署名行里的来源：纯文字（无底色 / 无胶囊），自动填满剩余宽度、放不下就省略号；
-   卡片悬停时收窄到 38%，把呼吸空间让给复合动作胶囊。 */
-.card-meta .src-pill {
-  flex: 1 1 auto; min-width: 0; max-width: none;
-  color: var(--text-muted);
-  background: none;
-  padding: 0;
-  border-radius: 0;
-  font-weight: 500;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .meta-size {

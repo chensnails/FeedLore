@@ -13,12 +13,14 @@
 
 import { core } from '@core';
 import {
+  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useEffect,
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon.tsx';
 
 const S = () => core;
@@ -48,7 +50,7 @@ export function safeHref(h: unknown): string {
 /** 复制 + 反馈的唯一实现：成功换勾 1.6s，失败 toast 提示。
  *  两个视觉（.btn-copy / .icon-btn）共用它，避免第三份复制逻辑再长出来。
  *  连续点击重置计时，避免第二次点击被第一次的定时器提前熄灭。 */
-function useCopyAction() {
+export function useEntryCopy() {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
   useEffect(
@@ -78,7 +80,7 @@ function useCopyAction() {
  *  labeled=true 时显示文案（复制链接 / 已复制），用于正文底部与详情弹窗；
  *  默认是 32px 图标方块，靠 data-tip 在指针悬停 / 键盘聚焦时出提示。 */
 export function CopyButton({ e, labeled = false }: { e: LinkEntry; labeled?: boolean }) {
-  const { copied, run } = useCopyAction();
+  const { copied, run } = useEntryCopy();
   const list = copyableLinks(e);
 
   // 没有链接就什么都不渲染（两页一致；见文件头注释）
@@ -117,7 +119,7 @@ export function CopyButton({ e, labeled = false }: { e: LinkEntry; labeled?: boo
 /** 紧凑版复制按钮（日报条目用）：同样是「复制链接 + 成功换勾」，
  *  只是视觉是 .icon-btn —— 行为与 CopyButton 共用同一个 hook，不再各写一份。 */
 export function CopyIconButton({ url }: { url?: string | null }) {
-  const { copied, run } = useCopyAction();
+  const { copied, run } = useEntryCopy();
   if (!url) return null;
   return (
     <button
@@ -165,6 +167,163 @@ export function ArtActions({ e, extraActions }: { e: LinkEntry; extraActions?: R
       <CopyButton e={e} labeled />
       <OpenButton e={e} labeled />
       {extraActions}
+    </div>
+  );
+}
+
+/** 卡片置底署名行的单枚动作触发器（⋯）：把复制 / 打开收进一枚菜单，
+ *  不再与来源标题争抢同一行宽度。菜单以 Portal 挂到 body（fixed 定位），
+ *  避开 .card 的 overflow:hidden 与 hover transform 包含块；键盘 Esc / ↑↓ / 外点关闭，
+ *  关闭后焦点回到触发器。复制链接复用 useEntryCopy，多条链接仍走 openLinkMenu。 */
+export function CardActionsMenu({ e }: { e: LinkEntry }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<CSSProperties>({});
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const { copied, run } = useEntryCopy();
+  const list = copyableLinks(e);
+  const openUrl = safeHref(e.sourceUrl) || safeHref(e.link);
+  const canCopy = list.length > 0;
+  const canOpen = !!openUrl;
+
+  const close = (returnFocus = false) => {
+    setOpen(false);
+    if (returnFocus && btnRef.current) btnRef.current.focus();
+  };
+
+  const toggle = () => {
+    if (open) {
+      close();
+      return;
+    }
+    const r = btnRef.current?.getBoundingClientRect();
+    const menuW = 148;
+    const menuH = (canCopy ? 40 : 0) + (canOpen ? 40 : 0) + 8;
+    const left = r
+      ? Math.min(Math.max(8, r.right - menuW), Math.max(8, window.innerWidth - menuW - 8))
+      : 8;
+    let top = r ? r.bottom + 6 : 8;
+    if (r && top + menuH > window.innerHeight - 8) top = Math.max(8, r.top - menuH - 6);
+    setPos({ left, top });
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocDown = (ev: MouseEvent) => {
+      const t = ev.target;
+      if (t instanceof Node && (menuRef.current?.contains(t) || btnRef.current?.contains(t)))
+        return;
+      close();
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        close(true);
+        return;
+      }
+      if (ev.key === 'Tab') {
+        close();
+        return;
+      }
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('button, a') || []);
+        if (!items.length) return;
+        ev.preventDefault();
+        const idx = items.indexOf(document.activeElement as HTMLElement);
+        const next =
+          ev.key === 'ArrowDown'
+            ? (idx + 1) % items.length
+            : (idx - 1 + items.length) % items.length;
+        items[next]?.focus();
+      }
+    };
+    const onDismiss = () => close();
+    // 延后一帧挂外点关闭，避免这次点击本身把刚打开的菜单关掉
+    const timer = window.setTimeout(() => {
+      document.addEventListener('mousedown', onDocDown, true);
+      document.addEventListener('keydown', onKey, true);
+      window.addEventListener('resize', onDismiss, { passive: true });
+      window.addEventListener('scroll', onDismiss, { capture: true, passive: true });
+    }, 0);
+    const focusTimer = window.setTimeout(() => {
+      menuRef.current?.querySelector<HTMLElement>('button, a')?.focus();
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('mousedown', onDocDown, true);
+      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('resize', onDismiss);
+      window.removeEventListener('scroll', onDismiss, true);
+    };
+  }, [open]);
+
+  const onCopy = () => {
+    close();
+    const first = list[0];
+    if (list.length > 1) {
+      if (S().openLinkMenu && btnRef.current) S().openLinkMenu(btnRef.current, list, run);
+      else if (first) run(first);
+    } else if (first) {
+      run(first);
+    }
+  };
+
+  if (!canCopy && !canOpen) return null;
+
+  return (
+    <div className="card-foot">
+      <button
+        ref={btnRef}
+        type="button"
+        className="card-act-btn"
+        aria-label="更多操作"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-tip="更多操作"
+        onClick={toggle}
+      >
+        <Icon n="more" />
+      </button>
+      {open
+        ? createPortal(
+            <div
+              ref={menuRef}
+              className="card-action-menu"
+              role="menu"
+              aria-label="条目动作"
+              style={pos}
+            >
+              {canCopy ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={'card-action-item' + (copied ? ' copied' : '')}
+                  onClick={onCopy}
+                >
+                  <Icon n={copied ? 'check' : 'copy'} />
+                  <span>{copied ? '已复制' : '复制链接'}</span>
+                </button>
+              ) : null}
+              {canOpen ? (
+                <a
+                  role="menuitem"
+                  className="card-action-item"
+                  href={openUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => close()}
+                >
+                  <Icon n="arrow-up-right" />
+                  <span>打开原文</span>
+                </a>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

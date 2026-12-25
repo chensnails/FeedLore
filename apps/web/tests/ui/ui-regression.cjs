@@ -7136,6 +7136,8 @@ const withEFP = (el, fn) => {
   await cardsLoad(true);
   await sleep(60);
   const C = (sel) => cardsEl.querySelector(sel);
+  /* 卡片 ⋯ 菜单以 Portal 挂在 body，不能从 cardsEl 内查 */
+  const CM = (sel) => w.document.querySelector(sel);
   const CA = (sel) => [...cardsEl.querySelectorAll(sel)];
   const cardIds = () => CA('#grid .card').map((el) => el.getAttribute('data-id'));
 
@@ -7516,7 +7518,7 @@ const withEFP = (el, fn) => {
   C('#feedDD .dd-sheet-close').click();
   await sleep(20);
   w.matchMedia = realMM;
-  t('卡片内容：标题 / 来源短名 / 日期 / 置底署名行内动作（卡片不放体积标签）', () => {
+  t('卡片内容：来源上移 / 标题 / 日期 / 置底单枚 ⋯ 菜单（卡片不放体积标签）', () => {
     const c1 = C('#grid .card[data-id="e1"]');
     if (c1.querySelector('.card-title').textContent !== '条目一') throw new Error('标题');
     // v3.0.10：封面只留「图 + 未读点」，来源 / 体积 / 日期 / 动作全部回到正文区
@@ -7525,10 +7527,13 @@ const withEFP = (el, fn) => {
     if (c1.querySelector('.card-media .btn-copy') || c1.querySelector('.card-media .btn-open'))
       throw new Error('封面不应再压浮层动作按钮');
     if (c1.querySelector('.card-date')) throw new Error('旧 .card-date 应已收进 .card-meta');
-    const meta = c1.querySelector('.card-meta .src-pill');
-    if (!meta || meta.textContent !== '例子星球')
-      throw new Error('来源短名: ' + (meta && meta.textContent));
-    // v3.0.11 卡片重设计：体积 / 大小标签从卡片移除（列表视图仍保留），封面不叠未读点
+    // v3.0.11 方案 A：来源上移到标题上方占整卡宽度，置底行不再放来源与分隔点
+    const src = c1.querySelector('.card-src');
+    if (!src || src.textContent !== '例子星球')
+      throw new Error('来源短名: ' + (src && src.textContent));
+    if (c1.querySelector('.card-meta .src-pill') || c1.querySelector('.card-meta .meta-sep'))
+      throw new Error('置底署名行不应再挤来源与分隔点');
+    // 体积 / 大小标签从卡片移除（列表视图仍保留），封面不叠未读点
     if (c1.querySelector('.card .meta-size')) throw new Error('卡片不应再展示体积 / 大小标签');
     if (c1.querySelector('.card-media .card-dot'))
       throw new Error('未读圆点应统一放进标题下方的署名行，封面不叠角标');
@@ -7539,15 +7544,17 @@ const withEFP = (el, fn) => {
     const date = c1.querySelector('.card-meta .meta-date');
     if (!date || date.textContent !== '2026-10-15')
       throw new Error('日期: ' + (date && date.textContent));
-    if (!c1.querySelector('.card-meta .meta-sep')) throw new Error('来源与日期之间应有分隔点');
-    if (!c1.querySelector('.card-meta .card-foot a.btn-open[href]'))
-      throw new Error('有原文地址应在置底署名行内渲染打开按钮');
-    if (!c1.querySelector('.card-meta .card-foot .btn-copy'))
-      throw new Error('有链接应在置底署名行内渲染复制按钮');
-    // 正文顺序：标题 → 摘要 → 置底署名行（圆点 + 来源 + 时间 + 复制/打开同基线）
+    if (!c1.querySelector('.card-meta .card-foot .card-act-btn[aria-haspopup="menu"]'))
+      throw new Error('有链接应在置底署名行内渲染单枚 ⋯ 菜单触发器');
+    // 正文顺序：来源 → 标题 → 摘要 → 置底署名行（圆点 + 时间 + ⋯）
     const kids = [...c1.querySelector('.card-body').children].map((x) => x.className.split(' ')[0]);
-    if (kids[0] !== 'card-title' || kids[1] !== 'card-desc' || kids[2] !== 'card-meta')
-      throw new Error('正文顺序应为 标题 → 摘要 → 置底署名行：' + kids.join(','));
+    if (
+      kids[0] !== 'card-src' ||
+      kids[1] !== 'card-title' ||
+      kids[2] !== 'card-desc' ||
+      kids[3] !== 'card-meta'
+    )
+      throw new Error('正文顺序应为 来源 → 标题 → 摘要 → 置底署名行：' + kids.join(','));
   });
   t('卡面标记：收藏强调条 + 未读圆点（已读只藏圆点，卡面不变淡）', () => {
     const c1 = C('#grid .card[data-id="e1"]');
@@ -7570,24 +7577,46 @@ const withEFP = (el, fn) => {
        未读信息与「打开」入口都由标题按钮承担。 */
     if (c1.getAttribute('role') || c1.hasAttribute('tabindex'))
       throw new Error('卡片不应再声明 role/tabindex');
-    /* e2 没有任何链接：复制与打开都不渲染（两页统一为「没有链接就不渲染」，
+    /* e2 没有任何链接：动作触发器不渲染（两页统一为「没有链接就不渲染」，
        之前卡片页会画一个置灰的复制图标），也不该留一条空白动作栏。 */
-    if (c2.querySelector('.btn-copy')) throw new Error('无链接卡片不该渲染复制按钮');
-    if (c2.querySelector('.btn-open')) throw new Error('无原文地址不应渲染打开按钮');
-    if (c2.querySelector('.card-foot')) throw new Error('没有动作时不该留空的操作条');
-    // 有链接的卡片与有图卡共用置底署名行内动作组（封面不再有浮层动作）
+    if (c2.querySelector('.btn-copy') || c2.querySelector('.btn-open'))
+      throw new Error('无链接卡片不该渲染复制 / 打开按钮');
+    if (c2.querySelector('.card-act-btn') || c2.querySelector('.card-foot'))
+      throw new Error('没有动作时不该留空的触发器或操作条');
+    // 有链接的卡片与有图卡共用置底署名行内单枚 ⋯ 触发器（封面不再有浮层动作）
     const foot = C('#grid .card[data-id="e1"] .card-meta .card-foot');
-    if (!foot || !foot.querySelector('.btn-copy') || !foot.querySelector('.btn-open')) {
-      throw new Error('有链接的卡片应在置底 .card-meta 内渲染复制 + 打开');
-    }
+    const act = foot && foot.querySelector('.card-act-btn');
+    if (!act) throw new Error('有链接的卡片应在置底 .card-meta 内渲染 ⋯ 菜单触发器');
     if (C('#grid .card[data-id="e1"] .card-media-actions'))
       throw new Error('封面浮层动作 .card-media-actions 应已移除');
-    // 图标按钮用 data-tip 供悬停 / 键盘提示，不再靠原生 title 拖慢反馈
-    const copyBtn = foot.querySelector('.btn-copy');
-    if ((copyBtn.getAttribute('data-tip') || '').indexOf('复制链接') !== 0)
-      throw new Error('复制按钮缺 data-tip: ' + copyBtn.getAttribute('data-tip'));
-    if (foot.querySelector('.btn-open').getAttribute('data-tip') !== '打开原文')
-      throw new Error('打开按钮缺 data-tip');
+    if (
+      act.getAttribute('aria-label') !== '更多操作' ||
+      act.getAttribute('aria-expanded') !== 'false'
+    )
+      throw new Error('⋯ 触发器缺无障碍标签或初始展开态不对');
+  });
+  const actBtn = C('#grid .card[data-id="e1"] .card-act-btn');
+  actBtn.click();
+  await sleep(30);
+  t('卡片 ⋯ 菜单：点开弹出「复制链接 / 打开原文」，不再挤占来源行', () => {
+    const menu = CM('.card-action-menu[role="menu"]');
+    if (!menu) throw new Error('点 ⋯ 后应在 body 浮层渲染动作菜单');
+    const items = [...menu.querySelectorAll('.card-action-item')].map((x) => x.textContent.trim());
+    if (items.join('|') !== '复制链接|打开原文')
+      throw new Error('菜单项应为 复制链接 / 打开原文：' + items.join('|'));
+    if (actBtn.getAttribute('aria-expanded') !== 'true')
+      throw new Error('触发器未同步 aria-expanded');
+  });
+  C('#grid .card[data-id="e1"] .card-act-btn').dispatchEvent(
+    new w.MouseEvent('mousedown', { bubbles: true }),
+  );
+  // Esc 关闭并把焦点还给触发器（菜单监听挂在 document 捕获阶段）
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await sleep(30);
+  t('卡片 ⋯ 菜单：Esc 关闭并复原 aria-expanded', () => {
+    if (CM('.card-action-menu')) throw new Error('Esc 未关闭动作菜单');
+    if (actBtn.getAttribute('aria-expanded') !== 'false')
+      throw new Error('关闭后 aria-expanded 未复原');
   });
   t('统一卡高：有图卡带 card-has-media，无图卡不带', () => {
     if (!C('#grid .card[data-id="e1"]').classList.contains('card-has-media'))
@@ -7615,10 +7644,11 @@ const withEFP = (el, fn) => {
     const c1 = C('#grid .card[data-id="e1"]');
     if (c1.querySelector('.card-media')) throw new Error('失败图仍占着媒体区');
     if (c1.classList.contains('card-has-media')) throw new Error('降级后不该再算有图卡');
-    if (!c1.querySelector('.card-meta .src-pill')) throw new Error('降级后应补回来源行');
+    if (!c1.querySelector('.card-src')) throw new Error('降级后应保留标题上方的来源行');
     if (!c1.querySelector('.card-meta .card-dot:not(.is-read)'))
       throw new Error('降级后未读圆点应进信息行');
-    if (!c1.querySelector('.card-foot .btn-copy')) throw new Error('降级后复制按钮应在底部操作条');
+    if (!c1.querySelector('.card-foot .card-act-btn'))
+      throw new Error('降级后 ⋯ 动作触发器应在置底署名行');
   });
 
   // 卡片详情弹窗（桌面形态：居中模态）
@@ -7690,12 +7720,17 @@ const withEFP = (el, fn) => {
   t('再点一次取消收藏（回到初始态，不影响后续用例）', () => {
     if (C('.modal .art-actions .btn-fav.is-fav')) throw new Error('未取消收藏');
   });
-  C('#grid .card[data-id="e1"] .btn-copy').click();
+  // 先关掉上一条用例打开的 ⋯ 菜单，再验证卡内触发器不冒泡到详情弹窗
+  C('#grid .card[data-id="e1"] .card-act-btn').click();
   await sleep(30);
-  t('点卡内复制按钮不应再触发弹窗', () => {
+  C('#grid .card[data-id="e1"] .card-act-btn').click();
+  await sleep(30);
+  t('点卡内 ⋯ 触发器不应再触发弹窗', () => {
     const reads = callsOf('cardsDetailRead').length - readsBeforeCardOpen;
     if (reads !== 1) throw new Error('卡内按钮被劫持：本次多记了 ' + reads + ' 次');
   });
+  C('#grid .card[data-id="e1"] .card-act-btn').click();
+  await sleep(30);
   const detailGets = () => callsOf('apiFetch').filter((c) => c[1] === '/api/entries/e1').length;
   const getsBefore = detailGets();
   cardsTick();
@@ -7991,9 +8026,11 @@ const withEFP = (el, fn) => {
   if (gridItem) gridItem.click();
   await sleep(40);
 
-  // 复制（多条走菜单）
+  // 复制（先点 ⋯ 展开菜单，再点「复制链接」；多条走选择菜单）
   clipboardWrites.length = 0;
-  C('#grid .card[data-id="e1"] .btn-copy').click();
+  C('#grid .card[data-id="e1"] .card-act-btn').click();
+  await sleep(30);
+  CM('.card-action-menu .card-action-item:first-child').click();
   await sleep(40);
   t('复制：多条走选择菜单 + 写入剪贴板 + toast', () => {
     const menu = callsOf('openLinkMenu');
@@ -9357,16 +9394,16 @@ const withEFP = (el, fn) => {
       throw new Error('卡片网格不要再写死两栏（宽屏应自适应更多栏）');
     }
   });
-  // v3.0.11 二次定稿：卡片高度按断点阶梯自适应，增量全部分配给封面与摘要行数；署名行置底。
+  // v3.0.11 方案 A：卡片高度按断点阶梯自适应，增量全部分配给封面与摘要行数；来源上移占一行，摘要各收 1 行。
   t('style.css：卡片断点自适应高度（188/212/248/292/316）、封面联动、署名行置底', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
     if (!/--card-h:\s*316px/.test(bare)) throw new Error('桌面卡高应为 316px');
     for (const [bp, h, m, l] of [
-      ['1024px', '292px', '152px', '10'],
-      ['720px', '248px', '112px', '8'],
-      ['480px', '212px', '96px', '6'],
-      ['360px', '188px', '76px', '5'],
+      ['1024px', '292px', '152px', '9'],
+      ['720px', '248px', '112px', '7'],
+      ['480px', '212px', '96px', '5'],
+      ['360px', '188px', '76px', '4'],
     ]) {
       const seg = [
         ...bare.matchAll(
@@ -9415,49 +9452,48 @@ const withEFP = (el, fn) => {
     if (!/\.meta-date-day \{ display: none; \}/.test(block))
       throw new Error('窄卡上「今天 / 昨天」前缀应让位给来源名称');
   });
-  // v3.0.11 四次定稿：复制 / 打开合为一枚无框内联动作组并入置底署名行；桌面未悬浮全显示、
-  // 悬浮时压缩来源与时间；触屏常显；无大圆钮 / 无底栏 / 无渐变 / 无绝对定位。
-  t('style.css：无框内联动作组置底署名行（桌面常显+悬浮压缩来源时间、触屏常显、无大圆钮）', () => {
+  // v3.0.11 方案 A：来源上移到标题上方占整卡宽度；置底署名行只留圆点 + 时间 + 单枚 ⋯ 菜单。
+  t('style.css：来源上移 + 置底单枚 ⋯ 菜单（不压缩来源、触屏常显、无按钮组）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const src = bare.match(/^\.card-src \{([^}]*)\}/m);
+    if (!src) throw new Error('缺 .card-src 来源上移规则');
+    if (!/overflow:\s*hidden;\s*text-overflow:\s*ellipsis/.test(src[1]))
+      throw new Error('来源行应整卡宽度、单行省略号');
+    if (!/font-size:\s*var\(--fs-xs\)/.test(src[1])) throw new Error('来源应为次要小字');
     const foot = bare.match(/^\.card-foot \{([^}]*)\}/m);
     if (!foot) throw new Error('缺 .card-foot 规则');
-    if (/position:\s*absolute/.test(foot[1])) throw new Error('内联动作组不应绝对定位压在正文上');
-    if (!/margin-left:\s*auto/.test(foot[1])) throw new Error('内联动作组应贴在署名行尾');
+    if (/position:\s*absolute/.test(foot[1])) throw new Error('动作触发器不应绝对定位压在正文上');
+    if (!/margin-left:\s*auto/.test(foot[1])) throw new Error('动作触发器应贴在署名行尾');
     if (!/opacity:\s*1/.test(foot[1]) || !/pointer-events:\s*auto/.test(foot[1]))
-      throw new Error('桌面未悬浮时署名行与动作组应全部显示');
+      throw new Error('桌面未悬浮时 ⋯ 触发器应全部显示');
     if (/border:|border-radius:|background:\s*color-mix/.test(foot[1]))
-      throw new Error('动作组不应画外框 / 底色 / 大圆钮，必须与元信息文字同族');
-    const hoverBlocks = [
-      ...bare.matchAll(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/g),
-    ].map((m) => m[1]);
-    const hb = hoverBlocks.find((b) => b.includes('.card:hover .card-foot'));
-    if (!hb || !/\.card:hover \.card-foot \.btn-copy/.test(hb))
-      throw new Error('卡片悬停 / 键盘聚焦时图标应提亮一档');
-    if (!/\.card:hover \.card-meta \.src-pill,[\s\S]{0,120}max-width:\s*38%/.test(hb))
-      throw new Error('桌面悬停时应压缩来源宽度给动作让位');
-    if (!/\.card:hover \.card-meta \.meta-date,[\s\S]{0,120}font-size:\s*\.9em/.test(hb))
-      throw new Error('桌面悬停时应压缩时间字号');
+      throw new Error('动作触发器不应画外框 / 底色 / 大圆钮');
+    const btn = bare.match(/^\.card-act-btn \{([^}]*)\}/m);
+    if (!btn || !/background:\s*transparent/.test(btn[1]) || !/border:\s*0/.test(btn[1]))
+      throw new Error('⋯ 触发器应为透明无框幽灵按钮');
+    if (!/color:\s*var\(--text-faint\)/.test(btn[1]))
+      throw new Error('静止色应降到 --text-faint，与元信息同族');
+    const menu = bare.match(/^\.card-action-menu \{([^}]*)\}/m);
+    if (!menu || !/position:\s*fixed/.test(menu[1]) || !/z-index:\s*var\(--z-menu\)/.test(menu[1]))
+      throw new Error('动作菜单应挂在 body 的 fixed 浮层，避开卡片 overflow 裁切');
+    if (!/^\.card-action-item \{[^}]*min-height:\s*36px/m.test(bare))
+      throw new Error('菜单项应有充足点击高度');
     if (
       !/@media \(hover: none\), \(pointer: coarse\), \(max-width: 720px\) \{[^}]*\.card-foot \{ opacity:\s*1; pointer-events: auto; \}/.test(
         bare,
       )
     )
-      throw new Error('无悬停能力的设备上操作组必须常显');
-    const copy = bare.match(/^\.card-foot \.btn-copy,\s*\.card-foot \.btn-open \{([^}]*)\}/m);
-    if (!copy) throw new Error('缺卡片操作按钮基础规则');
-    if (!/background:\s*transparent/.test(copy[1]) || !/border:\s*0/.test(copy[1]))
-      throw new Error('动作组内两半区应为透明无框幽灵按钮');
-    if (!/color:\s*var\(--text-faint\)/.test(copy[1]))
-      throw new Error('静止色应降到 --text-faint，与元信息同族');
-    if (!/width:\s*1\.6em/.test(copy[1])) throw new Error('动作半区宽度应随元信息字号自适应');
-    if (!/\.card-foot \.btn-copy \+ \.btn-open \{[^}]*box-shadow:\s*inset 1px 0 0/.test(bare))
-      throw new Error('两枚动作都在时中间应有 1px 细线，且单枚时自动消失');
+      throw new Error('无悬停能力的设备上动作触发器必须常显');
+    if (/\.card:hover \.card-meta \.src-pill/.test(bare))
+      throw new Error('来源已上移，不该再保留悬停压缩来源规则');
+    if (/\.card-foot \.btn-copy|\.card-foot \.btn-open/.test(bare))
+      throw new Error('卡片置底不应再并排渲染复制 / 打开两枚图标');
     if (/\.card-foot::before/.test(bare)) throw new Error('置底内联动作不应再压面板色渐变遮罩');
     if (/\.card-foot \.meta-size/.test(bare)) throw new Error('卡片底部体积标签样式应已移除');
   });
-  // v3.0.10：无图卡不再用主色徽记带锚定，两类卡共用同一条中性「来源 + 日期」元信息行
-  t('视觉：卡片元信息行中性化（来源 + 日期，不再做整条主色徽记带）', () => {
+  // v3.0.11 方案 A：无图卡不再用主色徽记带锚定，两类卡共用同一条中性「圆点 + 日期 + ⋯」元信息行
+  t('视觉：卡片元信息行中性化（日期 + ⋯，不再做整条主色徽记带）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const metas = [...css.matchAll(/\.card-meta \{([^}]*)\}/g)].map((m) => m[1]);
     if (!metas.length) throw new Error('缺 .card-meta 基础规则');
@@ -9469,9 +9505,9 @@ const withEFP = (el, fn) => {
     }
     const base = metas.find((body) => /display:\s*flex/.test(body));
     if (!base || !/gap:\s*var\(--sp-2\)/.test(base))
-      throw new Error('元信息行应是「圆点 + 来源 + 日期」的 flex 行');
-    if (!/\.card-meta \.src-pill \{[^}]*max-width:\s*none/.test(css))
-      throw new Error('元信息行来源不应再被 62% 上限挤压');
+      throw new Error('元信息行应是「圆点 + 日期 + ⋯」的 flex 行');
+    if (/\.card-meta \.src-pill \{/.test(css))
+      throw new Error('来源已上移到 .card-src，置底行不应再留 .src-pill 规则');
   });
   // v3.0.10：复制 / 打开按钮的视觉分层、文案变体、命中区与详情吸底
   t('视觉：复制 / 打开按钮分层（打开=主色浅底、复制=中性描边，成功转成功色）', () => {
@@ -9642,38 +9678,25 @@ const withEFP = (el, fn) => {
     if (!/已撤销 \$\{total - failed\} 项，\$\{failed\} 项未成功/.test(src))
       throw new Error('失败汇总量化丢失');
   });
-  // 触屏上卡片内联动作是无框内联双图标（20×44 布局半区 + 24×44 命中），列表行仍为两枚 44×44 实盒。
-  t('style.css：触屏卡片无框内联动作组 24×44 命中 + 14px 幽灵图标', () => {
+  // 触屏上卡片 ⋯ 触发器与菜单项都是 44px 实盒，列表行仍为两枚 44×44 实盒。
+  t('style.css：触屏卡片 ⋯ 触发器 44×44 实盒 + 44px 菜单项', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const block = css.match(/@media \(pointer: coarse\), \(max-width: 720px\) \{([\s\S]*?)\n\}/);
     if (!block) throw new Error('缺触屏命中区媒体段');
-    if (!/\.card-foot \{ height: 44px; gap: 0; padding-left: 0; \}/.test(block[1]))
-      throw new Error('触屏卡片动作组应保持 44px 命中高');
-    if (
-      !/\.card-foot \.btn-copy,\s*\.card-foot \.btn-open \{ width: 20px; height: 44px; \}/.test(
-        block[1],
-      )
-    ) {
-      throw new Error('动作半区应压到 20px 布局宽，给来源多留字数');
-    }
-    if (
-      !/\.card-foot \.btn-copy::before,\s*\.card-foot \.btn-open::before \{ inset: 0 -2px; \}/.test(
-        block[1],
-      )
-    )
-      throw new Error('命中伪元素应补到 24×44 且相邻半区互不重叠');
+    if (!/\.card-foot \{ height: 44px; padding-left: 0; \}/.test(block[1]))
+      throw new Error('触屏卡片动作触发器应保持 44px 命中高');
+    if (!/\.card-act-btn \{ width: 44px; height: 44px; \}/.test(block[1]))
+      throw new Error('⋯ 触发器触屏实盒未抬到 44×44');
+    if (!/\.card-act-btn::before \{ display: none; \}/.test(block[1]))
+      throw new Error('实盒 44px 后应撤掉命中伪元素');
+    if (!/\.card-action-item \{ min-height: 44px; font-size: var\(--fs-md\); \}/.test(block[1]))
+      throw new Error('动作菜单项触屏应抬到 44px 高');
     if (
       !/\.row-actions \.btn-copy,\s*\.row-actions \.btn-open \{ width: 44px; height: 44px; \}/.test(
         block[1],
       )
     )
       throw new Error('列表行触屏操作按钮实盒未抬到 44px');
-    if (
-      !/\.card-foot \.btn-copy .ico,\s*\.card-foot \.btn-open \.ico \{ width: 14px; height: 14px; \}/.test(
-        block[1],
-      )
-    )
-      throw new Error('内联动作图标应收敛到 14px，与元信息同族');
   });
   // 目录树层级：组头贴左，频道行缩进到组名起线（折叠键 18 + 间隙 4 = 22px）。
   // 层级只靠这条起线表达，所以组名左侧那条 3px 色块不能长回来，
@@ -11875,7 +11898,7 @@ const withEFP = (el, fn) => {
     }
   });
 
-  t('style.css：≤560 仅列表行收起「打开原文」（卡片底部保留两枚，命中区 44px）', () => {
+  t('style.css：≤560 仅列表行收起「打开原文」（卡片 ⋯ 常显，命中区 44px）', () => {
     const css = fs
       .readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8')
       .replace(/\r\n/g, '\n');
@@ -11884,24 +11907,21 @@ const withEFP = (el, fn) => {
     const hide = block.match(/([^{}]*?)\{\s*display: none; \}/g) || [];
     for (const sel of [
       '.card-media-actions .btn-open',
-      '.card-foot .btn-open',
+      '.card-act-btn',
       '.row-actions .btn-open',
     ]) {
       const hidden = hide.some((r) => r.includes(sel));
       if (sel === '.row-actions .btn-open') {
         if (!hidden) throw new Error('≤560 未收起「打开原文」：' + sel);
       } else if (hidden) {
-        throw new Error('≤560 不应再隐藏「打开原文」：' + sel + '（卡片底部两枚 44px 放得下）');
+        throw new Error('≤560 不应隐藏：' + sel + '（卡片置底 ⋯ 44px 放得下）');
       }
     }
     if (/\.btn-copy[^{}]*\{[^}]*width:\s*(?:30|36|40)px/.test(block))
       throw new Error('≤560 不应把复制链接命中区缩回 40px 以下');
     const touch = css.match(/@media \(pointer: coarse\), \(max-width: 720px\) \{([\s\S]*?)\n\}/);
-    if (
-      !touch ||
-      !/\.card-foot \.btn-copy[\s\S]{0,200}width:\s*44px;\s*height:\s*44px/.test(touch[1])
-    )
-      throw new Error('≤560 复制链接应继承 44px 命中区');
+    if (!touch || !/\.card-act-btn \{ width: 44px; height: 44px; \}/.test(touch[1]))
+      throw new Error('≤560 卡片 ⋯ 触发器应继承 44px 命中区');
   });
 
   // 「恢复上次位置」只属于视图导航：筛选 / 深链 / 命令面板换了列表，沿用旧位置会停在半截。

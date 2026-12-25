@@ -13,7 +13,7 @@ import type { AppState, Card as CardData, ViewMode } from '../core/types.ts';
 import { isImgFailed, markImgFailed } from '../imgFail.ts';
 import { widthSrcSet, widthVariant, withRetryParam } from '../imgSrc.ts';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
-import { CopyButton, copyableLinks, OpenButton } from '../ui/EntryActions.tsx';
+import { CardActionsMenu, CopyButton, OpenButton } from '../ui/EntryActions.tsx';
 import { HighlightText } from '../ui/HighlightText.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { SavedSearches } from '../ui/SavedSearches.tsx';
@@ -126,10 +126,6 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
   const unread = !e.isRead;
   const dot = <span className={'card-dot' + (unread ? '' : ' is-read')} aria-hidden="true" />;
 
-  const copyBtn = <CopyButton e={e} />;
-  const openBtn = <OpenButton e={e} />;
-  const hasActions = copyableLinks(e).length > 0 || !!(e.sourceUrl || e.link);
-
   /* 封面只承担「图」：未读点、来源、体积、日期、动作全部在正文区。
      封面保持干净，不压任何角标或浮层按钮。 */
   const media = showMedia ? (
@@ -147,25 +143,11 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
     </div>
   ) : null;
 
-  /* 卡片不展示体积 / 大小标签；复制 + 打开合为一枚复合胶囊并入置底署名行，
-     桌面未悬浮全部显示、悬浮时收紧来源与时间，触屏 / 窄屏常显（48×44 单枚胶囊）。 */
-  const showFoot = hasActions;
-
-  /* 卡片最底部的署名行：未读圆点 + 来源 + · + 时间 + 复制/打开，共享同一条元信息基线。
-     两类卡片完全同一套结构：封面不叠角标，动作不再有独立底栏与分隔线。 */
+  /* 来源属于归属信息，上移到标题上方拿整卡宽度，长频道名不再被时间 / 动作挤压；
+     置底署名行只留未读圆点 + 时间 + 单枚 ⋯ 菜单，两类卡片共用同一条基线。 */
   const metaRow = (
     <div className="card-meta">
       {dot}
-      {srcName ? (
-        <span className="src-pill" title={e.feedName}>
-          {srcName}
-        </span>
-      ) : null}
-      {srcName ? (
-        <span className="meta-sep" aria-hidden="true">
-          ·
-        </span>
-      ) : null}
       <span className="meta-date" title={fmtFull(e.date)}>
         {dateRelative ? (
           <>
@@ -176,12 +158,7 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
           dateLabel
         )}
       </span>
-      {showFoot ? (
-        <div className="card-foot" role="group" aria-label="条目动作">
-          {copyBtn}
-          {openBtn}
-        </div>
-      ) : null}
+      <CardActionsMenu e={e} />
     </div>
   );
 
@@ -193,6 +170,11 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
     >
       {media}
       <div className="card-body">
+        {srcName ? (
+          <div className="card-src" title={e.feedName}>
+            {srcName}
+          </div>
+        ) : null}
         <h3 className="card-title" title={e.name}>
           <button
             type="button"

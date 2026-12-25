@@ -490,16 +490,13 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   .art-actions .btn-jump { width: 44px; }
   .art-actions .btn-copy.is-labeled,
   .art-actions .btn-open.is-labeled { width: auto; min-height: 44px; padding: 0 14px; }
-  /* 卡片置底署名行的无框内联动作组：复制 / 打开共 40px 布局宽、44px 命中高，
-     视觉上只呈现 14px 双图标 + 1px 细线（与时间戳同族），不再画圆形大按钮；
-     命中伪元素左右各补 2px 使每半区达到 24×44 且互不重叠。列表行仍是两枚 44×44 实盒。 */
-  .card-foot { height: 44px; gap: 0; padding-left: 0; }
-  .card-foot .btn-copy,
-  .card-foot .btn-open { width: 20px; height: 44px; }
-  .card-foot .btn-copy::before,
-  .card-foot .btn-open::before { inset: 0 -2px; }
-  .card-foot .btn-copy .ico,
-  .card-foot .btn-open .ico { width: 14px; height: 14px; }
+  /* 卡片置底署名行的单枚 ⋯ 触发器与菜单：实盒 44×44（触屏命中硬规矩），
+     来源已上移不再争宽；菜单项同样抬到 44px 高。列表行仍是两枚 44×44 实盒。 */
+  .card-foot { height: 44px; padding-left: 0; }
+  .card-act-btn { width: 44px; height: 44px; }
+  .card-act-btn::before { display: none; }
+  .card-act-btn .ico { width: 16px; height: 16px; }
+  .card-action-item { min-height: 44px; font-size: var(--fs-md); }
   .row-actions .btn-copy,
   .row-actions .btn-open { width: 44px; height: 44px; }
   .empty-action { min-height: 44px; padding: 0 var(--sp-5); }
