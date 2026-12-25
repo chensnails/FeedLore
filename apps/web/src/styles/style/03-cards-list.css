@@ -1,0 +1,686 @@
+/* @slice 03-cards-list.css */
+/* 卡片断点自适应高度矩阵（v3.0.11 顶栏融合版）：
+   顶部 28px 归属栏放「● 频道名 + 时间 ⋯ 融合胶囊」，之下有图才出封面、无图直接标题 + 摘要；
+   置底署名行整体撤掉，省出的高度全部还给正文。桌面卡高 264→252px、封面 116→108px；
+   摘要行数分「无图卡 --card-desc-lines」与「带图卡 --card-media-desc-lines」两档精算，
+   标题与顶栏 flex:0 0 auto 绝不压缩，仅摘要弹性吸收余量，同行同页严格等高。 */
+:root {
+  --card-h: 252px;
+  --card-media-h: 108px;
+  --card-desc-lines: 7;
+  --card-media-desc-lines: 3;
+}
+@media (max-width: 1024px) {
+  :root { --card-h: 244px; --card-media-h: 100px; --card-desc-lines: 7; --card-media-desc-lines: 3; }
+}
+@media (max-width: 720px) {
+  :root { --card-h: 224px; --card-media-h: 88px; --card-desc-lines: 6; --card-media-desc-lines: 3; }
+}
+@media (max-width: 480px) {
+  :root { --card-h: 204px; --card-media-h: 68px; --card-desc-lines: 5; --card-media-desc-lines: 3; }
+}
+@media (max-width: 360px) {
+  :root { --card-h: 182px; --card-media-h: 56px; --card-desc-lines: 4; --card-media-desc-lines: 2; }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: var(--sp-5);
+  padding: var(--sp-6) 0 var(--sp-2);
+  /* 同行等高、行间由断点卡高统一；超宽屏给网格可读上限并居中（v3.0.1）。 */
+  max-width: 1440px;
+  margin-inline: auto;
+}
+/* 密度偏好：紧凑档收小卡片最小宽度与间距，同屏容纳更多卡片（舒适档=上方默认） */
+:root[data-density="compact"] .grid {
+  grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+  gap: var(--sp-4);
+  padding: var(--sp-5) 0 var(--sp-2);
+}
+
+.card {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  /* 高度由断点变量驱动，同行严格等高、行列对齐；顶栏固定 28px，摘要弹性吸收余量。 */
+  /* v2.5.0：卡片改成「薄边 + 一层浅影」，与文章页的无边框行列表同一语言。
+     整页几十张卡各带一层深影，视觉噪音比卡片本身的图还重。 */
+  height: var(--card-h);
+  box-shadow: var(--elevation-1);
+  transition: transform var(--dur-slow) ease, box-shadow var(--dur-slow) ease, border-color var(--dur-slow);
+  cursor: pointer;
+  /* ⚠️ 这里**不要**加 content-visibility: auto（网格项 CV 会重算轨道，滚动性能实测更差）。
+     卡片 DOM 很轻（十来个节点），省下的渲染远不值得这份布局开销。 */
+}
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--elevation-2);
+  border-color: var(--border-strong);
+}
+
+/* 封面：紧贴顶部归属栏之下的整宽出血横图，不叠任何角标与浮层按钮（未读点已移入顶栏行首）。
+   外层 .card 已有 overflow:hidden + 大圆角，这里把 hig 层给的 radius-sm 压成 0，
+   让图片直接跟随卡片外圆角，不在四角露出内外两层圆角之间的细缝。 */
+.card .card-media {
+  border-radius: 0;
+}
+.card-media {
+  position: relative;
+  flex: 0 0 var(--card-media-h);
+  height: var(--card-media-h);
+  background: var(--media-bg);
+  overflow: hidden;
+}
+.card-media img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .4s ease;
+}
+.card:hover .card-media img { transform: scale(1.04); }
+
+.media-fallback {
+  width: 100%; height: 100%;
+  display: grid; place-items: center;
+  color: var(--media-ico); font-size: 2.125rem;
+  background: var(--media-grad);
+}
+
+.badge-idx {
+  position: absolute; right: 10px; top: 10px;
+  background: var(--chip-bg);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs); font-weight: 600;
+  padding:2px var(--sp-2); border-radius: var(--radius-pill);
+}
+
+.card-body {
+  padding: var(--sp-2) var(--sp-4) var(--sp-2);
+  display: flex; flex-direction: column; flex: 1;
+  min-height: 0;
+}
+
+/* 标题紧接顶栏 / 封面：最多两行、自然高度，不留固定两行空档；
+   flex:0 0 auto 保证任何断点下标题都不被摘要挤压裁切。 */
+.card-title {
+  font-size: var(--fs-lg); font-weight: 600; line-height: 1.3;
+  flex: 0 0 auto;
+  max-height: calc(1.3em * 2);
+  margin: 0;
+  display: flex; align-items: center;
+  overflow: hidden;
+  color: var(--text);
+}
+/* 卡片 / 列表项的标题按钮：视觉上是普通标题，键盘用户靠它打开详情（整卡点击只服务指针）。
+   默认跟随所在标题单行截断，卡片标题另有两行截断的规则。 */
+.title-btn {
+  font: inherit; color: inherit; text-align: inherit;
+  background: none; border: 0; margin: 0; padding: 0; cursor: pointer;
+  display: block; min-width: 0;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.card-title .title-btn {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* 摘要：唯一的弹性吸收区，行数随断点由 --card-desc-lines / --card-media-desc-lines 联动。
+   无图卡没有封面，正文面积更大，字号抬到 --fs-md 让文字更饱满、压缩留白感，
+   clamp 按可用高度精算，绝不溢出或留下明显空白。 */
+.card-desc {
+  flex: 1 1 auto; min-height: 0;
+  font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.55;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: var(--card-desc-lines);
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* 无图卡没有封面，标题 + 摘要在正文区垂直居中，短摘要不会把下半截空成一大片；
+   摘要行数按可用高度收紧，绝不出现半行截断。 */
+.card:not(.card-has-media) .card-body { justify-content: center; gap: var(--sp-2); }
+.card:not(.card-has-media) .card-desc {
+  flex: 0 1 auto; font-size: var(--fs-md); line-height: 1.6;
+}
+.card-has-media .card-desc { -webkit-line-clamp: var(--card-media-desc-lines); }
+
+/* v1.6.0：卡片不再有 .card-tags（卡面标签已移除）；.mini-tag 仅供文章正文 .art-tags 使用 */
+.mini-tag {
+  font-size: var(--fs-2xs); color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: var(--radius-xs);
+  padding:1px var(--sp-2);
+  cursor: pointer;
+}
+.mini-tag:hover { background: var(--accent-soft-2); }
+
+/* AI 自动标签：与手动 tags 物理隔离，视觉上用细描边 + 弱化底区分，不抢手动标签的视觉权重 */
+.mini-tag-ai {
+  background: transparent;
+  border: 1px solid var(--accent-line, var(--accent-soft-2));
+  color: var(--text-2, var(--text));
+}
+.mini-tag-ai:hover { background: var(--accent-soft); }
+
+/* 卡片顶部归属栏：整卡宽度，左「● 频道名」、右「时间 ⋯」融合胶囊，固定 28px。
+   归属信息与动作共用这一条顶栏，下方有图出封面、无图直接标题 + 摘要，彻底撤掉底栏。 */
+.card-head {
+  display: flex; align-items: center; gap: var(--sp-2);
+  flex: 0 0 28px; height: 28px;
+  padding: 0 var(--sp-3);
+  min-width: 0;
+}
+.card-src-line {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: var(--sp-1);
+}
+.card-src {
+  flex: 0 1 auto; min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* 时间 + ⋯ 融合为一枚胶囊：默认安静、常显，点击任意处弹出「复制链接 / 打开原文」；
+   菜单以 Portal 挂 body（fixed 定位），避开 .card 的 overflow:hidden 与 hover transform。
+   无链接时退为只读 .is-static 胶囊，不画空动作。 */
+.card-meta {
+  flex: 0 0 auto; position: relative;
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  height: 24px;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border-radius: var(--radius-pill);
+  background: var(--chip-bg);
+  color: var(--text-faint);
+  font-size: var(--fs-sm); line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 0;
+}
+.card-meta.card-act-btn {
+  border: 0; font-family: inherit; cursor: pointer;
+  transition: background var(--dur-base), color var(--dur-base), transform var(--dur-fast);
+}
+/* 命中区外扩 3px 不占布局宽度（触屏扩到 44×44） */
+.card-meta.card-act-btn::before { content: ''; position: absolute; inset: -3px; }
+.card-meta.card-act-btn .ico { width: 13px; height: 13px; flex: 0 0 auto; }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .card-meta.card-act-btn,
+  .card:focus-within .card-meta.card-act-btn { color: var(--text-muted); }
+}
+.card-meta.card-act-btn:hover,
+.card-meta.card-act-btn[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.card-meta.card-act-btn:active { transform: scale(var(--hig-press-scale)); }
+
+/* 卡片动作菜单：与 .link-menu 同一套浮层语言，仅两项且不带链接摘要 */
+.card-action-menu {
+  position: fixed;
+  z-index: var(--z-menu);
+  width: 148px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-3);
+  padding: var(--sp-1);
+  display: flex; flex-direction: column; gap: 2px;
+  animation: linkMenuIn var(--dur-base) ease-out;
+}
+.card-action-item {
+  display: flex; align-items: center; gap: var(--sp-2);
+  width: 100%; min-height: 36px; padding: 0 var(--sp-2);
+  border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text);
+  font-family: inherit; font-size: var(--fs-sm); font-weight: 500;
+  text-align: left; text-decoration: none; cursor: pointer;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+.card-action-item .ico { width: 14px; height: 14px; flex: 0 0 auto; color: var(--text-muted); }
+.card-action-item:hover,
+.card-action-item:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.card-action-item:hover .ico,
+.card-action-item:focus-visible .ico { color: var(--accent-text); }
+.card-action-item.copied { color: var(--ok-text); }
+.card-action-item.copied .ico { color: var(--ok-text); }
+/* 触屏 / 无悬停设备 / 窄屏：融合胶囊必须常显，不能依赖 hover 才能发现 */
+@media (hover: none), (pointer: coarse), (max-width: 720px) {
+  .card-meta.card-act-btn { opacity: 1; pointer-events: auto; }
+}
+
+/* 移动端 / 窄屏适配：沿用同一套结构，卡高 / 封面 / 摘要行数由上方断点变量联动。
+   带图卡在 ≤720 保留 3 行摘要（图片之外仍给判断依据），不再整块隐藏。 */
+@media (max-width: 720px) {
+  .grid { padding: var(--sp-3) 0 var(--sp-1); }
+  .card-body { padding: var(--sp-2) var(--sp-3) var(--sp-2); }
+  .card-title { font-size: var(--fs-md); line-height: 1.35; max-height: calc(1.35em * 2); }
+  .card-desc { line-height: 1.5; }
+  .card:not(.card-has-media) .card-desc { line-height: 1.55; }
+  /* 窄卡上日期前缀（今天 / 昨天 / MM-DD）让位，胶囊只留 HH:mm，把宽度还给频道名 */
+  .meta-date-day { display: none; }
+}
+
+/* 复制 / 打开的统一按钮族（v3.0.10）。
+   语义分层：打开原文是导航动作（labeled 变体用主色浅底 + ↗），复制链接是安静的
+   即时确认型工具（中性描边，成功才短暂转成功色）。此前基础层是实心主色方块，
+   在正文底部 / 卡片浮层里成为整屏最亮的元素；现在静止态一律中性。
+   尺寸：图标方块 32×32（卡片底部 / 列表行），带文案变体 36px 高（正文底部 / 详情）。
+   宽度不参与弹性伸缩：此前 `flex:1 0 100%` 会把按钮拉成整行巨型蓝条。 */
+.btn-copy {
+  flex: 0 0 auto;
+  width: 32px; height: 32px;
+  background: transparent; color: var(--text-muted);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  padding: 0;
+  font-size: var(--fs-md); font-weight: 500; font-family: inherit;
+  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), transform var(--dur-fast);
+}
+.btn-copy:hover { background: var(--chip-bg); border-color: var(--accent-text); color: var(--accent-text); }
+.btn-copy:active { transform: scale(.985); }
+.btn-copy.copied { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+/* 复制成功态的「已复制」文字在方块按钮里会溢出到按钮外 —— 只留勾图标，
+   文字由 toast / 读屏 live 区播报；带文案变体（.is-labeled）才显示文案。 */
+.btn-copy .btn-label { display: none; }
+.btn-copy.is-labeled .btn-label { display: inline; }
+
+.btn-open {
+  background: transparent; color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-md); font-weight: 500; font-family: inherit; cursor: pointer;
+  text-decoration: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), transform var(--dur-fast);
+}
+.btn-open:hover { background: var(--chip-bg); border-color: var(--accent-text); color: var(--accent-text); }
+.btn-open:active { transform: scale(.985); }
+/* 带文案变体：打开原文略强半档（主色浅底），复制保持中性描边 —— 一眼分出主次 */
+.btn-open.is-labeled { background: var(--accent-soft); border-color: transparent; color: var(--accent-text); }
+.btn-open.is-labeled:hover { background: var(--accent-soft-2); border-color: transparent; color: var(--accent-text); }
+.btn-copy.is-labeled, .btn-open.is-labeled {
+  width: auto; height: 36px; padding: 0 var(--sp-3);
+  font-size: var(--fs-sm); font-weight: 500; white-space: nowrap;
+}
+
+.btn-copy:disabled, .btn-open.disabled {
+  opacity: var(--disabled-opacity); cursor: not-allowed;
+}
+
+/* 图标方块按钮的提示气泡（复制 / 打开，含 data-tip 的才出）：
+   只在真悬停设备上出，延迟 0.4s；键盘 focus-visible 同样显示。触屏没有 hover，
+   文案由 aria-label 承担。气泡用主题的 toast 令牌，亮 / 暗主题自动反转。 */
+@media (hover: hover) and (pointer: fine) {
+  .btn-copy[data-tip], .btn-open[data-tip] { position: relative; }
+  .btn-copy[data-tip]::after, .btn-open[data-tip]::after {
+    content: attr(data-tip);
+    position: absolute; left: 50%; bottom: calc(100% + 8px);
+    transform: translate(-50%, 2px);
+    padding: 4px 8px; border-radius: var(--radius-xs, 6px);
+    background: var(--toast-bg); color: var(--toast-text);
+    font-size: var(--fs-2xs); font-weight: 500; line-height: 1.3; white-space: nowrap;
+    opacity: 0; visibility: hidden; pointer-events: none; z-index: 8;
+    transition: opacity .12s ease, transform .12s ease, visibility 0s linear .5s;
+  }
+  .btn-copy[data-tip]:hover::after, .btn-open[data-tip]:hover::after,
+  .btn-copy[data-tip]:focus-visible::after, .btn-open[data-tip]:focus-visible::after {
+    opacity: 1; visibility: visible; transform: translate(-50%, 0);
+    transition-delay: .4s, .4s, 0s;
+  }
+  /* 卡片胶囊两半区本身已是 ≥24×24 的实盒，不再叠命中伪元素（会越过细线抢点击）；
+     列表行的独立 32px 按钮仍扩到 44×44。 */
+  .row-actions .btn-copy::before, .row-actions .btn-open::before {
+    content: ''; position: absolute; inset: -6px;
+  }
+}
+
+/* 收藏 / 跳文章页：与复制、打开同族的纯图标按钮（卡片详情弹窗的动作行） */
+.btn-fav, .btn-jump {
+  background: var(--panel); color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), transform var(--dur-fast);
+}
+.btn-fav:hover { border-color: var(--star); color: var(--star); }
+.btn-fav.is-fav { color: var(--star); border-color: var(--star); background: var(--star-soft); }
+.btn-jump:hover { border-color: var(--accent-text); color: var(--accent-text); }
+
+/* ---------- 骨架屏 ---------- */
+.sk-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.sk-media { aspect-ratio: 16 / 10; background: linear-gradient(90deg, var(--sk-a) 25%, var(--sk-b) 37%, var(--sk-a) 63%); background-size: 400% 100%; animation: sk 1.4s ease infinite; }
+.sk-line { height: 12px; border-radius: var(--radius-xs); margin:var(--sp-3) var(--sp-4); background: linear-gradient(90deg, var(--sk-a) 25%, var(--sk-b) 37%, var(--sk-a) 63%); background-size: 400% 100%; animation: sk 1.4s ease infinite; }
+.sk-line.w60 { width: 60%; }
+.sk-line.w85 { width: 85%; }
+@keyframes sk { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+/* ---------- 空态 / 加载 ---------- */
+.empty {
+  text-align: center;
+  padding: var(--empty-pad-y) var(--empty-pad-x);
+  color: var(--text-faint);
+}
+.empty-ico { font-size: var(--empty-ico); margin-bottom: var(--empty-ico-gap); line-height: 0; }
+.empty-ico .ico, .dg-empty-ico .ico { display: block; margin:0 auto; }
+.empty p { margin:0; font-size: var(--fs-base); }
+/* 空态给一条出路：文案说「为什么空」，按钮直接做下一步 */
+.empty-action { margin-top: var(--sp-4); }
+
+/* 搜索命中数 / 列表到底：轻提示，不抢内容的注意力 */
+.list-count {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2);
+  color: var(--text-faint); font-size: var(--fs-sm);
+  padding: var(--sp-3) var(--sp-1) 0;
+}
+/* 标签筛选 chip：告诉用户当前挂着哪个标签、命中多少，× 一步清掉 */
+.count-chip {
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  padding: 2px var(--sp-2); border-radius: var(--radius-pill);
+  background: var(--panel-2, var(--panel)); border: 1px solid var(--border);
+  color: var(--text);
+}
+.count-chip-n { color: var(--text-faint); }
+/* AI 标签筛选条：与手动标签拉开色阶，避免看混两类筛选 */
+.count-chip-ai { border-color: var(--accent); color: var(--accent-text, var(--accent)); }
+/* × 视觉只有 20px，命中区由上方统一的 44px 伪元素组补齐（触屏上才点得中） */
+.count-clear {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--text-faint); cursor: pointer;
+}
+.count-clear:hover { background: var(--border); color: var(--text); }
+.count-clear .ico { width: 12px; height: 12px; }
+.list-end {
+  text-align: center; color: var(--text-faint); font-size: var(--fs-sm);
+  padding: var(--sp-3) 0 var(--sp-2);
+}
+
+.loadmore-wrap { display: flex; justify-content: center; padding:var(--sp-3) 0 var(--sp-7); }
+/* 翻页失败：不再只闪一下 toast，列表底部留住错误与重试 */
+.load-retry {
+  display: inline-flex; align-items: center; gap: var(--sp-3);
+  color: var(--text-faint); font-size: var(--fs-sm);
+}
+.load-retry .btn { min-height: 32px; padding: 0 var(--sp-3); position: relative; }
+/* 列表底部唯一的「重试」出口：视觉仍是紧凑按钮，触屏落点补到 44px。
+   aria-busy 时按钮自己的 spinner 伪元素优先，命中框不叠加。 */
+.load-retry .btn:not([aria-busy="true"])::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: var(--hit-min); height: var(--hit-min);
+  transform: translate(-50%, -50%);
+}
+
+.loading-dots { display: inline-flex; gap:var(--sp-2); padding:var(--sp-3); }
+.loading-dots i {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent); opacity: .4;
+  animation: bounce 1s infinite ease-in-out;
+}
+.loading-dots i:nth-child(2) { animation-delay: var(--dur-base); }
+.loading-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes bounce { 0%, 80%, 100% { transform: scale(.6); opacity: .35; } 40% { transform: scale(1); opacity: 1; } }
+
+.foot {
+  text-align: center; color: var(--text-faint);
+  font-size: var(--fs-sm); padding:var(--sp-2) 0 var(--sp-8);
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed;
+  left: 50%; bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 20px);
+  background: var(--toast-bg); color: var(--toast-text);
+  /* 长错误原因（导入 / 还原失败）以前没有宽度上限：375px 屏上会挤成一条竖长条，
+     或横穿整屏压住右下角回顶钮。给上限 + 允许任意位置折行，两行内读完。 */
+  max-width: min(560px, calc(100vw - 32px));
+  /* fixed + left:50% 的收缩宽度只有「视口 - 50%」，不加这条长文案会被压成
+     半屏宽的竖条；max-content 按内容撑开，再由 max-width 收到 32px 边距内。 */
+  width: max-content;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  padding:var(--sp-3) var(--sp-5);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-base); font-weight: 500;
+  box-shadow: var(--elevation-toast);
+  opacity: 0; pointer-events: none;
+  transition: opacity var(--dur-slow), transform var(--dur-slow);
+  z-index: var(--z-toast);
+  display: flex; align-items: center; gap:var(--sp-2);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* 成功提示的勾：走 sprite，不用字符图标（各平台字形/基线不一致） */
+.toast-ico { color: var(--toast-ok); flex: 0 0 auto; font-size: var(--fs-lg); }
+.toast-ico.err { color: var(--toast-err); }
+.toast.ok { box-shadow: inset 3px 0 0 var(--toast-ok), var(--elevation-toast); }
+/* 失败提示：左侧一道红边，比只换图标更醒目（toast-ok 之外唯一的状态色） */
+.toast.err { box-shadow: inset 3px 0 0 var(--toast-err), var(--elevation-toast); }
+/* 行内动作（批量已读的「撤销」）：toast 默认 pointer-events:none，
+   带按钮的这一种才放开命中，否则按钮点不动。 */
+.toast.show:has(.toast-act) { pointer-events: auto; }
+.toast-act {
+  position: relative;
+  flex: 0 0 auto;
+  margin-left: var(--sp-2);
+  padding: 2px var(--sp-2);
+  border: 0; border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--toast-ok);
+  font: inherit; font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 视觉仍是紧凑行内按钮，触屏落点补到 44px；按钮不抢焦点但保留 Tab 可达 */
+.toast-act::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: var(--hit-min); height: var(--hit-min);
+  transform: translate(-50%, -50%);
+}
+/* 从反相的文字色派生：亮色主题深底取浅色、暗色主题浅底取深色，避免硬编码白半透明 */
+.toast-act:hover { background: color-mix(in srgb, var(--toast-text) 12%, transparent); }
+/* toast 底色反相，焦点环取状态色，深浅两版 toast 上都看得见 */
+.toast-act:focus-visible { outline: 2px solid var(--toast-ok); outline-offset: 2px; box-shadow: none; }
+/* 多槽叠放（v3.0.0）：容器占原先 .toast 的 fixed 位置，单条改为容器内相对布局；
+   .toast 自身的定位规则原样保留（守卫与旧文档依赖它），这里只做局部覆盖。 */
+.toast-stack {
+  position: fixed;
+  left: 50%; bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  gap: var(--sp-2);
+  max-width: min(560px, calc(100vw - 32px));
+  pointer-events: none;
+  z-index: var(--z-toast);
+}
+.toast-stack .toast {
+  position: relative; left: auto; bottom: auto;
+  transform: translateY(8px);
+}
+.toast-stack .toast.show { transform: none; }
+
+/* ---------- 元信息原子（时间 / 频道胶囊 / 圆点） ----------
+   卡片顶栏的「时间 ⋯」融合胶囊定义见上方 .card-meta；这里只留与列表行共用的原子样式。 */
+.src-pill {
+  color: var(--chip-text);
+  background: var(--chip-solid);
+  border-radius: var(--radius-pill);
+  padding:2px var(--sp-2);
+  font-weight: 600;
+  max-width: 62%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.meta-size {
+  color: var(--text-muted);
+  background: var(--accent-soft);
+  border-radius: var(--radius-pill);
+  padding: 2px var(--sp-2);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.meta-date {
+  color: var(--text-faint); flex: 0 0 auto;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.meta-date-day { margin-right: .35em; }
+
+/* 未读圆点（v2.2.0）：与文章页 .art-dot 同一语义。已读只把圆点藏掉、卡面不变淡；
+   圆点始终占位，顶栏的频道名不会因为已读与否左右跳。 */
+.card-dot {
+  flex: 0 0 auto;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: opacity var(--dur-slow);
+}
+.card-dot.is-read { opacity: 0; }
+/* 列表缩略图上的圆点：压在图上，加一圈底色，深浅图片上都看得清。
+   卡片封面上不再放圆点（未读状态统一由顶栏行首的 .card-head .card-dot 承担）。 */
+.row-dot {
+  position: absolute; left: 10px; top: 10px;
+  width: 8px; height: 8px;
+  z-index: 2;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+/* ---------- 列表视图 ----------
+ * 复用卡片那套配色与按钮，只是把「上图下文」改成「左图右文」的横向行，
+ * 单位面积能塞进更多条目。靠 #grid 上的 .list-mode 整体切换布局。
+ */
+.grid.list-mode {
+  display: flex; flex-direction: column;
+  gap:var(--sp-3);
+  padding:var(--sp-5) 0 var(--sp-2);
+  /* 列表模式下每行是「左缩略图 + 中间文字 + 右侧操作」的横向行；
+     行本身不能比容器宽，否则会把 .grid 撑出视口（见 #cardsRoot > main.wrap 的说明）。
+     min-width:0 让这一层的宽度由父容器决定，而不是由行内容反推。 */
+  min-width: 0;
+}
+
+.row-item {
+  display: flex; align-items: center; gap:var(--sp-4);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding:var(--sp-3) var(--sp-4);
+  /* v2.5.0：与卡片同口径，浅影薄边；行内不再左右推移（列表一滚就晃，读起来累） */
+  box-shadow: var(--elevation-1);
+  transition: background var(--dur-base), box-shadow var(--dur-slow) ease, border-color var(--dur-slow);
+  cursor: pointer;
+  /* 同 .card：不加 content-visibility —— 网格项上的 CV 会在滚动中反复重算轨道，
+     实测比不做离屏跳过还慢（见 .card 处的实测数字）。 */
+  /* v1.7.0：行不得比容器宽。flex 子项默认 min-width:auto（= 内容最小宽），
+     标题/摘要一长，行就会把 .grid 撑出视口。min-width:0 允许它收缩，
+     文字侧靠 .row-main{min-width:0} + 省略号截断来适配。 */
+  min-width: 0;
+}
+/* P1 动效：卡片/列表行入场（cardIn keyframes 在文件前段）。接在列表行主定义之后。
+   以前靠 content-visibility 让离屏行「滚入视口才起播」，CV 已按实测移除 ——
+   现在入场动画在挂载时一次性跑完，滚动中不再新增动画。 */
+.grid > .card, .grid > .row-item {
+  animation: cardIn var(--dur-slow) var(--ease) backwards;
+}
+.row-item:hover {
+  background: var(--hover);
+  box-shadow: var(--elevation-2);
+  border-color: var(--border-strong);
+}
+
+.row-thumb {
+  position: relative;
+  flex: 0 0 104px;
+  width: 104px; height: 66px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--media-grad);
+  border: 1px solid var(--border);
+}
+.row-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.row-thumb-fb {
+  width: 100%; height: 100%;
+  display: grid; place-items: center;
+  color: var(--media-ico); font-size: 1.375rem;
+  background: var(--media-grad);
+}
+
+.row-main { flex: 1; min-width: 0; }
+
+.row-head { display: flex; align-items: baseline; gap:var(--sp-3); min-width: 0; }
+.row-title {
+  flex: 1; min-width: 0;
+  font-size: var(--fs-base); font-weight: 600; line-height: 1.4;
+  margin:0;
+  color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.row-facts {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; gap:var(--sp-2);
+  font-size: var(--fs-2xs);
+}
+.row-date { color: var(--text-faint); }
+
+.row-desc {
+  font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.55;
+  margin:var(--sp-1) 0 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.row-tags {
+  display: flex; align-items: center; flex-wrap: wrap; gap:var(--sp-2);
+  margin-top:var(--sp-2);
+  font-size: var(--fs-2xs);
+}
+.row-tags .src-pill { max-width: min(220px, 100%); }
+
+.row-actions { flex: 0 0 auto; display: flex; align-items: center; gap:var(--sp-3); }
+/* 列表行的两个动作按钮：与卡片底部同尺寸的方块（32px），宽度定死不伸缩；
+   间距 12px 给 44px 命中伪元素留出空间（见 .btn-copy[data-tip] 段） */
+.row-actions .btn-copy,
+.row-actions .btn-open { flex: 0 0 auto; width: 32px; height: 32px; padding:0; justify-content: center; }
+
+/* ---------- 列表骨架屏 ---------- */
+.sk-row {
+  display: flex; align-items: center; gap:var(--sp-4);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding:var(--sp-3) var(--sp-4);
+}
+.sk-row-thumb {
+  flex: 0 0 104px; width: 104px; height: 66px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--sk-a) 25%, var(--sk-b) 37%, var(--sk-a) 63%);
+  background-size: 400% 100%;
+  animation: sk 1.4s ease infinite;
+}
+.sk-row-lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap:var(--sp-2); }
+.sk-row-line {
+  height: 12px; border-radius: var(--radius-xs);
+  background: linear-gradient(90deg, var(--sk-a) 25%, var(--sk-b) 37%, var(--sk-a) 63%);
+  background-size: 400% 100%;
+  animation: sk 1.4s ease infinite;
+}
+.sk-row-line.w70 { width: 70%; }
+.sk-row-line.w90 { width: 90%; height: 10px; }
+.sk-row-line.w40 { width: 40%; height: 10px; }
+
