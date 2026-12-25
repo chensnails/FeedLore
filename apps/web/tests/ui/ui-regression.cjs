@@ -9415,9 +9415,9 @@ const withEFP = (el, fn) => {
     if (!/\.meta-date-day \{ display: none; \}/.test(block))
       throw new Error('窄卡上「今天 / 昨天」前缀应让位给来源名称');
   });
-  // v3.0.11 三次定稿：复制 / 打开合为一枚复合胶囊并入置底署名行；桌面未悬浮全显示、
-  // 悬浮时压缩来源与时间；触屏常显；无底栏、无渐变、无绝对定位。
-  t('style.css：复合动作胶囊置底署名行（桌面常显+悬浮压缩来源时间、触屏常显、无独立底栏）', () => {
+  // v3.0.11 四次定稿：复制 / 打开合为一枚无框内联动作组并入置底署名行；桌面未悬浮全显示、
+  // 悬浮时压缩来源与时间；触屏常显；无大圆钮 / 无底栏 / 无渐变 / 无绝对定位。
+  t('style.css：无框内联动作组置底署名行（桌面常显+悬浮压缩来源时间、触屏常显、无大圆钮）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
     const foot = bare.match(/^\.card-foot \{([^}]*)\}/m);
@@ -9425,15 +9425,15 @@ const withEFP = (el, fn) => {
     if (/position:\s*absolute/.test(foot[1])) throw new Error('内联动作组不应绝对定位压在正文上');
     if (!/margin-left:\s*auto/.test(foot[1])) throw new Error('内联动作组应贴在署名行尾');
     if (!/opacity:\s*1/.test(foot[1]) || !/pointer-events:\s*auto/.test(foot[1]))
-      throw new Error('桌面未悬浮时署名行与复合胶囊应全部显示');
-    if (!/border-radius:\s*var\(--radius-pill\)/.test(foot[1]) || !/height:\s*2\.4em/.test(foot[1]))
-      throw new Error('复制 / 打开应合为一枚随字号缩放的胶囊外框');
+      throw new Error('桌面未悬浮时署名行与动作组应全部显示');
+    if (/border:|border-radius:|background:\s*color-mix/.test(foot[1]))
+      throw new Error('动作组不应画外框 / 底色 / 大圆钮，必须与元信息文字同族');
     const hoverBlocks = [
       ...bare.matchAll(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/g),
     ].map((m) => m[1]);
     const hb = hoverBlocks.find((b) => b.includes('.card:hover .card-foot'));
-    if (!hb || !/background:\s*color-mix\(/.test(hb))
-      throw new Error('卡片悬停 / 键盘聚焦时复合胶囊应浮出淡底');
+    if (!hb || !/\.card:hover \.card-foot \.btn-copy/.test(hb))
+      throw new Error('卡片悬停 / 键盘聚焦时图标应提亮一档');
     if (!/\.card:hover \.card-meta \.src-pill,[\s\S]{0,120}max-width:\s*38%/.test(hb))
       throw new Error('桌面悬停时应压缩来源宽度给动作让位');
     if (!/\.card:hover \.card-meta \.meta-date,[\s\S]{0,120}font-size:\s*\.9em/.test(hb))
@@ -9447,12 +9447,12 @@ const withEFP = (el, fn) => {
     const copy = bare.match(/^\.card-foot \.btn-copy,\s*\.card-foot \.btn-open \{([^}]*)\}/m);
     if (!copy) throw new Error('缺卡片操作按钮基础规则');
     if (!/background:\s*transparent/.test(copy[1]) || !/border:\s*0/.test(copy[1]))
-      throw new Error('复合胶囊内两半区应为透明无框幽灵按钮');
+      throw new Error('动作组内两半区应为透明无框幽灵按钮');
     if (!/color:\s*var\(--text-faint\)/.test(copy[1]))
       throw new Error('静止色应降到 --text-faint，与元信息同族');
-    if (!/width:\s*2\.4em/.test(copy[1])) throw new Error('胶囊半区宽度应随元信息字号自适应');
-    if (!/\.card-foot \.btn-open::before \{[^}]*width:\s*1px/.test(bare))
-      throw new Error('复合胶囊两半区之间应有 1px 细线');
+    if (!/width:\s*1\.6em/.test(copy[1])) throw new Error('动作半区宽度应随元信息字号自适应');
+    if (!/\.card-foot \.btn-copy \+ \.btn-open \{[^}]*box-shadow:\s*inset 1px 0 0/.test(bare))
+      throw new Error('两枚动作都在时中间应有 1px 细线，且单枚时自动消失');
     if (/\.card-foot::before/.test(bare)) throw new Error('置底内联动作不应再压面板色渐变遮罩');
     if (/\.card-foot \.meta-size/.test(bare)) throw new Error('卡片底部体积标签样式应已移除');
   });
@@ -9642,20 +9642,26 @@ const withEFP = (el, fn) => {
     if (!/已撤销 \$\{total - failed\} 项，\$\{failed\} 项未成功/.test(src))
       throw new Error('失败汇总量化丢失');
   });
-  // 触屏上卡片内联动作合为一枚 48×44 复合胶囊（每半区 24×44），列表行仍为两枚 44×44 实盒。
-  t('style.css：触屏卡片复合胶囊 48×44 + 14px 幽灵图标', () => {
+  // 触屏上卡片内联动作是无框内联双图标（20×44 布局半区 + 24×44 命中），列表行仍为两枚 44×44 实盒。
+  t('style.css：触屏卡片无框内联动作组 24×44 命中 + 14px 幽灵图标', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const block = css.match(/@media \(pointer: coarse\), \(max-width: 720px\) \{([\s\S]*?)\n\}/);
     if (!block) throw new Error('缺触屏命中区媒体段');
     if (!/\.card-foot \{ height: 44px; gap: 0; padding-left: 0; \}/.test(block[1]))
-      throw new Error('触屏卡片复合胶囊应合为一枚 44px 高外框');
+      throw new Error('触屏卡片动作组应保持 44px 命中高');
     if (
-      !/\.card-foot \.btn-copy,\s*\.card-foot \.btn-open \{ width: 24px; height: 42px; \}/.test(
+      !/\.card-foot \.btn-copy,\s*\.card-foot \.btn-open \{ width: 20px; height: 44px; \}/.test(
         block[1],
       )
     ) {
-      throw new Error('复合胶囊两半区应为 24×44 实盒（过 WCAG 2.2 24×24）');
+      throw new Error('动作半区应压到 20px 布局宽，给来源多留字数');
     }
+    if (
+      !/\.card-foot \.btn-copy::before,\s*\.card-foot \.btn-open::before \{ inset: 0 -2px; \}/.test(
+        block[1],
+      )
+    )
+      throw new Error('命中伪元素应补到 24×44 且相邻半区互不重叠');
     if (
       !/\.row-actions \.btn-copy,\s*\.row-actions \.btn-open \{ width: 44px; height: 44px; \}/.test(
         block[1],

@@ -490,13 +490,14 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   .art-actions .btn-jump { width: 44px; }
   .art-actions .btn-copy.is-labeled,
   .art-actions .btn-open.is-labeled { width: auto; min-height: 44px; padding: 0 14px; }
-  /* 卡片置底署名行的复合胶囊：复制 / 打开共一枚 48×44 外框，每半区 24×44
-     （过 WCAG 2.2 24×24），常显但视觉重量与时间戳同族，较两枚 44px 按钮少占 40px
-     留给来源；列表行仍是两枚独立 44×44 实盒。 */
+  /* 卡片置底署名行的无框内联动作组：复制 / 打开共 40px 布局宽、44px 命中高，
+     视觉上只呈现 14px 双图标 + 1px 细线（与时间戳同族），不再画圆形大按钮；
+     命中伪元素左右各补 2px 使每半区达到 24×44 且互不重叠。列表行仍是两枚 44×44 实盒。 */
   .card-foot { height: 44px; gap: 0; padding-left: 0; }
   .card-foot .btn-copy,
-  .card-foot .btn-open { width: 24px; height: 42px; }
-  .card-foot .btn-open::before { height: 14px; }
+  .card-foot .btn-open { width: 20px; height: 44px; }
+  .card-foot .btn-copy::before,
+  .card-foot .btn-open::before { inset: 0 -2px; }
   .card-foot .btn-copy .ico,
   .card-foot .btn-open .ico { width: 14px; height: 14px; }
   .row-actions .btn-copy,
