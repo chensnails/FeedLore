@@ -167,9 +167,9 @@
   margin-left: auto; padding-left: var(--sp-1);
   flex: 0 0 auto; display: inline-flex; align-items: center;
   height: 2.4em;
-  border: 1px solid transparent;
+  border: 1px solid color-mix(in srgb, var(--text-faint) 14%, transparent);
   border-radius: var(--radius-pill);
-  background: transparent;
+  background: color-mix(in srgb, var(--text-faint) 6%, transparent);
   opacity: 1;
   pointer-events: auto;
   transition: background var(--dur-base) ease, border-color var(--dur-base) ease;
