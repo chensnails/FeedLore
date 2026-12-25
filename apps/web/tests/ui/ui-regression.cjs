@@ -9394,16 +9394,17 @@ const withEFP = (el, fn) => {
       throw new Error('卡片网格不要再写死两栏（宽屏应自适应更多栏）');
     }
   });
-  // v3.0.11 方案 A：卡片高度按断点阶梯自适应，增量全部分配给封面与摘要行数；来源上移占一行，摘要各收 1 行。
-  t('style.css：卡片断点自适应高度（188/212/248/292/316）、封面联动、署名行置底', () => {
+  // v3.0.11 紧凑等高版：底栏瘦身释放内容空间，桌面卡高 316→264，全端等高矩阵精算。
+  t('style.css：卡片紧凑等高矩阵（188/208/232/256/264）、封面联动、署名行置底', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
-    if (!/--card-h:\s*316px/.test(bare)) throw new Error('桌面卡高应为 316px');
+    if (!/--card-h:\s*264px/.test(bare)) throw new Error('桌面卡高应为 264px');
+    if (!/--card-media-h:\s*116px/.test(bare)) throw new Error('桌面封面高应为 116px');
     for (const [bp, h, m, l] of [
-      ['1024px', '292px', '152px', '9'],
-      ['720px', '248px', '112px', '7'],
-      ['480px', '212px', '96px', '5'],
-      ['360px', '188px', '76px', '4'],
+      ['1024px', '256px', '108px', '7'],
+      ['720px', '232px', '96px', '6'],
+      ['480px', '208px', '72px', '5'],
+      ['360px', '188px', '60px', '4'],
     ]) {
       const seg = [
         ...bare.matchAll(
@@ -9426,14 +9427,26 @@ const withEFP = (el, fn) => {
     const media = bare.match(/^\.card-media \{([^}]*)\}/m);
     if (!media || !/height:\s*var\(--card-media-h\)/.test(media[1]))
       throw new Error('封面高度应与断点联动');
-    if (!/^\.card-title \{[^}]*height:\s*calc\(1\.4em \* 2\)/m.test(bare))
-      throw new Error('标题要固定两行槽位，单行垂直居中');
-    if (!/^\.card-meta \{[^}]*margin-top:\s*auto/m.test(bare))
-      throw new Error('署名行应贴卡片最底部（margin-top:auto）');
+    const title = bare.match(/^\.card-title \{([^}]*)\}/m);
+    if (
+      !title ||
+      !/flex:\s*0 0 auto/.test(title[1]) ||
+      !/max-height:\s*calc\(1\.3em \* 2\)/.test(title[1])
+    )
+      throw new Error('标题最多两行、自然高度且不被压缩（不留固定两行空档）');
+    const meta = bare.match(/^\.card-meta \{([^}]*)\}/m);
+    if (!meta || !/margin-top:\s*auto/.test(meta[1]) || !/flex:\s*0 0 auto/.test(meta[1]))
+      throw new Error('署名行应贴卡片最底部且不被压缩');
+    if (!/padding-top:\s*0/.test(meta[1]) || !/min-height:\s*24px/.test(meta[1]))
+      throw new Error('底栏视觉槽应收紧到 24px，不再额外垫高');
+    if (!/^\.card-foot \{[^}]*height:\s*24px/m.test(bare))
+      throw new Error('动作触发器视觉槽应收紧到 24px');
     if (!/^\.card-desc \{[^}]*flex:\s*1 1 auto/m.test(bare))
       throw new Error('摘要应填满标题与置底署名行之间的空间');
     if (!/\.card-has-media \.card-desc \{[^}]*-webkit-line-clamp:\s*2/.test(bare))
       throw new Error('带图卡摘要应收在 2 行');
+    if (!/\.card:not\(\.card-has-media\) \.card-desc \{[^}]*font-size:\s*var\(--fs-md\)/.test(bare))
+      throw new Error('无图卡摘要应抬到 --fs-md，让文字更饱满、减少留白感');
     if (/^\.card \{[^}]*content-visibility/m.test(bare))
       throw new Error('.card 不要用 content-visibility（滚动期重算网格轨道，见 ui-lab/perf.mjs）');
   });
@@ -9445,8 +9458,8 @@ const withEFP = (el, fn) => {
     );
     const block = segs.find((b) => /\.card-title \{ font-size: var\(--fs-md\);/.test(b));
     if (!block) throw new Error('缺窄屏卡片适配段（720）');
-    if (!/\.card-body \{ padding: var\(--sp-3\) var\(--sp-3\) var\(--sp-3\); \}/.test(block))
-      throw new Error('窄屏卡内边距应收到 12px');
+    if (!/\.card-body \{ padding: var\(--sp-2\) var\(--sp-3\) var\(--sp-2\); \}/.test(block))
+      throw new Error('窄屏卡内边距应收紧到 8px 上下 / 12px 左右');
     if (!/\.card-has-media \.card-desc \{ -webkit-line-clamp: 1; \}/.test(block))
       throw new Error('窄屏带图卡应保留 1 行摘要，不再整块隐藏');
     if (!/\.meta-date-day \{ display: none; \}/.test(block))
@@ -9504,8 +9517,8 @@ const withEFP = (el, fn) => {
         throw new Error('元信息行不应再用负边距铺齐卡边');
     }
     const base = metas.find((body) => /display:\s*flex/.test(body));
-    if (!base || !/gap:\s*var\(--sp-2\)/.test(base))
-      throw new Error('元信息行应是「圆点 + 日期 + ⋯」的 flex 行');
+    if (!base || !/gap:\s*var\(--sp-1\)/.test(base))
+      throw new Error('元信息行应是「圆点 + 日期 + ⋯」的紧凑 flex 行');
     if (/\.card-meta \.src-pill \{/.test(css))
       throw new Error('来源已上移到 .card-src，置底行不应再留 .src-pill 规则');
   });
@@ -9678,17 +9691,18 @@ const withEFP = (el, fn) => {
     if (!/已撤销 \$\{total - failed\} 项，\$\{failed\} 项未成功/.test(src))
       throw new Error('失败汇总量化丢失');
   });
-  // 触屏上卡片 ⋯ 触发器与菜单项都是 44px 实盒，列表行仍为两枚 44×44 实盒。
-  t('style.css：触屏卡片 ⋯ 触发器 44×44 实盒 + 44px 菜单项', () => {
+  // 触屏上卡片 ⋯ 视觉槽 28px + ::before(-8px) 命中 44×44（视觉与落点解耦，不挤占底栏高度），
+  // 菜单项 44px 实盒，列表行仍是两枚 44×44 实盒。
+  t('style.css：触屏卡片 ⋯ 28px 视觉槽 + 44×44 命中 + 44px 菜单项', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const block = css.match(/@media \(pointer: coarse\), \(max-width: 720px\) \{([\s\S]*?)\n\}/);
     if (!block) throw new Error('缺触屏命中区媒体段');
-    if (!/\.card-foot \{ height: 44px; padding-left: 0; \}/.test(block[1]))
-      throw new Error('触屏卡片动作触发器应保持 44px 命中高');
-    if (!/\.card-act-btn \{ width: 44px; height: 44px; \}/.test(block[1]))
-      throw new Error('⋯ 触发器触屏实盒未抬到 44×44');
-    if (!/\.card-act-btn::before \{ display: none; \}/.test(block[1]))
-      throw new Error('实盒 44px 后应撤掉命中伪元素');
+    if (!/\.card-foot \{ height: 28px; padding-left: 0; \}/.test(block[1]))
+      throw new Error('触屏卡片动作触发器视觉槽应收紧到 28px');
+    if (!/\.card-act-btn \{ width: 28px; height: 28px; \}/.test(block[1]))
+      throw new Error('⋯ 触发器触屏视觉盒应为 28×28');
+    if (!/\.card-act-btn::before \{ inset: -8px; \}/.test(block[1]))
+      throw new Error('⋯ 触发器命中区应外扩到 44×44（28 + 2×8）');
     if (!/\.card-action-item \{ min-height: 44px; font-size: var\(--fs-md\); \}/.test(block[1]))
       throw new Error('动作菜单项触屏应抬到 44px 高');
     if (
@@ -11920,8 +11934,12 @@ const withEFP = (el, fn) => {
     if (/\.btn-copy[^{}]*\{[^}]*width:\s*(?:30|36|40)px/.test(block))
       throw new Error('≤560 不应把复制链接命中区缩回 40px 以下');
     const touch = css.match(/@media \(pointer: coarse\), \(max-width: 720px\) \{([\s\S]*?)\n\}/);
-    if (!touch || !/\.card-act-btn \{ width: 44px; height: 44px; \}/.test(touch[1]))
-      throw new Error('≤560 卡片 ⋯ 触发器应继承 44px 命中区');
+    if (
+      !touch ||
+      !/\.card-act-btn \{ width: 28px; height: 28px; \}/.test(touch[1]) ||
+      !/\.card-act-btn::before \{ inset: -8px; \}/.test(touch[1])
+    )
+      throw new Error('≤560 卡片 ⋯ 触发器应继承 28px 视觉槽 + 44×44 命中区');
   });
 
   // 「恢复上次位置」只属于视图导航：筛选 / 深链 / 命令面板换了列表，沿用旧位置会停在半截。
