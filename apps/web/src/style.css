@@ -1042,22 +1042,22 @@ textarea:disabled {
    顶栏与标题 flex:0 0 auto 绝不压缩，仅摘要弹性吸收余量，同行同页严格等高。 */
 :root {
   --card-h: 252px;
-  --card-media-h: 140px;
-  --card-body-top: 65px;
+  --card-media-h: 152px;
+  --card-body-top: 88px;
   --card-desc-lines: 7;
-  --card-media-desc-lines: 5;
+  --card-media-desc-lines: 4;
 }
 @media (max-width: 1024px) {
-  :root { --card-h: 244px; --card-media-h: 132px; --card-body-top: 57px; --card-desc-lines: 7; --card-media-desc-lines: 5; }
+  :root { --card-h: 244px; --card-media-h: 144px; --card-body-top: 80px; --card-desc-lines: 7; --card-media-desc-lines: 4; }
 }
 @media (max-width: 720px) {
-  :root { --card-h: 224px; --card-media-h: 120px; --card-body-top: 49px; --card-desc-lines: 6; --card-media-desc-lines: 5; }
+  :root { --card-h: 224px; --card-media-h: 132px; --card-body-top: 68px; --card-desc-lines: 6; --card-media-desc-lines: 4; }
 }
 @media (max-width: 480px) {
-  :root { --card-h: 204px; --card-media-h: 104px; --card-body-top: 33px; --card-desc-lines: 5; --card-media-desc-lines: 5; }
+  :root { --card-h: 204px; --card-media-h: 116px; --card-body-top: 52px; --card-desc-lines: 5; --card-media-desc-lines: 4; }
 }
 @media (max-width: 360px) {
-  :root { --card-h: 182px; --card-media-h: 92px; --card-body-top: 21px; --card-desc-lines: 4; --card-media-desc-lines: 4; }
+  :root { --card-h: 182px; --card-media-h: 104px; --card-body-top: 40px; --card-desc-lines: 4; --card-media-desc-lines: 3; }
 }
 
 .grid {
@@ -1113,19 +1113,20 @@ textarea:disabled {
   background: var(--media-bg);
   overflow: hidden;
 }
-/* 三段式局部遮罩：顶栏一行与标题一行各自托底，中间 28%~56% 几乎全透让图片主体露出来，
-   底部才渐入 --panel 接续纯色正文区。亮色用白罩、暗色用黑罩（令牌见 01-shell-theme.css）。 */
+/* 三段式局部遮罩：顶栏 0~20% 轻托底、中段 20%~52% 近乎全透完整露出图片，
+   只在标题行 64% 之后渐入 --card-veil-title 并于底部转 --panel 接续正文。
+   亮色用白罩、暗色用黑罩（令牌见 01-shell-theme.css），图片主体不被整体压暗。 */
 .card-media::after {
   content: ''; position: absolute; inset: 0; z-index: 1;
   pointer-events: none;
   background: linear-gradient(
     to bottom,
     color-mix(in srgb, var(--card-veil-top) 100%, transparent) 0%,
-    color-mix(in srgb, var(--card-veil-top) 42%, transparent) 14%,
-    color-mix(in srgb, var(--card-veil-title) 4%, transparent) 24%,
-    color-mix(in srgb, var(--card-veil-title) 4%, transparent) 44%,
-    color-mix(in srgb, var(--card-veil-title) 92%, transparent) 54%,
-    var(--card-veil-title) 80%,
+    color-mix(in srgb, var(--card-veil-top) 32%, transparent) 13%,
+    color-mix(in srgb, var(--card-veil-title) 2%, transparent) 20%,
+    color-mix(in srgb, var(--card-veil-title) 2%, transparent) 52%,
+    color-mix(in srgb, var(--card-veil-title) 92%, transparent) 64%,
+    var(--card-veil-title) 86%,
     var(--panel) 100%
   );
 }

@@ -9408,13 +9408,13 @@ const withEFP = (el, fn) => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
     if (!/--card-h:\s*252px/.test(bare)) throw new Error('桌面卡高应为 252px');
-    if (!/--card-media-h:\s*140px/.test(bare)) throw new Error('桌面铺顶封面高应为 140px');
-    if (!/--card-body-top:\s*65px/.test(bare)) throw new Error('桌面正文顶部偏移应为 65px');
+    if (!/--card-media-h:\s*152px/.test(bare)) throw new Error('桌面铺顶封面高应为 152px');
+    if (!/--card-body-top:\s*88px/.test(bare)) throw new Error('桌面正文顶部偏移应为 88px');
     for (const [bp, h, m, bt, l, ml] of [
-      ['1024px', '244px', '132px', '57px', '7', '5'],
-      ['720px', '224px', '120px', '49px', '6', '5'],
-      ['480px', '204px', '104px', '33px', '5', '5'],
-      ['360px', '182px', '92px', '21px', '4', '4'],
+      ['1024px', '244px', '144px', '80px', '7', '4'],
+      ['720px', '224px', '132px', '68px', '6', '4'],
+      ['480px', '204px', '116px', '52px', '5', '4'],
+      ['360px', '182px', '104px', '40px', '4', '3'],
     ]) {
       const seg = [
         ...bare.matchAll(
@@ -9499,7 +9499,7 @@ const withEFP = (el, fn) => {
       throw new Error('窄屏卡内边距应收紧到 8px 上下 / 12px 左右');
     if (!/\.meta-date-day \{ display: none; \}/.test(block))
       throw new Error('窄卡上日期前缀应让位给频道名');
-    if (!/--card-media-desc-lines:\s*5/.test(segs.join('\n')))
+    if (!/--card-media-desc-lines:\s*4/.test(segs.join('\n')))
       throw new Error('窄屏带图卡摘要行数仍应由断点变量联动');
   });
   // v3.0.11 顶栏融合版：频道名 + 「时间 ⋯」融合胶囊占一条 28px 顶栏，触屏常显、无按钮组。
