@@ -147,8 +147,12 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
     </div>
   ) : null;
 
-  /* 标题下方的署名行：未读圆点 + 来源 + 时间。两类卡片完全同一套结构 ——
-     有图卡的圆点不再压在图角，而是与纯文字卡一样排在署名行行首。 */
+  /* 卡片不展示体积 / 大小标签；复制 + 打开并入置底署名行，桌面悬停（或聚焦）才浮出，
+     触屏 / 窄屏常显，在 10-mobile 里抬到 44px 实盒。 */
+  const showFoot = hasActions;
+
+  /* 卡片最底部的署名行：未读圆点 + 来源 + · + 时间 + 复制/打开，共享同一条元信息基线。
+     两类卡片完全同一套结构：封面不叠角标，动作不再有独立底栏与分隔线。 */
   const metaRow = (
     <div className="card-meta">
       {dot}
@@ -172,12 +176,14 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
           dateLabel
         )}
       </span>
+      {showFoot ? (
+        <div className="card-foot">
+          {copyBtn}
+          {openBtn}
+        </div>
+      ) : null}
     </div>
   );
-
-  /* 卡片不展示体积 / 大小标签；操作条只放复制 + 打开，桌面悬停（或聚焦）才浮出，
-     触屏 / 窄屏常显，在 10-mobile 里抬到 44px 实盒。 */
-  const showFoot = hasActions;
 
   return (
     <article
@@ -197,18 +203,12 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
             <HighlightText text={e.name} query={query} />
           </button>
         </h3>
-        {metaRow}
         {e.desc ? (
           <p className="card-desc">
             <HighlightText text={e.desc} query={query} />
           </p>
         ) : null}
-        {showFoot ? (
-          <div className="card-foot">
-            {copyBtn}
-            {openBtn}
-          </div>
-        ) : null}
+        {metaRow}
       </div>
     </article>
   );
