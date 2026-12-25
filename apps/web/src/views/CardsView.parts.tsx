@@ -147,8 +147,8 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
     </div>
   ) : null;
 
-  /* 卡片不展示体积 / 大小标签；复制 + 打开并入置底署名行，桌面悬停（或聚焦）才浮出，
-     触屏 / 窄屏常显，在 10-mobile 里抬到 44px 实盒。 */
+  /* 卡片不展示体积 / 大小标签；复制 + 打开合为一枚复合胶囊并入置底署名行，
+     桌面未悬浮全部显示、悬浮时收紧来源与时间，触屏 / 窄屏常显（48×44 单枚胶囊）。 */
   const showFoot = hasActions;
 
   /* 卡片最底部的署名行：未读圆点 + 来源 + · + 时间 + 复制/打开，共享同一条元信息基线。
@@ -177,7 +177,7 @@ export function CardInner({ e, onOpen, query, priority }: CardTileProps) {
         )}
       </span>
       {showFoot ? (
-        <div className="card-foot">
+        <div className="card-foot" role="group" aria-label="条目动作">
           {copyBtn}
           {openBtn}
         </div>

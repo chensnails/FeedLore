@@ -9415,22 +9415,29 @@ const withEFP = (el, fn) => {
     if (!/\.meta-date-day \{ display: none; \}/.test(block))
       throw new Error('窄卡上「今天 / 昨天」前缀应让位给来源名称');
   });
-  // v3.0.11 二次定稿：复制 / 打开并入置底署名行，无底栏、无渐变、无绝对定位。
-  t('style.css：复制 / 打开内联置底署名行（桌面悬停浮现、触屏常显、无独立底栏）', () => {
+  // v3.0.11 三次定稿：复制 / 打开合为一枚复合胶囊并入置底署名行；桌面未悬浮全显示、
+  // 悬浮时压缩来源与时间；触屏常显；无底栏、无渐变、无绝对定位。
+  t('style.css：复合动作胶囊置底署名行（桌面常显+悬浮压缩来源时间、触屏常显、无独立底栏）', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
     const foot = bare.match(/^\.card-foot \{([^}]*)\}/m);
     if (!foot) throw new Error('缺 .card-foot 规则');
     if (/position:\s*absolute/.test(foot[1])) throw new Error('内联动作组不应绝对定位压在正文上');
     if (!/margin-left:\s*auto/.test(foot[1])) throw new Error('内联动作组应贴在署名行尾');
-    if (!/opacity:\s*0/.test(foot[1]) || !/pointer-events:\s*none/.test(foot[1]))
-      throw new Error('桌面静止态操作组应隐藏且不可被误点');
-    if (
-      !/\.card:hover \.card-foot,\s*\.card:focus-within \.card-foot \{[^}]*opacity:\s*1[^}]*pointer-events:\s*auto/.test(
-        bare,
-      )
-    )
-      throw new Error('卡片悬停 / 键盘聚焦时应浮现操作组');
+    if (!/opacity:\s*1/.test(foot[1]) || !/pointer-events:\s*auto/.test(foot[1]))
+      throw new Error('桌面未悬浮时署名行与复合胶囊应全部显示');
+    if (!/border-radius:\s*var\(--radius-pill\)/.test(foot[1]) || !/height:\s*2\.4em/.test(foot[1]))
+      throw new Error('复制 / 打开应合为一枚随字号缩放的胶囊外框');
+    const hoverBlocks = [
+      ...bare.matchAll(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/g),
+    ].map((m) => m[1]);
+    const hb = hoverBlocks.find((b) => b.includes('.card:hover .card-foot'));
+    if (!hb || !/background:\s*color-mix\(/.test(hb))
+      throw new Error('卡片悬停 / 键盘聚焦时复合胶囊应浮出淡底');
+    if (!/\.card:hover \.card-meta \.src-pill,[\s\S]{0,120}max-width:\s*38%/.test(hb))
+      throw new Error('桌面悬停时应压缩来源宽度给动作让位');
+    if (!/\.card:hover \.card-meta \.meta-date,[\s\S]{0,120}font-size:\s*\.9em/.test(hb))
+      throw new Error('桌面悬停时应压缩时间字号');
     if (
       !/@media \(hover: none\), \(pointer: coarse\), \(max-width: 720px\) \{[^}]*\.card-foot \{ opacity:\s*1; pointer-events: auto; \}/.test(
         bare,
@@ -9440,9 +9447,12 @@ const withEFP = (el, fn) => {
     const copy = bare.match(/^\.card-foot \.btn-copy,\s*\.card-foot \.btn-open \{([^}]*)\}/m);
     if (!copy) throw new Error('缺卡片操作按钮基础规则');
     if (!/background:\s*transparent/.test(copy[1]) || !/border:\s*0/.test(copy[1]))
-      throw new Error('卡片操作按钮应为透明无框幽灵按钮');
+      throw new Error('复合胶囊内两半区应为透明无框幽灵按钮');
     if (!/color:\s*var\(--text-faint\)/.test(copy[1]))
       throw new Error('静止色应降到 --text-faint，与元信息同族');
+    if (!/width:\s*2\.4em/.test(copy[1])) throw new Error('胶囊半区宽度应随元信息字号自适应');
+    if (!/\.card-foot \.btn-open::before \{[^}]*width:\s*1px/.test(bare))
+      throw new Error('复合胶囊两半区之间应有 1px 细线');
     if (/\.card-foot::before/.test(bare)) throw new Error('置底内联动作不应再压面板色渐变遮罩');
     if (/\.card-foot \.meta-size/.test(bare)) throw new Error('卡片底部体积标签样式应已移除');
   });
@@ -9522,8 +9532,10 @@ const withEFP = (el, fn) => {
       throw new Error('提示气泡需同时照顾 :focus-visible');
     if (!/transition-delay:\s*\.4s/.test(tip))
       throw new Error('提示气泡应有 0.4s 延迟，避免扫过就弹');
-    if (!/\.card-foot \.btn-copy::before[\s\S]{0,200}inset:\s*-6px/.test(tip))
-      throw new Error('32px 图标按钮命中区应扩到 44px（inset: -6px）');
+    if (!/\.row-actions \.btn-copy::before[\s\S]{0,200}inset:\s*-6px/.test(tip))
+      throw new Error('列表行 32px 图标按钮命中区应扩到 44px（inset: -6px）');
+    if (/\.card-foot \.btn-copy::before[\s\S]{0,120}inset:\s*-6px/.test(tip))
+      throw new Error('卡片复合胶囊半区已是实盒，不该再叠命中伪元素越过细线');
     if (/\.card-media-actions/.test(css)) throw new Error('.card-media-actions 旧浮层样式应已清理');
   });
   t('视觉：正文底部 / 详情弹窗 / 探索页的细节收口', () => {
@@ -9630,32 +9642,32 @@ const withEFP = (el, fn) => {
     if (!/已撤销 \$\{total - failed\} 项，\$\{failed\} 项未成功/.test(src))
       throw new Error('失败汇总量化丢失');
   });
-  // 触屏上卡片内联动作与列表行按钮实盒达到 44px，不再用视觉尺寸冒充命中区。
-  t('style.css：触屏卡片内联动作 44px 实盒 + 14px 幽灵图标', () => {
+  // 触屏上卡片内联动作合为一枚 48×44 复合胶囊（每半区 24×44），列表行仍为两枚 44×44 实盒。
+  t('style.css：触屏卡片复合胶囊 48×44 + 14px 幽灵图标', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const block = css.match(/@media \(pointer: coarse\), \(max-width: 720px\) \{([\s\S]*?)\n\}/);
     if (!block) throw new Error('缺触屏命中区媒体段');
+    if (!/\.card-foot \{ height: 44px; gap: 0; padding-left: 0; \}/.test(block[1]))
+      throw new Error('触屏卡片复合胶囊应合为一枚 44px 高外框');
     if (
-      !/\.card-foot \.btn-copy,\s*\.card-foot \.btn-open,\s*\.row-actions \.btn-copy,\s*\.row-actions \.btn-open \{ width: 44px; height: 44px; \}/.test(
+      !/\.card-foot \.btn-copy,\s*\.card-foot \.btn-open \{ width: 24px; height: 42px; \}/.test(
         block[1],
       )
     ) {
-      throw new Error('触屏卡片 / 列表操作按钮实盒未抬到 44px');
+      throw new Error('复合胶囊两半区应为 24×44 实盒（过 WCAG 2.2 24×24）');
     }
-    if (!/\.card-foot \{ gap: 0; \}/.test(block[1]))
-      throw new Error('置底署名行内两枚动作应紧邻（不留空白按钮间距）');
+    if (
+      !/\.row-actions \.btn-copy,\s*\.row-actions \.btn-open \{ width: 44px; height: 44px; \}/.test(
+        block[1],
+      )
+    )
+      throw new Error('列表行触屏操作按钮实盒未抬到 44px');
     if (
       !/\.card-foot \.btn-copy .ico,\s*\.card-foot \.btn-open \.ico \{ width: 14px; height: 14px; \}/.test(
         block[1],
       )
     )
       throw new Error('内联动作图标应收敛到 14px，与元信息同族');
-    if (
-      !/\.card-foot \.btn-copy::before, \.card-foot \.btn-open::before \{ display: none; \}/.test(
-        block[1],
-      )
-    )
-      throw new Error('实盒 44px 后应撤掉细指针的命中伪元素，避免相邻按钮抢点击');
   });
   // 目录树层级：组头贴左，频道行缩进到组名起线（折叠键 18 + 间隙 4 = 22px）。
   // 层级只靠这条起线表达，所以组名左侧那条 3px 色块不能长回来，
@@ -11144,11 +11156,13 @@ const withEFP = (el, fn) => {
     if (/\.card-media-actions/.test(css)) {
       throw new Error('封面浮层动作样式应已移除');
     }
-    const hov = css.match(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/);
-    if (!hov || hov[1].indexOf('data-tip') < 0) {
+    const hov = [...css.matchAll(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/g)]
+      .map((m) => m[1])
+      .find((b) => b.indexOf('data-tip') >= 0);
+    if (!hov) {
       throw new Error('图标动作按钮的提示气泡应有 hover 门控（触屏没有 hover，靠 aria-label）');
     }
-    if (!/:focus-visible::after/.test(hov[1])) {
+    if (!/:focus-visible::after/.test(hov)) {
       throw new Error('悬停显示提示的同时要照顾键盘：:focus-visible 也要显示');
     }
     // 禁止 transition: all（会把布局属性一起动画）

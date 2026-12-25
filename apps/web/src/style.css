@@ -1189,53 +1189,87 @@ textarea:disabled {
 }
 .mini-tag-ai:hover { background: var(--accent-soft); }
 
-/* 复制 / 打开：并入置底署名行 .card-meta 尾的内联动作组，与圆点、来源、时间共享同一基线。
-   桌面静止态完全隐身，悬停 / 键盘聚焦淡入；无底、无框、无分隔线、无渐变遮罩，
-   视觉盒 32px（触屏 44px 实盒）、图标 14px、静止色降到 --text-faint，
-   不再与标题争焦点，也不再压住摘要尾行。 */
+/* 复制 / 打开：并入置底署名行 .card-meta 尾的「一枚复合胶囊」，与圆点、来源、时间共享同一基线。
+   外框只有一枚：静止态透明无框、两半区各 2em 见方、图标随 --fs-sm 缩放，未悬浮全部显示；
+   卡片悬停 / 键盘聚焦时收紧来源与时间，胶囊浮出淡底并提亮图标，两半区中间仅留 1px 细线。
+   无渐变遮罩、无独立底栏、不压摘要尾行。 */
 .card-foot {
   margin-left: auto; padding-left: var(--sp-1);
   flex: 0 0 auto; display: inline-flex; align-items: center;
-  gap: var(--sp-3);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-base) ease;
-}
-.card:hover .card-foot,
-.card:focus-within .card-foot {
+  height: 2.4em;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
   opacity: 1;
   pointer-events: auto;
-}
-/* 触屏 / 无悬停设备 / 窄屏：操作按钮必须常显，不能依赖 hover 才能发现 */
-@media (hover: none), (pointer: coarse), (max-width: 720px) {
-  .card-foot { opacity: 1; pointer-events: auto; }
+  transition: background var(--dur-base) ease, border-color var(--dur-base) ease;
 }
 .card-foot .btn-copy,
 .card-foot .btn-open {
   flex: 0 0 auto;
   position: relative;
-  width: 32px; height: 32px; padding: 0;
+  width: 2.4em; height: calc(2.4em - 2px); padding: 0;
   justify-content: center;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   background: transparent;
   color: var(--text-faint);
   transition: background var(--dur-base), color var(--dur-base), transform var(--dur-fast);
 }
+.card-foot .btn-copy:first-child { border-radius: var(--radius-pill) 0 0 var(--radius-pill); }
+.card-foot .btn-open:last-child { border-radius: 0 var(--radius-pill) var(--radius-pill) 0; }
+/* 两枚动作都在时才有分隔线；只剩一枚时胶囊自然收成单图标 */
+.card-foot .btn-open::before {
+  content: ''; position: absolute; left: 0; top: 50%;
+  width: 1px; height: 11px; transform: translateY(-50%);
+  background: color-mix(in srgb, var(--text-faint) 32%, transparent);
+}
+.card-foot .btn-open:only-child::before { display: none; }
 .card-foot .btn-copy .ico,
-.card-foot .btn-open .ico { width: 14px; height: 14px; }
+.card-foot .btn-open .ico { width: 1.15em; height: 1.15em; }
+/* 桌面 hover 卡片：胶囊整体浮出，来源与时间让位收紧，动作更清晰 */
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .card-foot,
+  .card:focus-within .card-foot {
+    background: color-mix(in srgb, var(--text-faint) 10%, transparent);
+    border-color: color-mix(in srgb, var(--text-faint) 22%, transparent);
+  }
+  .card:hover .card-foot .btn-copy,
+  .card:hover .card-foot .btn-open,
+  .card:focus-within .card-foot .btn-copy,
+  .card:focus-within .card-foot .btn-open { color: var(--text-muted); }
+  .card-meta .src-pill,
+  .card-meta .meta-date,
+  .card-meta .meta-sep {
+    transition: max-width var(--dur-base) ease, font-size var(--dur-base) ease,
+      margin var(--dur-base) ease;
+  }
+  .card:hover .card-meta .src-pill,
+  .card:focus-within .card-meta .src-pill {
+    max-width: 38%;
+    font-size: .9em;
+  }
+  .card:hover .card-meta .meta-date,
+  .card:focus-within .card-meta .meta-date { font-size: .9em; }
+  .card:hover .card-meta .meta-sep,
+  .card:focus-within .card-meta .meta-sep { margin: 0 -6px; }
+}
 .card-foot .btn-copy:hover,
 .card-foot .btn-open:hover {
-  background: var(--chip-bg);
+  background: var(--accent-soft);
   color: var(--accent-text);
 }
 .card-foot .btn-copy:active,
 .card-foot .btn-open:active {
-  background: var(--accent-soft);
+  background: var(--accent-soft-2);
   color: var(--accent-text);
   transform: scale(var(--hig-press-scale));
 }
 .card-foot .btn-copy.copied { background: var(--ok-bg); color: var(--ok-text); }
+/* 触屏 / 无悬停设备 / 窄屏：复合胶囊必须常显，不能依赖 hover 才能发现 */
+@media (hover: none), (pointer: coarse), (max-width: 720px) {
+  .card-foot { opacity: 1; pointer-events: auto; }
+}
 
 /* 移动端 / 窄屏适配：沿用同一套结构，卡高 / 封面 / 摘要行数由上方断点变量联动。
    带图卡在 ≤720 保留 1 行摘要（图片之外仍给一句判断依据），不再整块隐藏。 */
@@ -1318,8 +1352,8 @@ textarea:disabled {
     opacity: 1; visibility: visible; transform: translate(-50%, 0);
     transition-delay: .4s, .4s, 0s;
   }
-  /* 命中区扩到 44×44（视觉仍是 32）：同组间距已提到 12px，相邻按钮的命中区刚好相接不重叠 */
-  .card-foot .btn-copy::before, .card-foot .btn-open::before,
+  /* 卡片胶囊两半区本身已是 ≥24×24 的实盒，不再叠命中伪元素（会越过细线抢点击）；
+     列表行的独立 32px 按钮仍扩到 44×44。 */
   .row-actions .btn-copy::before, .row-actions .btn-open::before {
     content: ''; position: absolute; inset: -6px;
   }
@@ -1517,9 +1551,10 @@ textarea:disabled {
   max-width: 62%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-/* 署名行里的来源：纯文字（无底色 / 无胶囊），吃掉剩余宽度、放不下就省略号。 */
+/* 署名行里的来源：纯文字（无底色 / 无胶囊），自动填满剩余宽度、放不下就省略号；
+   卡片悬停时收窄到 38%，把呼吸空间让给复合动作胶囊。 */
 .card-meta .src-pill {
-  flex: 0 1 auto; min-width: 0; max-width: none;
+  flex: 1 1 auto; min-width: 0; max-width: none;
   color: var(--text-muted);
   background: none;
   padding: 0;
@@ -6987,18 +7022,17 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   .art-actions .btn-jump { width: 44px; }
   .art-actions .btn-copy.is-labeled,
   .art-actions .btn-open.is-labeled { width: auto; min-height: 44px; padding: 0 14px; }
-  /* 卡片置底署名行与列表行：统一 44px 实盒（触屏命中区硬规矩，不用伪元素冒充）。
-     卡片上两枚按钮与来源、时间同处 .card-meta 底部一行，无底无框、14px 幽灵图标，
-     触屏常显但视觉重量与时间戳同族；封面不再叠任何浮层按钮或暗角。 */
+  /* 卡片置底署名行的复合胶囊：复制 / 打开共一枚 48×44 外框，每半区 24×44
+     （过 WCAG 2.2 24×24），常显但视觉重量与时间戳同族，较两枚 44px 按钮少占 40px
+     留给来源；列表行仍是两枚独立 44×44 实盒。 */
+  .card-foot { height: 44px; gap: 0; padding-left: 0; }
   .card-foot .btn-copy,
-  .card-foot .btn-open,
-  .row-actions .btn-copy,
-  .row-actions .btn-open { width: 44px; height: 44px; }
-  .card-foot { gap: 0; }
-  /* 实盒已是 44px，撤掉细指针的伪元素扩张，避免两枚紧邻按钮互相抢点击 */
-  .card-foot .btn-copy::before, .card-foot .btn-open::before { display: none; }
+  .card-foot .btn-open { width: 24px; height: 42px; }
+  .card-foot .btn-open::before { height: 14px; }
   .card-foot .btn-copy .ico,
   .card-foot .btn-open .ico { width: 14px; height: 14px; }
+  .row-actions .btn-copy,
+  .row-actions .btn-open { width: 44px; height: 44px; }
   .empty-action { min-height: 44px; padding: 0 var(--sp-5); }
 }
 

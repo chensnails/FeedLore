@@ -490,18 +490,17 @@ body:has(.toast.show) .scroll-top { opacity: 0; pointer-events: none; transition
   .art-actions .btn-jump { width: 44px; }
   .art-actions .btn-copy.is-labeled,
   .art-actions .btn-open.is-labeled { width: auto; min-height: 44px; padding: 0 14px; }
-  /* 卡片置底署名行与列表行：统一 44px 实盒（触屏命中区硬规矩，不用伪元素冒充）。
-     卡片上两枚按钮与来源、时间同处 .card-meta 底部一行，无底无框、14px 幽灵图标，
-     触屏常显但视觉重量与时间戳同族；封面不再叠任何浮层按钮或暗角。 */
+  /* 卡片置底署名行的复合胶囊：复制 / 打开共一枚 48×44 外框，每半区 24×44
+     （过 WCAG 2.2 24×24），常显但视觉重量与时间戳同族，较两枚 44px 按钮少占 40px
+     留给来源；列表行仍是两枚独立 44×44 实盒。 */
+  .card-foot { height: 44px; gap: 0; padding-left: 0; }
   .card-foot .btn-copy,
-  .card-foot .btn-open,
-  .row-actions .btn-copy,
-  .row-actions .btn-open { width: 44px; height: 44px; }
-  .card-foot { gap: 0; }
-  /* 实盒已是 44px，撤掉细指针的伪元素扩张，避免两枚紧邻按钮互相抢点击 */
-  .card-foot .btn-copy::before, .card-foot .btn-open::before { display: none; }
+  .card-foot .btn-open { width: 24px; height: 42px; }
+  .card-foot .btn-open::before { height: 14px; }
   .card-foot .btn-copy .ico,
   .card-foot .btn-open .ico { width: 14px; height: 14px; }
+  .row-actions .btn-copy,
+  .row-actions .btn-open { width: 44px; height: 44px; }
   .empty-action { min-height: 44px; padding: 0 var(--sp-5); }
 }
 
