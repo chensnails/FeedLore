@@ -1161,8 +1161,8 @@ textarea:disabled {
 }
 
 /* 摘要：唯一的弹性吸收区，行数随断点由 --card-desc-lines / --card-media-desc-lines 联动。
-   无图卡没有封面，正文面积更大，字号抬到 --fs-md 让文字更饱满、压缩留白感，
-   clamp 按可用高度精算，绝不溢出或留下明显空白。 */
+   有图 / 无图卡共用同一套正文样式、内边距与顶部对齐（标题紧接顶栏或封面、摘要紧接标题），
+   仅显示行数上限不同：无图卡用更多行文字填满正文，绝不垂直居中或靠额外 gap 制造留白。 */
 .card-desc {
   flex: 1 1 auto; min-height: 0;
   font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.55;
@@ -1171,12 +1171,6 @@ textarea:disabled {
   -webkit-line-clamp: var(--card-desc-lines);
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-/* 无图卡没有封面，标题 + 摘要在正文区垂直居中，短摘要不会把下半截空成一大片；
-   摘要行数按可用高度收紧，绝不出现半行截断。 */
-.card:not(.card-has-media) .card-body { justify-content: center; gap: var(--sp-2); }
-.card:not(.card-has-media) .card-desc {
-  flex: 0 1 auto; font-size: var(--fs-md); line-height: 1.6;
 }
 .card-has-media .card-desc { -webkit-line-clamp: var(--card-media-desc-lines); }
 
@@ -1297,7 +1291,6 @@ textarea:disabled {
   .card-body { padding: var(--sp-2) var(--sp-3) var(--sp-2); }
   .card-title { font-size: var(--fs-md); line-height: 1.35; max-height: calc(1.35em * 2); }
   .card-desc { line-height: 1.5; }
-  .card:not(.card-has-media) .card-desc { line-height: 1.55; }
   /* 窄卡上日期前缀（今天 / 昨天 / MM-DD）让位，胶囊只留 HH:mm，把宽度还给频道名 */
   .meta-date-day { display: none; }
 }

@@ -9457,8 +9457,10 @@ const withEFP = (el, fn) => {
       )
     )
       throw new Error('带图卡摘要行数应与断点变量联动');
-    if (!/\.card:not\(\.card-has-media\) \.card-desc \{[^}]*font-size:\s*var\(--fs-md\)/.test(bare))
-      throw new Error('无图卡摘要应抬到 --fs-md，让文字更饱满、减少留白感');
+    if (/\.card:not\(\.card-has-media\) \.card-body[^}]*justify-content:\s*center/.test(bare))
+      throw new Error('无图卡正文应顶部对齐，不得垂直居中');
+    if (/\.card:not\(\.card-has-media\) \.card-desc[^}]*font-size:/.test(bare))
+      throw new Error('无图卡摘要应与有图卡共用 --fs-sm 字号与间距');
     if (/^\.card \{[^}]*content-visibility/m.test(bare))
       throw new Error('.card 不要用 content-visibility（滚动期重算网格轨道，见 ui-lab/perf.mjs）');
     if (/^\.card-meta \{[^}]*margin-top:\s*auto/m.test(bare))
