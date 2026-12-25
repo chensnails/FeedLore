@@ -78,17 +78,18 @@
   background: var(--media-bg);
   overflow: hidden;
 }
-/* 双层遮罩：顶部护住频道名与时间胶囊，下半段渐入 --panel 托住两行标题。
-   色基取 --panel 而非写死黑 / 白，亮暗主题与自定义强调色自动适配，文字对比度与卡面一致。 */
+/* 双层遮罩：顶部护住频道名与时间胶囊，下半段渐入 --card-veil-title 托住两行标题，
+   到底转为 --panel 接续纯色正文区。亮色用白罩、暗色用黑罩（令牌见 01-shell-theme.css），
+   白底截图与深色照片下顶栏 / 标题文字均达 WCAG AA 对比度。 */
 .card-media::after {
   content: ''; position: absolute; inset: 0; z-index: 1;
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--panel) 82%, transparent) 0%,
-    color-mix(in srgb, var(--panel) 28%, transparent) 24%,
-    color-mix(in srgb, var(--panel) 46%, transparent) 46%,
-    color-mix(in srgb, var(--panel) 96%, transparent) 80%,
+    color-mix(in srgb, var(--card-veil-top) 100%, transparent) 0%,
+    color-mix(in srgb, var(--card-veil-title) 12%, transparent) 26%,
+    color-mix(in srgb, var(--card-veil-title) 62%, transparent) 50%,
+    var(--card-veil-title) 76%,
     var(--panel) 100%
   );
 }
@@ -221,6 +222,8 @@
   white-space: nowrap;
   min-width: 0;
 }
+/* 有图卡的时间胶囊压在封面遮罩上，用更实的 --panel 混色托底，避免亮图下时间发虚 */
+.card-has-media .card-meta { background: color-mix(in srgb, var(--panel) 86%, transparent); }
 .card-meta.card-act-btn {
   border: 0; font-family: inherit; cursor: pointer;
   transition: background var(--dur-base), color var(--dur-base), transform var(--dur-fast);

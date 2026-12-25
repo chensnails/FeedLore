@@ -9444,8 +9444,13 @@ const withEFP = (el, fn) => {
     )
       throw new Error('封面应从卡片最顶部铺开并与断点联动');
     const veil = bare.match(/^\.card-media::after \{([^}]*)\}/m);
-    if (!veil || !/color-mix\(in srgb, var\(--panel\)/.test(veil[1]))
-      throw new Error('封面遮罩应以 --panel 为色基自动适配亮暗主题');
+    if (!veil || !/color-mix\(in srgb, var\(--card-veil-title\)/.test(veil[1]))
+      throw new Error('封面遮罩应引用亮暗主题令牌 --card-veil-title');
+    if (
+      !/--card-veil-top:\s*rgba\(0, 0, 0/.test(bare) ||
+      !/--card-veil-title:\s*rgba\(255, 255, 255/.test(bare)
+    )
+      throw new Error('缺亮 / 暗主题的封面遮罩令牌定义');
     if (!/^\.card-has-media \.card-body \{[^}]*padding-top:\s*var\(--card-body-top\)/m.test(bare))
       throw new Error('有图卡正文顶部偏移应把标题推到封面遮罩区');
     const head = bare.match(/^\.card-head \{([^}]*)\}/m);
