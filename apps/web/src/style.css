@@ -1179,8 +1179,8 @@ textarea:disabled {
   display: flex; flex-direction: column; flex: 1;
   min-height: 0;
 }
-/* 有图卡把正文顶部推到铺顶封面底部上方（标题两行高 + 8px），标题完整落在遮罩区；
-   无图卡沿用基础 8px 内距，顶部对齐，两类卡的标题 / 摘要样式与字号保持一致。 */
+/* 有图卡在 28px 顶栏之后把正文顶部推到「封面底缘 - 标题两行高 - 8px」，
+   标题完整落在遮罩区且距底缘 ≥8px；无图卡沿用基础 8px 内距，顶部对齐。 */
 .card-has-media .card-body { padding-top: var(--card-body-top); }
 
 /* 标题紧接顶栏 / 封面：最多两行、自然高度，不留固定两行空档；
@@ -1207,6 +1207,12 @@ textarea:disabled {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+/* 有图卡标题区固定两行高且首行顶部对齐：单行标题也占满两行槽位，
+   摘要才会始终从封面底缘下方 8px 起排，不会上移骑在底框上；无图卡仍用自然高度。 */
+.card-has-media .card-title {
+  min-height: calc(1.3em * 2);
+  align-items: flex-start;
 }
 
 /* 摘要：整数行定高，行数随断点由 --card-desc-lines / --card-media-desc-lines 联动。
@@ -1354,6 +1360,7 @@ textarea:disabled {
   .grid { padding: var(--sp-3) 0 var(--sp-1); }
   .card-body { padding: var(--sp-2) var(--sp-3) var(--sp-2); }
   .card-title { font-size: var(--fs-md); line-height: 1.35; max-height: calc(1.35em * 2); }
+  .card-has-media .card-title { min-height: calc(1.35em * 2); }
   .card-desc { line-height: 1.5; max-height: calc(var(--card-desc-lines) * 1.5em); }
   .card-has-media .card-desc { max-height: calc(var(--card-media-desc-lines) * 1.5em); }
   /* 窄卡上日期前缀（今天 / 昨天 / MM-DD）让位，胶囊只留 HH:mm，把宽度还给频道名 */

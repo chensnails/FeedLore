@@ -9473,6 +9473,15 @@ const withEFP = (el, fn) => {
       !/max-height:\s*calc\(1\.3em \* 2\)/.test(title[1])
     )
       throw new Error('标题最多两行、自然高度且不被压缩（不留固定两行空档）');
+    /* 有图卡标题区需固定两行高，否则单行标题的摘要会上移骑在封面底框上；
+       无图卡保持自然高度与顶部对齐。 */
+    const mediaTitle = bare.match(/^\.card-has-media \.card-title \{([^}]*)\}/m);
+    if (
+      !mediaTitle ||
+      !/min-height:\s*calc\(1\.3em \* 2\)/.test(mediaTitle[1]) ||
+      !/align-items:\s*flex-start/.test(mediaTitle[1])
+    )
+      throw new Error('有图卡标题区应固定两行高且首行顶部对齐，保证摘要不骑封面底缘');
     /* 摘要必须整数行定高：flex:1 1 auto 拉伸 -webkit-box 会覆盖 line-clamp，
        多渲染 1~3 行后被盒高硬裁成半行（用户截图反馈的底框截断）。 */
     const desc = bare.match(/^\.card-desc \{([^}]*)\}/m);
@@ -9578,6 +9587,8 @@ const withEFP = (el, fn) => {
       )
     )
       throw new Error('窄屏带图卡摘要盒高应同步按 1.5em 锁定');
+    if (!/\.card-has-media \.card-title \{ min-height: calc\(1\.35em \* 2\); \}/.test(block))
+      throw new Error('窄屏有图卡标题区应同步固定两行高');
     if (!/--card-media-desc-lines:\s*4/.test(segs.join('\n')))
       throw new Error('窄屏带图卡摘要行数仍应由断点变量联动');
   });
