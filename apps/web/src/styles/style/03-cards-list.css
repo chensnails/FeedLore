@@ -1,28 +1,29 @@
 /* @slice 03-cards-list.css */
-/* 卡片断点自适应高度矩阵（v3.0.12 封面铺顶 + 标题遮罩版）：
+/* 卡片断点自适应高度矩阵（v3.0.13 整数行不截断版）：
    有图卡封面从卡片最顶部铺开（--card-media-h），顶栏 28px「● 频道名 + 时间 ⋯ 融合胶囊」
    与标题行压在 --panel 色基的双层渐变遮罩上，摘要回到纯色正文区；无图卡保持纯色顶部对齐。
-   --card-body-top 精确把标题推到封面底部上方 8px，两行标题完整落在遮罩区，
-   摘要行数分「无图卡 --card-desc-lines」与「带图卡 --card-media-desc-lines」两档，
-   顶栏与标题 flex:0 0 auto 绝不压缩，仅摘要弹性吸收余量，同行同页严格等高。 */
+   --card-body-top 精确把标题推到封面底部上方 8px，两行标题完整落在遮罩区。
+   摘要行数按「标题两行时」的剩余可用高度向下取整（--card-desc-lines / --card-media-desc-lines），
+   并由 max-height 锁为整数行高，避免 flex 拉伸破坏 -webkit-line-clamp 而把末行裁成半行；
+   顶栏 / 标题 / 摘要均 flex:0 0 auto，同行同页严格等高且正文绝不溢出。 */
 :root {
   --card-h: 252px;
   --card-media-h: 152px;
   --card-body-top: 88px;
-  --card-desc-lines: 7;
+  --card-desc-lines: 8;
   --card-media-desc-lines: 4;
 }
 @media (max-width: 1024px) {
-  :root { --card-h: 244px; --card-media-h: 144px; --card-body-top: 80px; --card-desc-lines: 7; --card-media-desc-lines: 4; }
+  :root { --card-h: 244px; --card-media-h: 144px; --card-body-top: 80px; --card-desc-lines: 8; --card-media-desc-lines: 4; }
 }
 @media (max-width: 720px) {
-  :root { --card-h: 224px; --card-media-h: 132px; --card-body-top: 68px; --card-desc-lines: 6; --card-media-desc-lines: 4; }
+  :root { --card-h: 224px; --card-media-h: 132px; --card-body-top: 68px; --card-desc-lines: 7; --card-media-desc-lines: 4; }
 }
 @media (max-width: 480px) {
-  :root { --card-h: 204px; --card-media-h: 116px; --card-body-top: 52px; --card-desc-lines: 5; --card-media-desc-lines: 4; }
+  :root { --card-h: 204px; --card-media-h: 116px; --card-body-top: 52px; --card-desc-lines: 6; --card-media-desc-lines: 4; }
 }
 @media (max-width: 360px) {
-  :root { --card-h: 182px; --card-media-h: 104px; --card-body-top: 40px; --card-desc-lines: 4; --card-media-desc-lines: 3; }
+  :root { --card-h: 182px; --card-media-h: 104px; --card-body-top: 40px; --card-desc-lines: 5; --card-media-desc-lines: 3; }
 }
 
 .grid {
@@ -154,19 +155,25 @@
   -webkit-box-orient: vertical;
 }
 
-/* 摘要：唯一的弹性吸收区，行数随断点由 --card-desc-lines / --card-media-desc-lines 联动。
-   有图 / 无图卡共用同一套正文样式、内边距与顶部对齐（标题紧接顶栏或封面、摘要紧接标题），
-   仅显示行数上限不同：无图卡用更多行文字填满正文，绝不垂直居中或靠额外 gap 制造留白。 */
+/* 摘要：整数行定高，行数随断点由 --card-desc-lines / --card-media-desc-lines 联动。
+   ⚠️ 不能用 flex:1 1 auto 拉伸 -webkit-box：flex 拉伸会覆盖 -webkit-line-clamp，
+   让浏览器多渲染 1~3 行，末行再被盒高硬裁成半行（截图里的「底框截断」）。
+   这里用 flex:0 0 auto + max-height: 行数 × 行高 锁死盒高，末行必定完整显示省略号。
+   有图 / 无图卡共用同一套正文样式、内边距与顶部对齐，仅行数上限不同。 */
 .card-desc {
-  flex: 1 1 auto; min-height: 0;
+  flex: 0 0 auto; min-height: 0;
   font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.55;
   margin: 0;
   display: -webkit-box;
   -webkit-line-clamp: var(--card-desc-lines);
   -webkit-box-orient: vertical;
+  max-height: calc(var(--card-desc-lines) * 1.55em);
   overflow: hidden;
 }
-.card-has-media .card-desc { -webkit-line-clamp: var(--card-media-desc-lines); }
+.card-has-media .card-desc {
+  -webkit-line-clamp: var(--card-media-desc-lines);
+  max-height: calc(var(--card-media-desc-lines) * 1.55em);
+}
 
 /* v1.6.0：卡片不再有 .card-tags（卡面标签已移除）；.mini-tag 仅供文章正文 .art-tags 使用 */
 .mini-tag {
@@ -285,12 +292,13 @@
 }
 
 /* 移动端 / 窄屏适配：沿用同一套结构，卡高 / 封面 / 摘要行数由上方断点变量联动。
-   带图卡在 ≤720 保留 3 行摘要（图片之外仍给判断依据），不再整块隐藏。 */
+   行高收到 1.5 时同步收紧整数行定高，确保窄屏也不出现半行截断。 */
 @media (max-width: 720px) {
   .grid { padding: var(--sp-3) 0 var(--sp-1); }
   .card-body { padding: var(--sp-2) var(--sp-3) var(--sp-2); }
   .card-title { font-size: var(--fs-md); line-height: 1.35; max-height: calc(1.35em * 2); }
-  .card-desc { line-height: 1.5; }
+  .card-desc { line-height: 1.5; max-height: calc(var(--card-desc-lines) * 1.5em); }
+  .card-has-media .card-desc { max-height: calc(var(--card-media-desc-lines) * 1.5em); }
   /* 窄卡上日期前缀（今天 / 昨天 / MM-DD）让位，胶囊只留 HH:mm，把宽度还给频道名 */
   .meta-date-day { display: none; }
 }

@@ -9403,18 +9403,20 @@ const withEFP = (el, fn) => {
       throw new Error('卡片网格不要再写死两栏（宽屏应自适应更多栏）');
     }
   });
-  // v3.0.12 封面铺顶 + 标题遮罩版：撤掉底栏，桌面卡高 252，全端等高矩阵按铺顶封面 + 正文精算。
+  // v3.0.13 整数行不截断版：桌面卡高 252，摘要按两行标题的最坏可用高度锁整数行，绝不裁末行。
   t('style.css：卡片等高矩阵（182/204/224/244/252）、铺顶封面联动、顶栏固定', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'style.css'), 'utf8');
     const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
     if (!/--card-h:\s*252px/.test(bare)) throw new Error('桌面卡高应为 252px');
     if (!/--card-media-h:\s*152px/.test(bare)) throw new Error('桌面铺顶封面高应为 152px');
     if (!/--card-body-top:\s*88px/.test(bare)) throw new Error('桌面正文顶部偏移应为 88px');
+    if (!/--card-desc-lines:\s*8/.test(bare)) throw new Error('桌面无图摘要应为 8 行');
+    if (!/--card-media-desc-lines:\s*4/.test(bare)) throw new Error('桌面带图摘要应为 4 行');
     for (const [bp, h, m, bt, l, ml] of [
-      ['1024px', '244px', '144px', '80px', '7', '4'],
-      ['720px', '224px', '132px', '68px', '6', '4'],
-      ['480px', '204px', '116px', '52px', '5', '4'],
-      ['360px', '182px', '104px', '40px', '4', '3'],
+      ['1024px', '244px', '144px', '80px', '8', '4'],
+      ['720px', '224px', '132px', '68px', '7', '4'],
+      ['480px', '204px', '116px', '52px', '6', '4'],
+      ['360px', '182px', '104px', '40px', '5', '3'],
     ]) {
       const seg = [
         ...bare.matchAll(
@@ -9470,14 +9472,20 @@ const withEFP = (el, fn) => {
       !/max-height:\s*calc\(1\.3em \* 2\)/.test(title[1])
     )
       throw new Error('标题最多两行、自然高度且不被压缩（不留固定两行空档）');
-    if (!/^\.card-desc \{[^}]*flex:\s*1 1 auto/m.test(bare))
-      throw new Error('摘要应填满标题之下的剩余空间');
+    /* 摘要必须整数行定高：flex:1 1 auto 拉伸 -webkit-box 会覆盖 line-clamp，
+       多渲染 1~3 行后被盒高硬裁成半行（用户截图反馈的底框截断）。 */
+    const desc = bare.match(/^\.card-desc \{([^}]*)\}/m);
+    if (!desc || !/flex:\s*0 0 auto/.test(desc[1]) || /flex:\s*1 1 auto/.test(desc[1]))
+      throw new Error('摘要应整数行定高，不得 flex 拉伸');
+    if (!/max-height:\s*calc\(var\(--card-desc-lines\) \* 1\.55em\)/.test(desc[1]))
+      throw new Error('摘要盒高应锁为整数行高 1.55em，末行完整显示');
+    const mediaDesc = bare.match(/^\.card-has-media \.card-desc \{([^}]*)\}/m);
     if (
-      !/\.card-has-media \.card-desc \{[^}]*-webkit-line-clamp:\s*var\(--card-media-desc-lines\)/.test(
-        bare,
-      )
+      !mediaDesc ||
+      !/-webkit-line-clamp:\s*var\(--card-media-desc-lines\)/.test(mediaDesc[1]) ||
+      !/max-height:\s*calc\(var\(--card-media-desc-lines\) \* 1\.55em\)/.test(mediaDesc[1])
     )
-      throw new Error('带图卡摘要行数应与断点变量联动');
+      throw new Error('带图卡摘要行数与整数行盒高应与断点变量联动');
     if (/\.card:not\(\.card-has-media\) \.card-body[^}]*justify-content:\s*center/.test(bare))
       throw new Error('无图卡正文应顶部对齐，不得垂直居中');
     if (/\.card:not\(\.card-has-media\) \.card-desc[^}]*font-size:/.test(bare))
@@ -9499,6 +9507,18 @@ const withEFP = (el, fn) => {
       throw new Error('窄屏卡内边距应收紧到 8px 上下 / 12px 左右');
     if (!/\.meta-date-day \{ display: none; \}/.test(block))
       throw new Error('窄卡上日期前缀应让位给频道名');
+    if (
+      !/\.card-desc \{ line-height: 1\.5; max-height: calc\(var\(--card-desc-lines\) \* 1\.5em\); \}/.test(
+        block,
+      )
+    )
+      throw new Error('窄屏摘要行高收到 1.5 时，整数行盒高必须同步收紧');
+    if (
+      !/\.card-has-media \.card-desc \{ max-height: calc\(var\(--card-media-desc-lines\) \* 1\.5em\); \}/.test(
+        block,
+      )
+    )
+      throw new Error('窄屏带图卡摘要盒高应同步按 1.5em 锁定');
     if (!/--card-media-desc-lines:\s*4/.test(segs.join('\n')))
       throw new Error('窄屏带图卡摘要行数仍应由断点变量联动');
   });
