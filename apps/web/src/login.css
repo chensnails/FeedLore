@@ -370,8 +370,8 @@ button[type="submit"] {
   border: none;
   border-radius: 14px;
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--accent) 96%, #ffffff) 0%,
-    var(--accent) 48%,
+    var(--accent) 0%,
+    var(--accent) 46%,
     color-mix(in srgb, var(--accent) 92%, #000000) 100%);
   color: var(--on-accent);
   font-size: var(--fs-md);
@@ -384,7 +384,7 @@ button[type="submit"] {
     box-shadow .18s var(--ease), opacity var(--dur-base) var(--ease);
 }
 button[type="submit"]:hover {
-  filter: brightness(1.06) saturate(1.04);
+  filter: saturate(1.06);
   transform: translateY(-1px);
   box-shadow:
     0 1px 1px rgba(15, 23, 42, .06),
