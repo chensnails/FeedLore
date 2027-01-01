@@ -12269,6 +12269,40 @@ const withEFP = (el, fn) => {
     }
   });
 
+  t('登录页玻璃拟态：唯一磨砂玻璃、大圆角、流动光晕与减动效', () => {
+    const root = path.join(__dirname, '..', '..');
+    const css = fs.readFileSync(path.join(root, 'src', 'login.css'), 'utf8').replace(/\r\n/g, '\n');
+    if (!/--login-radius:\s*28px/.test(css)) throw new Error('登录卡应用 28px 大圆角令牌');
+    if (!/--glass-bg:\s*color-mix\(in srgb, var\(--panel\)/.test(css))
+      throw new Error('玻璃卡底色必须从主题 --panel 派生，不能写死装饰色板');
+    // 卡片是静止表面：全页只允许这一处磨砂玻璃（标准属性 + -webkit 双写恰好各一条）。
+    // 只数行首的真实声明，避免把 @supports not 条件里的探测值也算进去。
+    const std = (css.match(/^\s*backdrop-filter:\s*blur\(/gm) || []).length;
+    const webkit = (css.match(/^\s*-webkit-backdrop-filter:\s*blur\(/gm) || []).length;
+    if (std !== 1 || webkit !== 1)
+      throw new Error(`登录页只允许卡片一处磨砂玻璃，当前标准 ${std} / webkit ${webkit}`);
+    if (
+      !/@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)/.test(
+        css,
+      )
+    )
+      throw new Error('无 backdrop-filter 的旧 WebView 要有实色回退');
+    if (!/@supports not \(color: color-mix\(in srgb, red 50%, transparent\)\)/.test(css))
+      throw new Error('无 color-mix 的旧 WebView 要有静态回退');
+    for (const k of ['@keyframes auraDriftA', '@keyframes auraDriftB', '@keyframes cardSheen']) {
+      if (!css.includes(k)) throw new Error('缺登录页流光关键帧：' + k);
+    }
+    if (!/body::before,\s*body::after\s*\{/.test(css)) throw new Error('缺少流动光晕伪元素');
+    if (
+      !/prefers-reduced-motion: reduce[\s\S]*body::before,\s*body::after\s*\{\s*animation:\s*none/.test(
+        css,
+      )
+    )
+      throw new Error('减少动效时必须停掉流动光晕与卡片流光');
+    if (!/\.theme-toggle::before\s*\{[\s\S]*?inset:\s*-6px/.test(css))
+      throw new Error('主题切换按钮触屏命中需扩到 44×44');
+  });
+
   t('交互反馈：确认框内联校验 / 撤销键盘可达 / hover 与 click 分流 / 触屏命中', () => {
     const root = path.join(__dirname, '..', '..');
     const ov = fs.readFileSync(path.join(root, 'src', 'ui', 'Overlays.tsx'), 'utf8');

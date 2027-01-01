@@ -85,87 +85,329 @@ html[data-font-size="s"] { font-size: 15px; }
 html[data-font-size="m"] { font-size: 16px; }
 html[data-font-size="l"] { font-size: 17.5px; }
 /* ==== LOGIN_TOKENS:GENERATED:END ==== */
-
-/* 登录页专有派生值：主站没有同名令牌，改主站主题时不需要同步 */
+/* 登录页专有派生值：主站没有同名令牌，改主站主题时不需要同步。
+ * 视觉方向：Apple 式留白 / 大圆角 / 简洁层次 + 流光玻璃拟态。
+ * 玻璃、光晕、描边全部从 --panel / --text / --accent 派生，三套主题自动适配；
+ * 旧 WebView 无 color-mix / backdrop-filter 时走文末的静态回退。 */
 :root {
-  --page-grad: radial-gradient(1200px 600px at 50% -10%,
-    color-mix(in srgb, var(--accent) 7%, var(--bg)) 0%, var(--bg) 55%);
-  --card-shadow: 0 1px 2px rgba(20, 24, 30, .04), 0 4px 16px rgba(20, 24, 30, .05);
-  --code-bg: #eef1f7;
-  --fs-xl: 1.25rem;    /* 20px：登录卡标题比主站栏目标题大一档 */
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
-  --accent-glow: color-mix(in srgb, var(--accent) 28%, transparent);
-  --logo-shadow: color-mix(in srgb, var(--accent) 26%, transparent);
+  --login-radius: 28px;
+  --login-radius-sm: 24px;
+  --glass-blur: 26px;
+
+  /* 画布：低饱和渐变 + 两团慢速光晕（body::before / ::after） */
+  --page-grad:
+    radial-gradient(1080px 660px at 8% 2%, color-mix(in srgb, var(--accent) 12%, var(--bg)) 0%, transparent 64%),
+    radial-gradient(960px 600px at 94% 98%, color-mix(in srgb, var(--accent) 9%, var(--bg)) 0%, transparent 62%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg) 100%);
+  --aura-tint-2: #8ad6e6;
+  --aura-op: .58;
+
+  /* 玻璃卡：半透明底 + 掠过高光 + 外沿细线与顶部内侧高光 */
+  --glass-bg: color-mix(in srgb, var(--panel) 68%, transparent);
+  --glass-border: color-mix(in srgb, var(--text) 11%, transparent);
+  --glass-highlight: rgba(255, 255, 255, .72);
+  --glass-sheen: rgba(255, 255, 255, .46);
+  --glass-edge: rgba(15, 23, 42, .06);
+  --glass-shadow:
+    0 1px 2px rgba(15, 23, 42, .05),
+    0 12px 30px -12px rgba(15, 23, 42, .18),
+    0 36px 72px -28px color-mix(in srgb, var(--accent) 34%, transparent),
+    inset 0 1px 0 var(--glass-highlight);
+  --glass-field: color-mix(in srgb, var(--panel) 60%, transparent);
+  --glass-field-border: color-mix(in srgb, var(--text) 14%, transparent);
+  --glass-field-hover: color-mix(in srgb, var(--panel) 78%, transparent);
+  --glass-chip: color-mix(in srgb, var(--panel) 56%, transparent);
+  --glass-chip-border: color-mix(in srgb, var(--text) 12%, transparent);
+
+  --code-bg: color-mix(in srgb, var(--text) 6%, var(--panel));
+  --fs-xl: 1.25rem;    /* 20px：登录卡标题比主站栏目标题大一档（回归锁定该值） */
+  --accent-glow: color-mix(in srgb, var(--accent) 30%, transparent);
+  --logo-shadow: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 html[data-theme="dark"] {
-  --card-shadow: 0 1px 2px rgba(0, 0, 0, .34), 0 4px 14px rgba(0, 0, 0, .3);
+  --page-grad:
+    radial-gradient(1080px 660px at 8% 2%, color-mix(in srgb, var(--accent) 16%, var(--bg)) 0%, transparent 64%),
+    radial-gradient(960px 600px at 94% 98%, color-mix(in srgb, var(--accent) 11%, var(--bg)) 0%, transparent 62%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg) 100%);
+  --aura-tint-2: #6b9fd6;
+  --aura-op: .44;
+  --glass-bg: color-mix(in srgb, var(--panel) 64%, transparent);
+  --glass-border: rgba(255, 255, 255, .12);
+  --glass-highlight: rgba(255, 255, 255, .12);
+  --glass-sheen: rgba(255, 255, 255, .13);
+  --glass-edge: rgba(0, 0, 0, .35);
+  --glass-shadow:
+    0 1px 2px rgba(0, 0, 0, .34),
+    0 14px 34px -12px rgba(0, 0, 0, .5),
+    0 40px 80px -30px color-mix(in srgb, var(--accent) 22%, transparent),
+    inset 0 1px 0 var(--glass-highlight);
+  --glass-field: color-mix(in srgb, #000000 26%, transparent);
+  --glass-field-border: rgba(255, 255, 255, .14);
+  --glass-field-hover: color-mix(in srgb, #000000 34%, transparent);
+  --glass-chip: color-mix(in srgb, #ffffff 8%, transparent);
+  --glass-chip-border: rgba(255, 255, 255, .13);
   --code-bg: rgba(255, 255, 255, .08);
+  --accent-glow: color-mix(in srgb, var(--accent) 28%, transparent);
+  --logo-shadow: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 html[data-theme="github"] {
-  --card-shadow: 0 1px 3px rgba(1, 4, 9, .62);
+  --page-grad:
+    radial-gradient(1080px 660px at 8% 2%, color-mix(in srgb, var(--accent) 16%, var(--bg)) 0%, transparent 64%),
+    radial-gradient(960px 600px at 94% 98%, color-mix(in srgb, var(--accent) 11%, var(--bg)) 0%, transparent 62%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg) 100%);
+  --aura-tint-2: #5b8fd0;
+  --aura-op: .42;
+  --glass-bg: color-mix(in srgb, var(--panel) 64%, transparent);
+  --glass-border: rgba(255, 255, 255, .10);
+  --glass-highlight: rgba(255, 255, 255, .10);
+  --glass-sheen: rgba(255, 255, 255, .12);
+  --glass-edge: rgba(0, 0, 0, .5);
+  --glass-shadow:
+    0 1px 3px rgba(1, 4, 9, .6),
+    0 18px 40px -14px rgba(0, 0, 0, .55),
+    0 44px 88px -32px color-mix(in srgb, var(--accent) 26%, transparent),
+    inset 0 1px 0 var(--glass-highlight);
+  --glass-field: color-mix(in srgb, #000000 30%, transparent);
+  --glass-field-border: rgba(255, 255, 255, .13);
+  --glass-field-hover: color-mix(in srgb, #000000 38%, transparent);
+  --glass-chip: color-mix(in srgb, #ffffff 7%, transparent);
+  --glass-chip-border: rgba(255, 255, 255, .12);
   --code-bg: rgba(255, 255, 255, .07);
+  --accent-glow: color-mix(in srgb, var(--accent) 28%, transparent);
+  --logo-shadow: color-mix(in srgb, var(--accent) 28%, transparent);
 }
+
 * { box-sizing: border-box; }
+
 body {
-  margin: 0; min-height: 100vh;
-  background: var(--page-grad);
-  display: grid; place-items: center;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  position: relative;
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--bg);
+  background-image: var(--page-grad);
+  background-repeat: no-repeat;
+  display: grid;
+  place-items: center;
+  place-items: safe center;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
-  padding: 24px;
+  overflow-x: hidden;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   transition: background-color .2s ease, color .2s ease;
 }
+
+/* 柔和流动光晕：两团大半径径向渐变缓慢漂移，位于卡片之后；只动 transform，不触发重排重绘 */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  z-index: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+  opacity: var(--aura-op);
+}
+body::before {
+  width: 56vmax; height: 56vmax;
+  top: -24vmax; left: -14vmax;
+  background: radial-gradient(circle at 50% 50%,
+    color-mix(in srgb, var(--accent) 46%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 14%, transparent) 40%,
+    transparent 68%);
+  animation: auraDriftA 30s ease-in-out infinite alternate;
+}
+body::after {
+  width: 48vmax; height: 48vmax;
+  right: -16vmax; bottom: -20vmax;
+  background: radial-gradient(circle at 50% 50%,
+    color-mix(in srgb, var(--aura-tint-2) 44%, transparent) 0%,
+    color-mix(in srgb, var(--aura-tint-2) 13%, transparent) 42%,
+    transparent 68%);
+  animation: auraDriftB 36s ease-in-out infinite alternate;
+}
+@keyframes auraDriftA {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(5vw, 4vh, 0) scale(1.08); }
+  100% { transform: translate3d(-2vw, 8vh, 0) scale(1.03); }
+}
+@keyframes auraDriftB {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-6vw, -4vh, 0) scale(1.06); }
+  100% { transform: translate3d(2vw, -7vh, 0) scale(1.02); }
+}
+
+/* ---------------------------------------------------------------------------
+ * 玻璃主卡
+ * --------------------------------------------------------------------------- */
 .login-card {
   position: relative;
-  width: 100%; max-width: 380px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 34px 30px 30px;
-  box-shadow: var(--card-shadow);
-  animation: rise .3s cubic-bezier(.2,.8,.3,1);
+  z-index: 1;
+  width: 100%;
+  max-width: 392px;
+  padding: 42px 36px 32px;
+  border-radius: var(--login-radius);
+  border: 1px solid var(--glass-border);
+  background-color: var(--glass-bg);
+  background-image:
+    linear-gradient(152deg, var(--glass-highlight) 0%, transparent 24%),
+    linear-gradient(115deg, transparent 36%, var(--glass-sheen) 50%, transparent 64%);
+  background-size: 100% 100%, 260% 100%;
+  background-position: 0 0, -160% 0;
+  background-repeat: no-repeat;
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
+  animation: rise .5s cubic-bezier(.2, .8, .3, 1), cardSheen 10s ease-in-out .9s infinite;
 }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* 顶部内侧一缕高光线：只占 1px 边沿，不压内容 */
+.login-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 14%; right: 14%;
+  height: 1px;
+  border-radius: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--glass-highlight) 28%, var(--glass-highlight) 72%, transparent);
+  opacity: .85;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+/* 克制的流光：长周期里只掠过一次，其余时间静置；高光回到卡外时复位，无闪烁 */
+@keyframes cardSheen {
+  0% { background-position: 0 0, -160% 0; }
+  42%, 100% { background-position: 0 0, 160% 0; }
+}
 
 .logo {
-  width: 56px; height: 56px;
+  width: 60px; height: 60px;
   display: block;
   margin: 0 auto 16px;
-  filter: drop-shadow(0 6px 16px var(--logo-shadow));
+  filter: drop-shadow(0 10px 22px var(--logo-shadow)) drop-shadow(0 2px 4px var(--glass-edge));
 }
-h1 { margin: 0 0 6px; font-size: var(--fs-xl); text-align: center; font-weight: 600; }
-.sub { margin: 0 0 26px; text-align: center; font-size: var(--fs-md); color: var(--faint); }
+h1 {
+  margin: 0 0 8px;
+  font-size: var(--fs-xl);
+  line-height: 1.25;
+  text-align: center;
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+.sub {
+  margin: 0 0 28px;
+  text-align: center;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  color: var(--muted);
+  letter-spacing: .01em;
+}
 
-label { display: block; font-size: var(--fs-md); color: var(--muted); margin: 0 0 7px; font-weight: 600; }
-.field { margin-bottom: 16px; }
+label {
+  display: block;
+  margin: 0 0 7px 2px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: .01em;
+}
+.field { margin-bottom: 15px; }
 input {
   width: 100%;
-  padding: 12px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  font-size: var(--fs-base); font-family: inherit; color: var(--text);
-  outline: none; background: var(--panel-2);
-  transition: border-color var(--dur-base), box-shadow var(--dur-base), background var(--dur-base);
+  padding: 13px 15px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: 14px;
+  font-size: var(--fs-base);
+  line-height: 1.4;
+  font-family: inherit;
+  color: var(--text);
+  outline: none;
+  background: var(--glass-field);
+  box-shadow: inset 0 1px 2px var(--glass-edge);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color .18s var(--ease), box-shadow .18s var(--ease),
+    background-color .18s var(--ease);
 }
-input:focus { border-color: var(--accent); background: var(--panel); box-shadow: 0 0 0 3px var(--focus-halo); }
+input::placeholder { color: var(--faint); }
+input:hover:not(:focus) {
+  border-color: var(--glass-chip-border);
+  background: var(--glass-field-hover);
+}
+input:focus {
+  border-color: var(--accent);
+  background: var(--panel);
+  box-shadow: 0 0 0 3px var(--focus-halo), 0 10px 24px -12px var(--accent-glow),
+    inset 0 1px 2px var(--glass-edge);
+}
+/* 自动填充不改写玻璃底色（浏览器默认黄底会破坏卡片质感），文字仍用主题前景色 */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  transition: background-color 999999s ease-out 0s;
+}
 
+/* ---------------------------------------------------------------------------
+ * 按钮
+ * --------------------------------------------------------------------------- */
 button {
-  width: 100%; margin-top: 8px;
-  padding: 12px;
-  border: none; border-radius: var(--radius-md);
-  background: var(--accent); color: var(--on-accent);
-  font-size: var(--fs-md); font-weight: 600; font-family: inherit;
+  font-family: inherit;
+  font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 3px 12px var(--accent-glow);
-  transition: background var(--dur-base), transform .1s;
 }
-button:hover { background: var(--accent-strong); }
-button:disabled { opacity: .5; cursor: not-allowed; }
+button[type="submit"] {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 14px 16px;
+  line-height: 1.4;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--accent) 96%, #ffffff) 0%,
+    var(--accent) 48%,
+    color-mix(in srgb, var(--accent) 92%, #000000) 100%);
+  color: var(--on-accent);
+  font-size: var(--fs-md);
+  letter-spacing: .02em;
+  box-shadow:
+    0 1px 1px rgba(15, 23, 42, .06),
+    0 10px 24px -10px var(--accent-glow),
+    inset 0 1px 0 rgba(255, 255, 255, .28);
+  transition: filter .18s var(--ease), transform .14s var(--ease),
+    box-shadow .18s var(--ease), opacity var(--dur-base) var(--ease);
+}
+button[type="submit"]:hover {
+  filter: brightness(1.06) saturate(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 1px rgba(15, 23, 42, .06),
+    0 14px 30px -10px var(--accent-glow),
+    inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+button[type="submit"]:not(:disabled):active {
+  transform: scale(.975);
+  filter: brightness(.97);
+  box-shadow:
+    0 1px 1px rgba(15, 23, 42, .08),
+    0 6px 16px -8px var(--accent-glow),
+    inset 0 1px 2px rgba(0, 0, 0, .12);
+}
+button[type="submit"]:focus-visible,
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+button[type="submit"]:disabled { opacity: .55; cursor: not-allowed; }
 /* 提交中：与主站 .btn[aria-busy] 同一套语言 —— 不整体变淡、光标 progress、文字后带转圈。
    aria-busy 是读屏语义，disabled 只负责挡住重复提交。 */
-button[aria-busy="true"] { opacity: 1; cursor: progress; }
+button[aria-busy="true"] { opacity: 1; cursor: progress; filter: none; transform: none; }
 button[aria-busy="true"]::after {
   content: '';
   display: inline-block;
@@ -181,31 +423,55 @@ button[aria-busy="true"]::after {
   button[aria-busy="true"]::after { animation: none; }
 }
 
-/* 主题切换：放在卡片右上角，与主站图标按钮同尺寸（30×30 / 圆角 8） */
+/* 主题切换：玻璃圆形小按钮，悬浮在卡片右上角 */
 .theme-toggle {
-  position: absolute; top: 12px; right: 12px;
-  width: 30px; height: 30px; margin: 0; padding: 0;
+  position: absolute; top: 14px; right: 14px;
+  width: 32px; height: 32px; margin: 0; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid var(--border); border-radius: var(--radius-sm);
-  background: var(--panel-2); color: var(--muted);
+  border: 1px solid var(--glass-chip-border);
+  border-radius: 50%;
+  background: var(--glass-chip);
+  color: var(--muted);
+  font-weight: 400;
   box-shadow: none;
-  transition: color var(--dur-base), border-color var(--dur-base), background var(--dur-base);
+  transition: color var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease),
+    background-color var(--dur-base) var(--ease), transform .14s var(--ease);
 }
-.theme-toggle:hover { color: var(--accent); border-color: var(--accent); background: var(--panel); }
-.theme-toggle:active { transform: none; }
+.theme-toggle:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: var(--panel);
+}
+.theme-toggle:active { transform: scale(.94); }
 .theme-toggle .ico {
-  width: 15px; height: 15px;
-  fill: none; stroke: currentColor; stroke-width: 1.85;
+  width: 16px; height: 16px;
+  fill: none; stroke: currentColor; stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round;
 }
+/* 触屏命中扩到 44×44，视觉仍是 32px */
+@media (pointer: coarse) {
+  .theme-toggle::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+  }
+}
 
+/* ---------------------------------------------------------------------------
+ * 反馈与脚注
+ * --------------------------------------------------------------------------- */
 /* aria-live 容器常驻 DOM：从 display:none 切到 block 时部分读屏不播报 assertive 内容，
    密码错误 / 限流提示会静默。空内容只收掉视觉占位，容器本身一直可见。 */
 .error {
-  margin-top: 14px; padding: 10px 13px;
-  background: var(--err-bg); border: 1px solid var(--err-border);
-  color: var(--danger); border-radius: var(--radius-md);
-  font-size: var(--fs-md); display: block;
+  margin-top: 14px; padding: 10px 14px;
+  background: var(--err-bg);
+  border: 1px solid var(--err-border);
+  color: var(--danger);
+  border-radius: 12px;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  display: block;
 }
 .error:empty { height: 0; padding: 0; margin: 0; border: 0; overflow: hidden; }
 .error.show { animation: shake .3s; }
@@ -214,21 +480,114 @@ button[aria-busy="true"]::after {
   25% { transform: translateX(-4px); }
   75% { transform: translateX(4px); }
 }
-.tip { margin-top: 20px; text-align: center; font-size: var(--fs-sm); color: var(--faint); }
-.tip code { background: var(--code-bg); padding: 1px 6px; border-radius: var(--radius-xs, 6px); font-size: var(--fs-sm); }
+.tip {
+  margin: 20px 0 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--muted);
+}
+.tip code {
+  background: var(--code-bg);
+  border: 1px solid var(--glass-chip-border);
+  color: var(--text);
+  padding: 2px 7px;
+  border-radius: 7px;
+  font-size: var(--fs-sm);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
 
 /* ---------------------------------------------------------------------------
  * Apple HIG 视觉层（登录页）
  * ---------------------------------------------------------------------------
  * 登录页是独立入口，不会加载主站的 hig.css，所以在这里补同一套语言：
- * 连续圆角、淡填充输入框、实色焦点环、整块轻缩的按压反馈。
+ * 连续大圆角、玻璃材质、实色焦点环、整块轻缩的按压反馈与长周期克制动效。
  * 圆角 / 材质 / 过渡令牌已由顶部 GENERATED 块从主站源生成，本节只放视觉规则。
+ * 卡片是静止表面（不随滚动重采样），全页只在卡片上保留一处 backdrop-filter。
  */
-/* 旧 WebView（Android WebView < Chrome 111）没有 color-mix：焦点环、渐变、填充
-   会整条失效。用本文件已有主题色做静态回退，不另起色板；color-mix 真源保留。 */
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
+  body {
+    padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+      max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  }
+  .login-card {
+    max-width: 420px;
+    padding: 34px 26px 28px;
+    border-radius: var(--login-radius-sm);
+  }
+  .login-card input { font-size: 16px; }
+  button[type="submit"] { padding: 15px 16px; }
+  .theme-toggle { top: 12px; right: 12px; }
+}
+@media (max-width: 400px) {
+  body {
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .login-card { padding: 30px 20px 24px; border-radius: 22px; }
+  .logo { width: 52px; height: 52px; margin-bottom: 14px; }
+  .sub { margin-bottom: 22px; }
+  .field { margin-bottom: 13px; }
+}
+/* 矮屏（手机横屏 / 小折叠屏）：收掉纵向留白，错误提示与脚注无需滚动即可看到 */
+@media (max-height: 640px) {
+  .login-card { padding-top: 26px; padding-bottom: 22px; }
+  .logo { width: 46px; height: 46px; margin-bottom: 10px; }
+  h1 { margin-bottom: 4px; }
+  .sub { margin-bottom: 16px; }
+  .field { margin-bottom: 12px; }
+  input { padding: 11px 14px; }
+  button[type="submit"] { margin-top: 8px; padding: 11px 16px; }
+  .tip { margin-top: 14px; }
+}
+/* iOS Safari：聚焦 <16px 输入框会放大整页且缩不回。登录 / 改密页（共用本样式）
+   在手机上把输入抬到 16px，避开系统缩放。桌面仍走 --fs-base 响应界面字号档位。 */
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
+  .login-card input { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button, input, .login-card, .theme-toggle { transition: none !important; }
+  .login-card { animation: none !important; }
+  button[type="submit"]:not(:disabled):active { transform: none !important; }
+  .theme-toggle:active { transform: none !important; }
+  body::before, body::after { animation: none !important; }
+  .error.show { animation: none !important; }
+}
+
+/* ---------------------------------------------------------------------------
+ * 旧 WebView 降级（无 color-mix / 无 backdrop-filter）
+ * ---------------------------------------------------------------------------
+ * Android WebView < Chrome 111 没有 color-mix：玻璃、光晕、阴影令牌会整条失效。
+ * 这里用本文件已有主题色给出静态回退，color-mix 真源保留不动。
+ */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .login-card {
+    background-color: var(--panel);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
 @supports not (color: color-mix(in srgb, red 50%, transparent)) {
   :root {
-    --page-grad: radial-gradient(1200px 600px at 50% -10%, #e8eefc 0%, var(--bg) 55%);
+    --page-grad: radial-gradient(1080px 660px at 8% 2%, #e8eefc 0%, transparent 64%),
+      radial-gradient(960px 600px at 94% 98%, #e9eefb 0%, transparent 62%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg) 100%);
+    --aura-tint-2: #8ad6e6;
+    --aura-op: .5;
+    --glass-bg: rgba(255, 255, 255, .82);
+    --glass-border: rgba(27, 31, 38, .10);
+    --glass-highlight: rgba(255, 255, 255, .72);
+    --glass-sheen: rgba(255, 255, 255, .46);
+    --glass-edge: rgba(15, 23, 42, .06);
+    --glass-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 10px 26px -10px rgba(15, 23, 42, .16),
+      0 36px 72px -28px rgba(31, 92, 232, .18), inset 0 1px 0 rgba(255, 255, 255, .72);
+    --glass-field: rgba(255, 255, 255, .66);
+    --glass-field-border: rgba(27, 31, 38, .14);
+    --glass-field-hover: rgba(255, 255, 255, .82);
+    --glass-chip: rgba(255, 255, 255, .62);
+    --glass-chip-border: rgba(27, 31, 38, .12);
+    --code-bg: #eef1f7;
     --focus-halo: rgba(31, 92, 232, .22);
     --accent-glow: rgba(31, 92, 232, .28);
     --logo-shadow: rgba(31, 92, 232, .26);
@@ -237,7 +596,24 @@ button[aria-busy="true"]::after {
     --hig-separator: rgba(27, 31, 38, .11);
   }
   html[data-theme="dark"] {
-    --page-grad: radial-gradient(1200px 600px at 50% -10%, #2f3542 0%, var(--bg) 55%);
+    --page-grad: radial-gradient(1080px 660px at 8% 2%, #2f3542 0%, transparent 64%),
+      radial-gradient(960px 600px at 94% 98%, #2b3140 0%, transparent 62%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg) 100%);
+    --aura-tint-2: #6b9fd6;
+    --aura-op: .4;
+    --glass-bg: rgba(46, 46, 46, .74);
+    --glass-border: rgba(255, 255, 255, .12);
+    --glass-highlight: rgba(255, 255, 255, .12);
+    --glass-sheen: rgba(255, 255, 255, .13);
+    --glass-edge: rgba(0, 0, 0, .35);
+    --glass-shadow: 0 1px 2px rgba(0, 0, 0, .34), 0 14px 34px -12px rgba(0, 0, 0, .5),
+      0 40px 80px -30px rgba(122, 162, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .12);
+    --glass-field: rgba(0, 0, 0, .26);
+    --glass-field-border: rgba(255, 255, 255, .14);
+    --glass-field-hover: rgba(0, 0, 0, .34);
+    --glass-chip: rgba(255, 255, 255, .08);
+    --glass-chip-border: rgba(255, 255, 255, .13);
+    --code-bg: rgba(255, 255, 255, .08);
     --focus-halo: rgba(122, 162, 255, .22);
     --accent-glow: rgba(122, 162, 255, .28);
     --logo-shadow: rgba(122, 162, 255, .26);
@@ -246,7 +622,24 @@ button[aria-busy="true"]::after {
     --hig-separator: rgba(201, 201, 201, .11);
   }
   html[data-theme="github"] {
-    --page-grad: radial-gradient(1200px 600px at 50% -10%, #16202e 0%, var(--bg) 55%);
+    --page-grad: radial-gradient(1080px 660px at 8% 2%, #16202e 0%, transparent 64%),
+      radial-gradient(960px 600px at 94% 98%, #141c28 0%, transparent 62%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg) 100%);
+    --aura-tint-2: #5b8fd0;
+    --aura-op: .4;
+    --glass-bg: rgba(21, 27, 35, .74);
+    --glass-border: rgba(255, 255, 255, .10);
+    --glass-highlight: rgba(255, 255, 255, .10);
+    --glass-sheen: rgba(255, 255, 255, .12);
+    --glass-edge: rgba(0, 0, 0, .5);
+    --glass-shadow: 0 1px 3px rgba(1, 4, 9, .6), 0 18px 40px -14px rgba(0, 0, 0, .55),
+      0 44px 88px -32px rgba(31, 111, 235, .18), inset 0 1px 0 rgba(255, 255, 255, .10);
+    --glass-field: rgba(0, 0, 0, .30);
+    --glass-field-border: rgba(255, 255, 255, .13);
+    --glass-field-hover: rgba(0, 0, 0, .38);
+    --glass-chip: rgba(255, 255, 255, .07);
+    --glass-chip-border: rgba(255, 255, 255, .12);
+    --code-bg: rgba(255, 255, 255, .07);
     --focus-halo: rgba(31, 111, 235, .22);
     --accent-glow: rgba(31, 111, 235, .28);
     --logo-shadow: rgba(31, 111, 235, .26);
@@ -254,38 +647,8 @@ button[aria-busy="true"]::after {
     --hig-fill-2: #151b23;
     --hig-separator: rgba(240, 246, 252, .11);
   }
+  body::before { background: radial-gradient(circle at 50% 50%, rgba(31, 92, 232, .22) 0%, transparent 68%); }
+  body::after { background: radial-gradient(circle at 50% 50%, rgba(138, 214, 230, .22) 0%, transparent 68%); }
+  button[type="submit"] { background: var(--accent); }
 }
 html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-.login-card { border-radius: var(--radius-lg); border-color: var(--hig-separator); }
-input {
-  border-color: var(--hig-separator);
-  border-radius: var(--radius-md);
-  background: var(--hig-fill);
-  transition: border-color var(--dur-base) var(--ease),
-              box-shadow var(--dur-base) var(--ease),
-              background var(--dur-base) var(--ease);
-}
-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--hig-tint-halo);
-  background: var(--panel);
-}
-button {
-  border-radius: var(--radius-md);
-  font-weight: 600;
-  letter-spacing: -.01em;
-  transition: background var(--dur-base) var(--ease),
-              transform .12s var(--ease);
-}
-button:not(:disabled):active { transform: scale(var(--hig-press-scale, .965)); }
-.theme-toggle { border-radius: var(--radius-sm); border-color: var(--hig-separator); }
-.error, .tip code { border-radius: var(--radius-sm); }
-@media (prefers-reduced-motion: reduce) {
-  button, input, .login-card { transition: none !important; animation: none !important; }
-  button:active { transform: none !important; }
-}
-/* iOS Safari：聚焦 <16px 输入框会放大整页且缩不回。登录 / 改密页（共用本样式）
-   在手机上把输入抬到 16px，避开系统缩放。桌面仍走 --fs-base 响应界面字号档位。 */
-@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
-  .login-card input { font-size: 16px; }
-}

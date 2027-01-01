@@ -184,6 +184,12 @@
 - **拟态表面**（仅日报卡）：`--neu-1..3` + `--neu-inset`，双向柔光阴影，不依赖模糊。
 - **浮层**（底栏 / 抽屉 / 回顶钮）：`--float-shadow` 双层柔光 + `--float-hi` 顶部高光，禁 `backdrop-filter`。
 - **玻璃**（仅两个静止遮罩）：`--glass-blur: 16px` + `saturate(1.4)`。
+- **登录页流光玻璃**（独立入口，不占主站模糊预算）：`src/login.css` 的静止玻璃卡用
+  `--glass-blur: 26px` + `saturate(1.45)`、`--login-radius: 28px` 大圆角、`--glass-*`
+  （由 `--panel` / `--text` 派生的底色 / 描边 / 高光 / 阴影），背景为低饱和渐变 + 两团
+  `body::before/::after` 慢速漂移光晕（`auraDriftA/B`，30s/36s），卡片长周期掠过高光
+  （`cardSheen`，10s）；无 `color-mix` / `backdrop-filter` 的旧 WebView 走文末静态回退，
+  `prefers-reduced-motion` 下全部停光晕与流光。
 
 ### 4.4 z-index 层级（逐级递增，禁止魔数）
 
